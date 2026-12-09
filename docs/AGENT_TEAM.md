@@ -6,8 +6,9 @@ This repository operates with a structured **5-agent engineering team** coordina
 
 ## 1. Team Charter & Ownership Matrix
 
-| Role                      | Subagent Name          | Skill Path                                                                | Owned Directories & Artifacts                                                        | Primary GitHub Labels                       | Hand-Off Inputs → Outputs                                                              |
+| Role                      | Subagent / Skill       | Skill Path                                                                | Owned Directories & Artifacts                                                        | Primary GitHub Labels                       | Hand-Off Inputs → Outputs                                                              |
 | :------------------------ | :--------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------- | :------------------------------------------ | :------------------------------------------------------------------------------------- |
+| **Autonomous Dispatcher** | `team_dispatcher`      | [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md)           | Sprint queue polling, WIP cap (`3` PRs), bug triage promotion, sequential dispatch   | `status:in-progress`, `status:blocked`      | Open issues & PRs → Claimed slice, QA-signed-off PR, `status:in-review`                |
 | **Planner / Coordinator** | `team_planner`         | [`team-planner`](../.agents/skills/team-planner/SKILL.md)                 | GitHub Epics & Feature Issues (strictly gameplay-only discovery)                     | `type:epic`, `type:feature`, `role:planner` | 2D _Ngọa Long VNG_ gameplay + codebase gap audit → Parent Epics & child Feature Issues |
 | **Release Manager**       | `team_release_manager` | [`team-release-manager`](../.agents/skills/team-release-manager/SKILL.md) | GitHub Milestones, `docs/releases/*.md`, `CHANGELOG.md`, `release-media`             | `role:release`                              | Triaged issues & `ROADMAP.md` → Milestone plan, demo MP4/GIF, release notes            |
 | **Game Artist**           | `team_artist`          | [`team-artist`](../.agents/skills/team-artist/SKILL.md)                   | `docs/ART_LOD_SPEC.md`, `src/scene/lod.ts`, `src/scene/textures.ts`, 3D meshes & VFX | `role:artist`, `area:3d-lod`                | Feature 3D requirements → High/Medium/Low LOD 3D resources                             |
@@ -52,13 +53,13 @@ flowchart LR
 
 ## 3. GitHub Label Taxonomy
 
-| Category     | Labels                                                                     |
-| :----------- | :------------------------------------------------------------------------- |
-| **Type**     | `type:epic`, `type:feature`, `type:bug`                                    |
-| **Role**     | `role:planner`, `role:artist`, `role:coder`, `role:tester`, `role:release` |
-| **Area**     | `area:3d-lod`, `area:citadel`, `area:combat`, `area:campaign`, `area:ui`   |
-| **Priority** | `priority:p0`, `priority:p1`, `priority:p2`                                |
-| **Status**   | `status:needs-triage`, `status:ready`, `status:in-review`                  |
+| Category     | Labels                                                                                            |
+| :----------- | :------------------------------------------------------------------------------------------------ |
+| **Type**     | `type:epic`, `type:feature`, `type:bug`                                                           |
+| **Role**     | `role:planner`, `role:artist`, `role:coder`, `role:tester`, `role:release`                        |
+| **Area**     | `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui`                          |
+| **Priority** | `priority:p0`, `priority:p1`, `priority:p2`                                                       |
+| **Status**   | `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` |
 
 ---
 
@@ -71,3 +72,18 @@ To run the team in a new Antigravity conversation:
    - **Planning phase**: invoke `team_planner` to audit/explore 2D gameplay and file Epics/Features, then invoke `team_release_manager` to triage into a Milestone (`vX.Y.Z`) and write `docs/releases/vX.Y.Z-plan.md`.
    - **Implementation phase** (on branch `feat/issue-<N>-<slug>`): invoke `team_artist` for 3D High/Medium/Low LOD assets, then `team_coder` for domain/UI/scene wiring & unit tests, then `team_tester` for test plans, Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
    - **Release phase** (after PR merges approved by the user): invoke `team_release_manager` to record the `1280×720` demo onto `release-media`, cut the SemVer tag, and publish the release notes once approved.
+
+---
+
+## 5. Autonomous Dispatch & Automation Guardrails
+
+When unattended scheduling is enabled via Antigravity cloud triggers (`0 */5 * * *` with `skip_if_still_running: true`) and [`issue-intake.yml`](../.github/workflows/issue-intake.yml), follow [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md):
+
+1. **Intake Classification ([`issue-intake.yml`](../.github/workflows/issue-intake.yml))**:
+   - **Bug issues** (`type:bug`, `bug`, or `[Bug]` titles) automatically receive `type:bug`, `role:coder`, and **`status:ready`** (defaulting to `priority:p1` if unset).
+   - **Feature requests** automatically receive **`status:needs-triage`** and wait for human approval (**Human Checkpoint 1** — applying `status:ready`) before implementation begins.
+2. **WIP Cap & One-Slice-Per-Run Rule**:
+   - Maximum **3 open PRs** (`MAX_WIP_OPEN_PRS = 3`) may await human review at once. When `open PRs >= 3`, no new issues are claimed until open PRs are unblocked or merged.
+   - Each scheduled run implements, fixes, or QA-verifies at most **1** PR or issue (`type:bug` before `type:feature`, ordered `priority:p0 → p1 → p2`), marking claimed issues `status:in-progress` and finished PRs `status:in-review` (or `status:blocked` on unresolved failures).
+3. **Human Checkpoints Remain Mandatory**:
+   - Autonomous runs **never** promote new feature scopes to `status:ready` (Checkpoint 1), **never** merge PRs (Checkpoint 2), and **never** cut tags, push to `release-media`, or publish GitHub Releases (Checkpoint 3).
