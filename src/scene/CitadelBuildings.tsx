@@ -1,0 +1,1024 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CanvasTexture, SRGBColorSpace } from 'three'
+import type { Mesh } from 'three'
+import { BUILDINGS, getBuildingTier } from '../game/data.ts'
+import type { BuildingId } from '../game/types.ts'
+import { BUILDING_POSITIONS } from './citadelLayout.ts'
+
+export interface InteractiveBuildingProps {
+  id: BuildingId
+  level: number
+  selected: boolean
+  canUpgrade: boolean
+  onSelect: (id: BuildingId) => void
+}
+
+function SelectionRing({
+  radius,
+  active,
+  hovered,
+}: {
+  radius: number
+  active: boolean
+  hovered: boolean
+}) {
+  const ringRef = useRef<Mesh>(null)
+  useFrame(({ clock }) => {
+    if (ringRef.current && (active || hovered)) {
+      const pulse = 1 + Math.sin(clock.elapsedTime * 3.5) * 0.04
+      ringRef.current.scale.set(pulse, pulse, 1)
+    }
+  })
+
+  if (!active && !hovered) return null
+
+  return (
+    <mesh ref={ringRef} position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[radius * 0.88, radius, 40]} />
+      <meshBasicMaterial
+        color={active ? '#f2c86b' : '#ffe4a3'}
+        transparent
+        opacity={active ? 0.92 : 0.65}
+      />
+    </mesh>
+  )
+}
+
+function BuildingTag({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  height,
+}: {
+  id: BuildingId
+  level: number
+  selected: boolean
+  canUpgrade: boolean
+  height: number
+}) {
+  const def = BUILDINGS[id]
+
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 112
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      const font = '600 32px "Be Vietnam Pro", system-ui, sans-serif'
+      ctx.font = font
+      const nameText = def.nameVi
+      const lvText = `Lv.${level}`
+      const upText = canUpgrade ? '▲' : ''
+      const gap = 12
+
+      const nameW = ctx.measureText(nameText).width
+      const lvW = ctx.measureText(lvText).width
+      const upW = canUpgrade ? ctx.measureText(upText).width + gap : 0
+      const contentW = nameW + gap + lvW + upW
+      const pillW = Math.min(496, contentW + 56)
+      const pillH = 74
+      const pillX = (canvas.width - pillW) / 2
+      const pillY = (canvas.height - pillH) / 2
+
+      ctx.beginPath()
+      ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2)
+      ctx.fillStyle = selected ? 'rgba(150, 42, 33, 0.94)' : 'rgba(15, 22, 21, 0.88)'
+      ctx.fill()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = selected ? '#f4d68c' : 'rgba(216, 174, 92, 0.78)'
+      ctx.stroke()
+
+      ctx.font = font
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'left'
+      let cursorX = (canvas.width - contentW) / 2
+      const textY = canvas.height / 2 + 1
+
+      ctx.fillStyle = '#f5efe2'
+      ctx.fillText(nameText, cursorX, textY)
+      cursorX += nameW + gap
+
+      ctx.fillStyle = '#f4d68c'
+      ctx.fillText(lvText, cursorX, textY)
+      cursorX += lvW + gap
+
+      if (canUpgrade) {
+        ctx.fillStyle = '#6ee79c'
+        ctx.fillText(upText, cursorX, textY)
+      }
+    }
+
+    const tex = new CanvasTexture(canvas)
+    tex.colorSpace = SRGBColorSpace
+    tex.needsUpdate = true
+    return tex
+  }, [def.nameVi, level, selected, canUpgrade])
+
+  useEffect(() => {
+    return () => {
+      texture.dispose()
+    }
+  }, [texture])
+
+  return (
+    <sprite position={[0, height, 0]} scale={[3.4, 0.75, 1]} renderOrder={50}>
+      <spriteMaterial map={texture} transparent depthTest={false} />
+    </sprite>
+  )
+}
+
+function CobaltHipRoof({
+  width,
+  depth,
+  height,
+  y,
+  highlighted,
+  eaveColor = '#e6d8bd',
+  roofColor = '#1f4f8c',
+  roofHighlight = '#2c6bb8',
+}: {
+  width: number
+  depth: number
+  height: number
+  y: number
+  highlighted: boolean
+  eaveColor?: string
+  roofColor?: string
+  roofHighlight?: string
+}) {
+  const color = highlighted ? roofHighlight : roofColor
+  return (
+    <group position={[0, y, 0]}>
+      {/* Upturned cream/stone eave skirt */}
+      <mesh castShadow position={[0, 0.04, 0]}>
+        <boxGeometry args={[width + 0.14, 0.08, depth + 0.14]} />
+        <meshStandardMaterial color={eaveColor} roughness={0.75} />
+      </mesh>
+      {/* Main sloped hip roof */}
+      <mesh castShadow position={[0, height * 0.5 + 0.06, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[Math.max(width, depth) * 0.72, height, 4]} />
+        <meshStandardMaterial color={color} roughness={0.6} />
+      </mesh>
+      {/* Ridge beam */}
+      <mesh castShadow position={[0, height + 0.06, 0]}>
+        <boxGeometry args={[width * 0.52, 0.1, 0.16]} />
+        <meshStandardMaterial color="#e7cf98" roughness={0.55} />
+      </mesh>
+    </group>
+  )
+}
+
+function RedBanner({
+  position,
+  color = '#b22c24',
+  height = 1.15,
+}: {
+  position: [number, number, number]
+  color?: string
+  height?: number
+}) {
+  const flagRef = useRef<Mesh>(null)
+  useFrame(({ clock }) => {
+    if (flagRef.current) {
+      flagRef.current.rotation.y =
+        Math.sin(clock.elapsedTime * 2.4 + position[0] + position[2]) * 0.22
+    }
+  })
+
+  return (
+    <group position={position}>
+      <mesh castShadow position={[0, height * 0.5, 0]}>
+        <cylinderGeometry args={[0.025, 0.032, height, 6]} />
+        <meshStandardMaterial color="#593c23" roughness={0.85} />
+      </mesh>
+      <mesh ref={flagRef} castShadow position={[0.18, height * 0.78, 0]}>
+        <boxGeometry args={[0.34, 0.26, 0.025]} />
+        <meshStandardMaterial color={color} roughness={0.75} />
+      </mesh>
+      <mesh position={[0, height + 0.04, 0]}>
+        <sphereGeometry args={[0.045, 8, 8]} />
+        <meshStandardMaterial color="#e4ba64" metalness={0.65} roughness={0.3} />
+      </mesh>
+    </group>
+  )
+}
+
+export function MainHallBuilding({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  onSelect,
+}: InteractiveBuildingProps) {
+  const [hovered, setHovered] = useState(false)
+  const tier = getBuildingTier(level)
+  const highlighted = selected || hovered
+  const pos = BUILDING_POSITIONS[id]
+
+  return (
+    <group
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(id)
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHovered(true)
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        setHovered(false)
+        document.body.style.cursor = 'auto'
+      }}
+    >
+      <SelectionRing radius={2.6} active={selected} hovered={hovered} />
+
+      {/* Imperial terraced white stone plinth */}
+      <mesh castShadow receiveShadow position={[0, 0.2, 0]}>
+        <boxGeometry args={[3.9, 0.4, 2.8]} />
+        <meshStandardMaterial color="#d8d2c6" roughness={0.85} />
+      </mesh>
+      <mesh castShadow receiveShadow position={[0, 0.46, 0]}>
+        <boxGeometry args={[3.4, 0.16, 2.35]} />
+        <meshStandardMaterial color="#c8c1b3" roughness={0.82} />
+      </mesh>
+
+      {/* Crimson ground-floor palace body & pillars */}
+      <mesh castShadow receiveShadow position={[0, 1.05, 0]}>
+        <boxGeometry args={[2.85, 1.05, 1.85]} />
+        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.72} />
+      </mesh>
+      {[-1.25, -0.45, 0.45, 1.25].map((px) => (
+        <mesh key={px} castShadow position={[px, 1.05, 0.96]}>
+          <cylinderGeometry args={[0.06, 0.065, 1.05, 8]} />
+          <meshStandardMaterial color="#b93228" roughness={0.65} />
+        </mesh>
+      ))}
+
+      {/* Lower sweeping cobalt-blue roof */}
+      <CobaltHipRoof width={3.4} depth={2.35} height={0.78} y={1.58} highlighted={highlighted} />
+
+      {/* Upper palace tier */}
+      <mesh castShadow position={[0, 2.32, 0]}>
+        <boxGeometry args={[1.9, 0.65, 1.25]} />
+        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.72} />
+      </mesh>
+      <CobaltHipRoof width={2.45} depth={1.7} height={0.75} y={2.65} highlighted={highlighted} />
+
+      {/* Golden ridge finials */}
+      <mesh position={[-0.58, 3.55, 0]}>
+        <sphereGeometry args={[0.09, 10, 10]} />
+        <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+      </mesh>
+      <mesh position={[0.58, 3.55, 0]}>
+        <sphereGeometry args={[0.09, 10, 10]} />
+        <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+      </mesh>
+      {tier >= 2 && (
+        <mesh castShadow position={[0, 3.68, 0]}>
+          <coneGeometry args={[0.14, 0.42, 8]} />
+          <meshStandardMaterial color="#f0c769" metalness={0.75} roughness={0.22} />
+        </mesh>
+      )}
+      {tier >= 3 && (
+        <>
+          <RedBanner position={[-1.75, 0.4, 1.15]} height={1.4} />
+          <RedBanner position={[1.75, 0.4, 1.15]} height={1.4} />
+        </>
+      )}
+
+      {/* Long red-carpeted ceremonial staircase descending to courtyard */}
+      <group position={[0, -0.35, 2.15]} rotation={[0.42, 0, 0]}>
+        <mesh receiveShadow castShadow>
+          <boxGeometry args={[1.05, 0.22, 2.1]} />
+          <meshStandardMaterial color="#d2cbc0" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 0.12, 0]}>
+          <boxGeometry args={[0.58, 0.03, 2.08]} />
+          <meshStandardMaterial color="#b32a24" roughness={0.75} />
+        </mesh>
+      </group>
+
+      <BuildingTag
+        id={id}
+        level={level}
+        selected={selected}
+        canUpgrade={canUpgrade}
+        height={4.15}
+      />
+    </group>
+  )
+}
+
+export function StrategyHallBuilding({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  onSelect,
+}: InteractiveBuildingProps) {
+  const [hovered, setHovered] = useState(false)
+  const tier = getBuildingTier(level)
+  const highlighted = selected || hovered
+  const pos = BUILDING_POSITIONS[id]
+
+  return (
+    <group
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(id)
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHovered(true)
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        setHovered(false)
+        document.body.style.cursor = 'auto'
+      }}
+    >
+      <SelectionRing radius={2.15} active={selected} hovered={hovered} />
+
+      {/* Stone balustrade terrace */}
+      <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
+        <boxGeometry args={[2.8, 0.36, 2.4]} />
+        <meshStandardMaterial color="#dad4c8" roughness={0.84} />
+      </mesh>
+      {/* Circular plaza medallion in front */}
+      <mesh receiveShadow position={[0, 0.04, 1.75]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.72, 24]} />
+        <meshStandardMaterial color="#dfd8cb" roughness={0.85} />
+      </mesh>
+      {/* Red carpet front stairs */}
+      <mesh position={[0, 0.14, 1.32]} rotation={[0.45, 0, 0]}>
+        <boxGeometry args={[0.56, 0.12, 0.72]} />
+        <meshStandardMaterial color="#b62e26" roughness={0.75} />
+      </mesh>
+
+      {/* Symmetrical crimson pavilion */}
+      <mesh castShadow receiveShadow position={[0, 0.76, 0]}>
+        <boxGeometry args={[2.0, 0.82, 1.65]} />
+        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.74} />
+      </mesh>
+      <CobaltHipRoof width={2.48} depth={2.05} height={0.62} y={1.18} highlighted={highlighted} />
+
+      {/* Upper story */}
+      <mesh castShadow position={[0, 1.78, 0]}>
+        <boxGeometry args={[1.3, 0.56, 1.05]} />
+        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.72} />
+      </mesh>
+      <CobaltHipRoof width={1.75} depth={1.45} height={0.65} y={2.06} highlighted={highlighted} />
+
+      {/* Golden roof finial */}
+      <mesh position={[0, 2.84, 0]}>
+        <sphereGeometry args={[0.11, 12, 12]} />
+        <meshStandardMaterial color="#eab856" metalness={0.72} roughness={0.25} />
+      </mesh>
+
+      {/* Flanking urn pillars */}
+      {[-1.18, 1.18].map((x) => (
+        <group key={x} position={[x, 0.36, 1.02]}>
+          <mesh castShadow position={[0, 0.28, 0]}>
+            <cylinderGeometry args={[0.11, 0.14, 0.56, 8]} />
+            <meshStandardMaterial color="#cfc8bc" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 0.6, 0]}>
+            <sphereGeometry args={[0.1, 8, 8]} />
+            <meshStandardMaterial color={tier >= 2 ? '#eab856' : '#c98838'} roughness={0.4} />
+          </mesh>
+        </group>
+      ))}
+      {tier >= 3 && <RedBanner position={[0, 0.36, 1.25]} color="#d4982c" height={1.25} />}
+
+      <BuildingTag
+        id={id}
+        level={level}
+        selected={selected}
+        canUpgrade={canUpgrade}
+        height={3.45}
+      />
+    </group>
+  )
+}
+
+export function TrainingGroundBuilding({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  onSelect,
+}: InteractiveBuildingProps) {
+  const [hovered, setHovered] = useState(false)
+  const tier = getBuildingTier(level)
+  const highlighted = selected || hovered
+  const pos = BUILDING_POSITIONS[id]
+
+  return (
+    <group
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(id)
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHovered(true)
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        setHovered(false)
+        document.body.style.cursor = 'auto'
+      }}
+    >
+      <SelectionRing radius={2.2} active={selected} hovered={hovered} />
+
+      {/* Sandy sparring pit platform */}
+      <mesh castShadow receiveShadow position={[0, 0.12, 0]}>
+        <boxGeometry args={[3.1, 0.24, 2.5]} />
+        <meshStandardMaterial color="#c9a56e" roughness={0.92} />
+      </mesh>
+      <mesh receiveShadow position={[0, 0.25, 0.15]}>
+        <boxGeometry args={[2.3, 0.04, 1.55]} />
+        <meshStandardMaterial color="#d8ba84" roughness={0.95} />
+      </mesh>
+
+      {/* Low palisade perimeter */}
+      <mesh castShadow position={[0, 0.42, -1.18]}>
+        <boxGeometry args={[3.0, 0.38, 0.14]} />
+        <meshStandardMaterial color="#875d34" roughness={0.86} />
+      </mesh>
+      <mesh castShadow position={[-1.44, 0.42, 0]}>
+        <boxGeometry args={[0.14, 0.38, 2.4]} />
+        <meshStandardMaterial color="#875d34" roughness={0.86} />
+      </mesh>
+      <mesh castShadow position={[1.44, 0.42, 0]}>
+        <boxGeometry args={[0.14, 0.38, 2.4]} />
+        <meshStandardMaterial color="#875d34" roughness={0.86} />
+      </mesh>
+
+      {/* Central ochre-roofed command stand */}
+      <mesh castShadow receiveShadow position={[0, 0.72, -0.58]}>
+        <boxGeometry args={[1.45, 0.92, 0.95]} />
+        <meshStandardMaterial color={highlighted ? '#b9894b' : '#9c723b'} roughness={0.8} />
+      </mesh>
+      <CobaltHipRoof
+        width={1.75}
+        depth={1.25}
+        height={0.58}
+        y={1.18}
+        highlighted={highlighted}
+        roofColor="#b88435"
+        roofHighlight="#d69c42"
+        eaveColor="#dfd0ae"
+      />
+      {tier >= 2 && (
+        <CobaltHipRoof
+          width={1.15}
+          depth={0.85}
+          height={0.42}
+          y={1.65}
+          highlighted={highlighted}
+          roofColor="#b88435"
+          roofHighlight="#d69c42"
+        />
+      )}
+
+      {/* Twin opposite square wooden watchtowers */}
+      {[
+        [-1.18, -0.88],
+        [1.18, 0.88],
+      ].map(([tx, tz], idx) => (
+        <group key={idx} position={[tx, 0.24, tz]}>
+          <mesh castShadow position={[0, 0.78, 0]}>
+            <boxGeometry args={[0.62, 1.56, 0.62]} />
+            <meshStandardMaterial color={highlighted ? '#aa7c42' : '#8d6433'} roughness={0.84} />
+          </mesh>
+          <CobaltHipRoof
+            width={0.82}
+            depth={0.82}
+            height={0.42}
+            y={1.55}
+            highlighted={highlighted}
+            roofColor="#b88435"
+            roofHighlight="#d69c42"
+          />
+          <RedBanner position={[0, 1.92, 0]} height={0.55} />
+        </group>
+      ))}
+
+      {/* Red war drum on front stand */}
+      <group position={[-0.78, 0.26, 0.78]}>
+        <mesh castShadow position={[0, 0.16, 0]}>
+          <boxGeometry args={[0.38, 0.18, 0.24]} />
+          <meshStandardMaterial color="#5c391f" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.34, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.18, 0.18, 0.32, 12]} />
+          <meshStandardMaterial color="#aa2a23" roughness={0.68} />
+        </mesh>
+      </group>
+
+      {tier >= 3 && <RedBanner position={[0.4, 0.25, 0.95]} height={1.1} />}
+
+      <BuildingTag
+        id={id}
+        level={level}
+        selected={selected}
+        canUpgrade={canUpgrade}
+        height={3.05}
+      />
+    </group>
+  )
+}
+
+export function BarracksBuilding({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  onSelect,
+}: InteractiveBuildingProps) {
+  const [hovered, setHovered] = useState(false)
+  const tier = getBuildingTier(level)
+  const highlighted = selected || hovered
+  const pos = BUILDING_POSITIONS[id]
+
+  const huts: Array<[number, number, number]> = [
+    [-0.5, -0.45, 0.95],
+    [0.58, -0.45, 0.95],
+    [-0.45, 0.48, 0.9],
+    [0.58, 0.48, 1.0],
+  ]
+
+  return (
+    <group
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(id)
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHovered(true)
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        setHovered(false)
+        document.body.style.cursor = 'auto'
+      }}
+    >
+      <SelectionRing radius={2.05} active={selected} hovered={hovered} />
+
+      {/* Dirt camp ground */}
+      <mesh castShadow receiveShadow position={[0, 0.09, 0]}>
+        <boxGeometry args={[2.75, 0.18, 2.35]} />
+        <meshStandardMaterial color="#a68557" roughness={0.94} />
+      </mesh>
+
+      {/* Front-left timber palisade wall with spear banners */}
+      <mesh castShadow position={[-1.25, 0.38, 0]}>
+        <boxGeometry args={[0.16, 0.56, 2.2]} />
+        <meshStandardMaterial color="#734f2c" roughness={0.86} />
+      </mesh>
+      <mesh castShadow position={[0, 0.38, 1.08]}>
+        <boxGeometry args={[2.6, 0.56, 0.16]} />
+        <meshStandardMaterial color="#734f2c" roughness={0.86} />
+      </mesh>
+      {[-0.85, -0.25, 0.35, 0.9].map((bx) => (
+        <RedBanner key={bx} position={[bx, 0.25, 1.08]} height={0.95} />
+      ))}
+
+      {/* 4 clustered cobalt-blue-roofed camp huts */}
+      {huts.map(([hx, hz, scale], idx) => (
+        <group key={idx} position={[hx, 0.18, hz]} scale={[scale, scale, scale]}>
+          <mesh castShadow position={[0, 0.32, 0]}>
+            <boxGeometry args={[0.82, 0.64, 0.72]} />
+            <meshStandardMaterial color={highlighted ? '#9c6e40' : '#805731'} roughness={0.84} />
+          </mesh>
+          <CobaltHipRoof
+            width={1.04}
+            depth={0.92}
+            height={0.44}
+            y={0.64}
+            highlighted={highlighted}
+          />
+        </group>
+      ))}
+
+      {tier >= 2 && <RedBanner position={[-1.2, 0.55, -0.7]} height={1.1} />}
+      {tier >= 3 && (
+        <mesh castShadow position={[0.58, 1.38, 0.48]}>
+          <sphereGeometry args={[0.1, 8, 8]} />
+          <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+        </mesh>
+      )}
+
+      <BuildingTag
+        id={id}
+        level={level}
+        selected={selected}
+        canUpgrade={canUpgrade}
+        height={2.35}
+      />
+    </group>
+  )
+}
+
+export function ArmoryBuilding({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  onSelect,
+}: InteractiveBuildingProps) {
+  const [hovered, setHovered] = useState(false)
+  const tier = getBuildingTier(level)
+  const highlighted = selected || hovered
+  const pos = BUILDING_POSITIONS[id]
+
+  return (
+    <group
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(id)
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHovered(true)
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        setHovered(false)
+        document.body.style.cursor = 'auto'
+      }}
+    >
+      <SelectionRing radius={2.0} active={selected} hovered={hovered} />
+
+      {/* Stone courtyard */}
+      <mesh castShadow receiveShadow position={[0, 0.1, 0]}>
+        <boxGeometry args={[2.7, 0.2, 2.25]} />
+        <meshStandardMaterial color="#ccc3b3" roughness={0.88} />
+      </mesh>
+
+      {/* Main taller wing (left) */}
+      <group position={[-0.45, 0.2, -0.35]}>
+        <mesh castShadow position={[0, 0.48, 0]}>
+          <boxGeometry args={[1.45, 0.96, 1.15]} />
+          <meshStandardMaterial color={highlighted ? '#aa342b' : '#8d2a22'} roughness={0.76} />
+        </mesh>
+        <CobaltHipRoof width={1.82} depth={1.45} height={0.58} y={0.96} highlighted={highlighted} />
+        {tier >= 2 && (
+          <CobaltHipRoof
+            width={1.2}
+            depth={0.95}
+            height={0.44}
+            y={1.42}
+            highlighted={highlighted}
+          />
+        )}
+      </group>
+
+      {/* Lower L-wing (right) */}
+      <group position={[0.68, 0.2, 0.15]}>
+        <mesh castShadow position={[0, 0.34, 0]}>
+          <boxGeometry args={[1.05, 0.68, 1.15]} />
+          <meshStandardMaterial color="#754c29" roughness={0.82} />
+        </mesh>
+        <CobaltHipRoof width={1.32} depth={1.4} height={0.46} y={0.68} highlighted={highlighted} />
+      </group>
+
+      {/* Red-and-gold striped circular umbrella over outdoor counter */}
+      <group position={[0.58, 0.2, 0.92]}>
+        <mesh castShadow position={[0, 0.2, 0]}>
+          <boxGeometry args={[0.52, 0.28, 0.36]} />
+          <meshStandardMaterial color="#7b522c" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.55, 0]}>
+          <cylinderGeometry args={[0.03, 0.03, 0.72, 6]} />
+          <meshStandardMaterial color="#593c23" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.92, 0]}>
+          <coneGeometry args={[0.48, 0.24, 12]} />
+          <meshStandardMaterial color="#c4382b" roughness={0.68} />
+        </mesh>
+        <mesh position={[0, 0.85, 0]}>
+          <cylinderGeometry args={[0.46, 0.48, 0.06, 12]} />
+          <meshStandardMaterial color="#e6ba5b" roughness={0.65} />
+        </mesh>
+      </group>
+
+      {/* Red-carpeted shop entrance */}
+      <mesh position={[-0.45, 0.22, 0.42]}>
+        <boxGeometry args={[0.42, 0.06, 0.42]} />
+        <meshStandardMaterial color="#b32a24" roughness={0.78} />
+      </mesh>
+      {tier >= 3 && <RedBanner position={[-1.12, 0.2, 0.78]} color="#e0ae49" height={1.05} />}
+
+      <BuildingTag
+        id={id}
+        level={level}
+        selected={selected}
+        canUpgrade={canUpgrade}
+        height={2.55}
+      />
+    </group>
+  )
+}
+
+export function MarketBuilding({
+  id,
+  level,
+  selected,
+  canUpgrade,
+  onSelect,
+}: InteractiveBuildingProps) {
+  const [hovered, setHovered] = useState(false)
+  const tier = getBuildingTier(level)
+  const highlighted = selected || hovered
+  const pos = BUILDING_POSITIONS[id]
+
+  return (
+    <group
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onSelect(id)
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setHovered(true)
+        document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={() => {
+        setHovered(false)
+        document.body.style.cursor = 'auto'
+      }}
+    >
+      <SelectionRing radius={2.05} active={selected} hovered={hovered} />
+
+      {/* Warm cobbled market yard */}
+      <mesh castShadow receiveShadow position={[0, 0.1, 0]}>
+        <boxGeometry args={[2.75, 0.2, 2.3]} />
+        <meshStandardMaterial color="#c9b48d" roughness={0.9} />
+      </mesh>
+
+      {/* Main straw-brown market hall */}
+      <group position={[0.1, 0.2, -0.18]}>
+        <mesh castShadow position={[0, 0.38, 0]}>
+          <boxGeometry args={[1.55, 0.76, 1.2]} />
+          <meshStandardMaterial color={highlighted ? '#a87842' : '#8b6133'} roughness={0.84} />
+        </mesh>
+        <CobaltHipRoof
+          width={1.98}
+          depth={1.65}
+          height={0.62}
+          y={0.76}
+          highlighted={highlighted}
+          roofColor="#b8843f"
+          roofHighlight="#d69c4c"
+          eaveColor="#e8d4a2"
+        />
+        {tier >= 2 && (
+          <CobaltHipRoof
+            width={1.2}
+            depth={0.95}
+            height={0.44}
+            y={1.25}
+            highlighted={highlighted}
+            roofColor="#b8843f"
+            roofHighlight="#d69c4c"
+          />
+        )}
+      </group>
+
+      {/* Blue-and-white striped market umbrella (left) */}
+      <group position={[-0.88, 0.2, -0.15]}>
+        <mesh castShadow position={[0, 0.35, 0]}>
+          <cylinderGeometry args={[0.025, 0.03, 0.7, 6]} />
+          <meshStandardMaterial color="#593c23" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.72, 0]}>
+          <coneGeometry args={[0.44, 0.22, 12]} />
+          <meshStandardMaterial color="#2d6cb5" roughness={0.68} />
+        </mesh>
+        <mesh position={[0, 0.66, 0]}>
+          <cylinderGeometry args={[0.42, 0.44, 0.05, 12]} />
+          <meshStandardMaterial color="#eef4fa" roughness={0.7} />
+        </mesh>
+      </group>
+
+      {/* Green-roofed wooden stall (front-left) */}
+      <group position={[-0.65, 0.2, 0.75]}>
+        <mesh castShadow position={[0, 0.22, 0]}>
+          <boxGeometry args={[0.56, 0.36, 0.42]} />
+          <meshStandardMaterial color="#7b552c" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.48, 0]}>
+          <boxGeometry args={[0.64, 0.14, 0.5]} />
+          <meshStandardMaterial color="#428546" roughness={0.72} />
+        </mesh>
+      </group>
+
+      {/* Red-striped awning & grain sacks (front-right) */}
+      <group position={[0.72, 0.2, 0.74]}>
+        <mesh castShadow position={[0, 0.22, 0]}>
+          <boxGeometry args={[0.62, 0.34, 0.44]} />
+          <meshStandardMaterial color="#7b552c" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.46, 0]}>
+          <boxGeometry args={[0.7, 0.12, 0.52]} />
+          <meshStandardMaterial color="#bf3b2e" roughness={0.72} />
+        </mesh>
+      </group>
+
+      {/* Grain sacks cluster */}
+      {[-0.08, 0.14].map((gx, i) => (
+        <mesh key={i} castShadow position={[gx, 0.32, 0.75]}>
+          <sphereGeometry args={[0.16, 10, 10]} />
+          <meshStandardMaterial color="#d8bd7c" roughness={0.9} />
+        </mesh>
+      ))}
+      {tier >= 3 && <RedBanner position={[1.05, 0.2, -0.68]} color="#e2b453" height={1.05} />}
+
+      <BuildingTag
+        id={id}
+        level={level}
+        selected={selected}
+        canUpgrade={canUpgrade}
+        height={2.45}
+      />
+    </group>
+  )
+}
+
+export function CentralOctagonalPavilion() {
+  return (
+    <group>
+      {/* Circular red-railed stone island in center of the canal */}
+      <group position={[0.1, 0.08, 0.35]}>
+        <mesh receiveShadow castShadow position={[0, 0.18, 0]}>
+          <cylinderGeometry args={[1.45, 1.55, 0.45, 16]} />
+          <meshStandardMaterial color="#d1cabd" roughness={0.84} />
+        </mesh>
+        <mesh position={[0, 0.42, 0]}>
+          <cylinderGeometry args={[1.38, 1.38, 0.06, 16]} />
+          <meshStandardMaterial color="#a83226" roughness={0.75} />
+        </mesh>
+        {/* Crimson pillars */}
+        {Array.from({ length: 8 }).map((_, idx) => {
+          const angle = (idx / 8) * Math.PI * 2
+          return (
+            <mesh
+              key={idx}
+              castShadow
+              position={[Math.cos(angle) * 0.76, 0.85, Math.sin(angle) * 0.76]}
+            >
+              <cylinderGeometry args={[0.055, 0.06, 0.85, 8]} />
+              <meshStandardMaterial color="#b33026" roughness={0.68} />
+            </mesh>
+          )
+        })}
+        {/* Tier 1 warm red/orange-gold octagonal roof */}
+        <mesh castShadow position={[0, 1.42, 0]}>
+          <coneGeometry args={[1.28, 0.56, 8]} />
+          <meshStandardMaterial color="#c95628" roughness={0.62} />
+        </mesh>
+        {/* Upper octagon */}
+        <mesh castShadow position={[0, 1.78, 0]}>
+          <cylinderGeometry args={[0.58, 0.62, 0.44, 8]} />
+          <meshStandardMaterial color="#aa2e24" roughness={0.72} />
+        </mesh>
+        <mesh castShadow position={[0, 2.22, 0]}>
+          <coneGeometry args={[0.92, 0.56, 8]} />
+          <meshStandardMaterial color="#d4682a" roughness={0.58} />
+        </mesh>
+        {/* Golden spire finial */}
+        <mesh castShadow position={[0, 2.66, 0]}>
+          <coneGeometry args={[0.14, 0.42, 8]} />
+          <meshStandardMaterial color="#efc25b" metalness={0.78} roughness={0.22} />
+        </mesh>
+      </group>
+
+      {/* Arched pale-stone bridge crossing the canal on the SW side */}
+      <group position={[-2.95, 0.14, 0.85]}>
+        <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
+          <boxGeometry args={[1.25, 0.24, 3.2]} />
+          <meshStandardMaterial color="#d8d2c7" roughness={0.85} />
+        </mesh>
+        <mesh castShadow position={[0, 0.34, 0]}>
+          <boxGeometry args={[1.55, 0.12, 1.35]} />
+          <meshStandardMaterial color="#e1dbd0" roughness={0.82} />
+        </mesh>
+        {[-0.56, 0.56].map((rx) => (
+          <mesh key={rx} castShadow position={[rx, 0.44, 0]}>
+            <boxGeometry args={[0.1, 0.22, 3.1]} />
+            <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
+export function CityGateWall({ stoneColor }: { stoneColor: string }) {
+  const towers: Array<[number, number, number]> = [
+    [-7.6, 0, -6.8],
+    [-7.6, 0, 7.6],
+    [7.6, 0, 7.6],
+  ]
+
+  return (
+    <group>
+      {/* West Wall flanking City Gate (along x = -7.6) */}
+      <mesh castShadow receiveShadow position={[-7.6, 0.72, -3.4]}>
+        <boxGeometry args={[0.68, 1.44, 6.2]} />
+        <meshStandardMaterial color={stoneColor} roughness={0.88} />
+      </mesh>
+      <mesh castShadow receiveShadow position={[-7.6, 0.72, 4.9]}>
+        <boxGeometry args={[0.68, 1.44, 4.6]} />
+        <meshStandardMaterial color={stoneColor} roughness={0.88} />
+      </mesh>
+
+      {/* South Wall (along z = 7.6) */}
+      <mesh castShadow receiveShadow position={[0, 0.72, 7.6]}>
+        <boxGeometry args={[14.6, 1.44, 0.68]} />
+        <meshStandardMaterial color={stoneColor} roughness={0.88} />
+      </mesh>
+
+      {/* Main Thành Môn (Arched City Gatehouse on West Wall at z = 1.2) */}
+      <group position={[-7.6, 0, 1.2]}>
+        <mesh castShadow receiveShadow position={[0, 0.92, -1.05]}>
+          <boxGeometry args={[1.1, 1.84, 0.85]} />
+          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+        </mesh>
+        <mesh castShadow receiveShadow position={[0, 0.92, 1.05]}>
+          <boxGeometry args={[1.1, 1.84, 0.85]} />
+          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+        </mesh>
+        <mesh castShadow receiveShadow position={[0, 1.56, 0]}>
+          <boxGeometry args={[1.1, 0.62, 1.45]} />
+          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+        </mesh>
+        {/* Double crimson timber doors */}
+        <mesh position={[-0.08, 0.62, 0]}>
+          <boxGeometry args={[0.16, 1.22, 1.2]} />
+          <meshStandardMaterial color="#6e2e20" roughness={0.85} />
+        </mesh>
+        {/* 2-tier Cobalt-blue gatehouse */}
+        <mesh castShadow position={[0, 2.22, 0]}>
+          <boxGeometry args={[0.88, 0.72, 1.95]} />
+          <meshStandardMaterial color="#8f2922" roughness={0.74} />
+        </mesh>
+        <CobaltHipRoof width={1.25} depth={2.45} height={0.6} y={2.58} highlighted={false} />
+      </group>
+
+      {/* Corner Cobalt-Blue Watchtowers */}
+      {towers.map(([tx, ty, tz], idx) => (
+        <group key={idx} position={[tx, ty, tz]}>
+          <mesh castShadow receiveShadow position={[0, 1.05, 0]}>
+            <boxGeometry args={[1.18, 2.1, 1.18]} />
+            <meshStandardMaterial color={stoneColor} roughness={0.86} />
+          </mesh>
+          <mesh castShadow position={[0, 2.24, 0]}>
+            <boxGeometry args={[0.92, 0.45, 0.92]} />
+            <meshStandardMaterial color="#8f2922" roughness={0.75} />
+          </mesh>
+          <CobaltHipRoof width={1.32} depth={1.32} height={0.62} y={2.48} highlighted={false} />
+        </group>
+      ))}
+    </group>
+  )
+}
+
+export function WorkshopLandmark() {
+  return (
+    <group position={[-4.9, 1.55, -5.6]}>
+      <mesh castShadow receiveShadow position={[0, 0.36, 0]}>
+        <boxGeometry args={[1.65, 0.72, 1.25]} />
+        <meshStandardMaterial color="#8d6b47" roughness={0.86} />
+      </mesh>
+      <CobaltHipRoof
+        width={1.85}
+        depth={1.45}
+        height={0.5}
+        y={0.72}
+        highlighted={false}
+        roofColor="#4f5863"
+        roofHighlight="#5e6875"
+      />
+      {/* Twin industrial brick/stone smokestacks */}
+      {[-0.45, 0.42].map((sx, idx) => (
+        <mesh key={idx} castShadow position={[sx, 1.25, -0.35]}>
+          <cylinderGeometry args={[0.14, 0.2, 1.65, 10]} />
+          <meshStandardMaterial color="#7d7267" roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
