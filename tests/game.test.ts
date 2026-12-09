@@ -8,7 +8,13 @@ import {
   getMainHallCap,
 } from '../src/game/data.ts'
 import { createInitialState, gameReducer, resolveStageBattle } from '../src/game/gameState.ts'
-import type { CombatUnitSnapshot } from '../src/game/types.ts'
+import { GRAPHICS_PRESETS } from '../src/game/settings.ts'
+import type { BattleEvent, CombatUnitSnapshot } from '../src/game/types.ts'
+import {
+  SKILL_CUTSCENE_STYLES,
+  pickNextCutsceneStyle,
+  shouldPlayCutscene,
+} from '../src/scene/skillCutscenes.ts'
 
 function makeUnit(overrides: Partial<CombatUnitSnapshot> = {}): CombatUnitSnapshot {
   return {
@@ -144,4 +150,73 @@ test('gameReducer enforces building caps, formation slot unlocks, gear limits, a
   // Clearing Map 1 Boss raises Main Keep cap from 10 to 20
   assert.equal(getMainHallCap(state.clearedStageIds), 10)
   assert.equal(getMainHallCap(['kd-5']), 20)
+})
+
+test('GRAPHICS_PRESETS scale shadow resolution, particles, and living ambient toggles cleanly', () => {
+  const { high, medium, low } = GRAPHICS_PRESETS
+  assert.ok(high.shadowMapSize > medium.shadowMapSize)
+  assert.ok(medium.shadowMapSize > low.shadowMapSize)
+  assert.ok(high.particleCount > medium.particleCount)
+  assert.ok(medium.particleCount > low.particleCount)
+
+  assert.equal(high.useProceduralTextures, true)
+  assert.equal(medium.useProceduralTextures, true)
+  assert.equal(low.useProceduralTextures, false)
+
+  assert.equal(high.showPatrolGuards, true)
+  assert.equal(medium.showPatrolGuards, false)
+  assert.equal(low.showPatrolGuards, false)
+  assert.equal(high.showChimneySmoke, true)
+  assert.equal(medium.showChimneySmoke, false)
+  assert.equal(low.showChimneySmoke, false)
+})
+
+test('pickNextCutsceneStyle avoids immediate repeats and visits all 3 styles', () => {
+  let prev = null as ReturnType<typeof pickNextCutsceneStyle>['id'] | null
+  const seen = new Set<string>()
+  for (let i = 0; i < 20; i++) {
+    const picked = pickNextCutsceneStyle(prev, i * 3 + 1)
+    assert.notEqual(picked.id, prev, 'Should not repeat cutscene style back-to-back')
+    seen.add(picked.id)
+    prev = picked.id
+  }
+  assert.equal(seen.size, SKILL_CUTSCENE_STYLES.length)
+})
+
+test('shouldPlayCutscene respects event kind and CutsceneMode filtering', () => {
+  const playerUnit = makeUnit({ side: 'player', isBoss: false })
+  const enemyMinion = makeUnit({ uid: 'enemy:minion', side: 'enemy', isBoss: false })
+  const enemyBoss = makeUnit({ uid: 'enemy:boss', side: 'enemy', isBoss: true })
+
+  const normalEv: BattleEvent = {
+    round: 1,
+    actorUid: playerUnit.uid,
+    actorSide: 'player',
+    kind: 'normal',
+    channel: 'physical',
+    actorMoraleAfter: 75,
+    outcomes: [],
+    logTextVi: 'Đánh thường',
+  }
+  const stunnedEv: BattleEvent = { ...normalEv, kind: 'stunned' }
+  const playerSkillEv: BattleEvent = { ...normalEv, kind: 'skill', skillNameVi: 'Long Đao' }
+  const minionSkillEv: BattleEvent = {
+    ...playerSkillEv,
+    actorUid: enemyMinion.uid,
+    actorSide: 'enemy',
+  }
+  const bossSkillEv: BattleEvent = {
+    ...playerSkillEv,
+    actorUid: enemyBoss.uid,
+    actorSide: 'enemy',
+  }
+
+  assert.equal(shouldPlayCutscene(normalEv, playerUnit, 'all'), false)
+  assert.equal(shouldPlayCutscene(stunnedEv, playerUnit, 'all'), false)
+  assert.equal(shouldPlayCutscene(playerSkillEv, playerUnit, 'off'), false)
+  assert.equal(shouldPlayCutscene(minionSkillEv, enemyMinion, 'all'), true)
+
+  assert.equal(shouldPlayCutscene(playerSkillEv, playerUnit, 'allies-boss'), true)
+  assert.equal(shouldPlayCutscene(bossSkillEv, enemyBoss, 'allies-boss'), true)
+  assert.equal(shouldPlayCutscene(minionSkillEv, enemyMinion, 'allies-boss'), false)
 })

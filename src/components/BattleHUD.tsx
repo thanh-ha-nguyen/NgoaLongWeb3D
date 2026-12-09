@@ -1,4 +1,5 @@
 import { ALL_STAGES, EQUIPMENT_TEMPLATES, GENERALS } from '../game/data.ts'
+import type { CutsceneMode } from '../game/settings.ts'
 import type { BattleEvent, BattleResult, CombatUnitSnapshot } from '../game/types.ts'
 
 interface BattleHUDProps {
@@ -6,8 +7,11 @@ interface BattleHUDProps {
   liveUnits: CombatUnitSnapshot[]
   currentEvent: BattleEvent | null
   speed: 1 | 2
+  cutsceneMode: CutsceneMode
+  cutsceneActive: boolean
   isFinished: boolean
   onToggleSpeed: () => void
+  onCycleCutsceneMode: () => void
   onSkip: () => void
   onReturnToCitadel: () => void
   onOpenCampaignAfter: () => void
@@ -18,8 +22,11 @@ export function BattleHUD({
   liveUnits,
   currentEvent,
   speed,
+  cutsceneMode,
+  cutsceneActive,
   isFinished,
   onToggleSpeed,
+  onCycleCutsceneMode,
   onSkip,
   onReturnToCitadel,
   onOpenCampaignAfter,
@@ -84,7 +91,7 @@ export function BattleHUD({
       </header>
 
       {/* Skill Banner Announcement */}
-      {!isFinished && currentEvent?.kind === 'skill' && (
+      {!isFinished && !cutsceneActive && currentEvent?.kind === 'skill' && (
         <div className="battle-skill-toast" role="status" aria-live="polite">
           ⚡ {liveUnits.find((u) => u.uid === currentEvent.actorUid)?.nameVi} —{' '}
           {currentEvent.skillNameVi} ({currentEvent.skillNameEn})
@@ -166,9 +173,22 @@ export function BattleHUD({
         <div className="battle-log-box" aria-live="polite">
           {currentEvent ? currentEvent.logTextVi : 'Đội hình sẵn sàng khai chiến...'}
         </div>
-        <div style={{ display: 'flex', gap: '0.45rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
           {!isFinished && (
             <>
+              <button
+                id="battle-cutscene-mode-btn"
+                type="button"
+                className="game-btn"
+                onClick={onCycleCutsceneMode}
+              >
+                Cắt cảnh:{' '}
+                {cutsceneMode === 'all'
+                  ? 'Tất cả'
+                  : cutsceneMode === 'allies-boss'
+                    ? 'Phe ta/Boss'
+                    : 'Tắt'}
+              </button>
               <button
                 id="battle-speed-btn"
                 type="button"

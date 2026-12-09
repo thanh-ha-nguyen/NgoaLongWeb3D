@@ -1,17 +1,62 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import type { Mesh } from 'three'
+import type { Group, Mesh } from 'three'
 import { BUILDINGS, getBuildingTier } from '../game/data.ts'
 import type { BuildingId } from '../game/types.ts'
 import { BUILDING_POSITIONS } from './citadelLayout.ts'
+import { getProceduralTextures } from './textures.ts'
 
 export interface InteractiveBuildingProps {
   id: BuildingId
   level: number
   selected: boolean
   canUpgrade: boolean
+  useTextures?: boolean
+  upgradeSeq?: number
   onSelect: (id: BuildingId) => void
+}
+
+function BuildingBounceGroup({
+  upgradeSeq = 0,
+  children,
+}: {
+  upgradeSeq?: number
+  children: ReactNode
+}) {
+  const groupRef = useRef<Group>(null)
+  const animStartRef = useRef<number | null>(null)
+  const lastSeqRef = useRef(upgradeSeq)
+
+  useEffect(() => {
+    if (upgradeSeq > 0 && upgradeSeq !== lastSeqRef.current) {
+      lastSeqRef.current = upgradeSeq
+      animStartRef.current = -1
+    }
+  }, [upgradeSeq])
+
+  useFrame(({ clock }) => {
+    const g = groupRef.current
+    if (!g) return
+    if (animStartRef.current === -1) {
+      animStartRef.current = clock.elapsedTime
+    }
+    if (animStartRef.current === null) return
+
+    const elapsed = clock.elapsedTime - animStartRef.current
+    const dur = 0.55
+    if (elapsed >= dur) {
+      g.scale.set(1, 1, 1)
+      animStartRef.current = null
+      return
+    }
+    const p = elapsed / dur
+    const bump = Math.sin(p * Math.PI)
+    g.scale.set(1 + bump * 0.06, 1 + bump * 0.16, 1 + bump * 0.06)
+  })
+
+  return <group ref={groupRef}>{children}</group>
 }
 
 function SelectionRing({
@@ -135,6 +180,8 @@ function CobaltHipRoof({
   height,
   y,
   highlighted,
+  useTextures = true,
+  roofTexture = 'cobalt',
   eaveColor = '#e6d8bd',
   roofColor = '#1f4f8c',
   roofHighlight = '#2c6bb8',
@@ -144,11 +191,20 @@ function CobaltHipRoof({
   height: number
   y: number
   highlighted: boolean
+  useTextures?: boolean
+  roofTexture?: 'cobalt' | 'ochre'
   eaveColor?: string
   roofColor?: string
   roofHighlight?: string
 }) {
   const color = highlighted ? roofHighlight : roofColor
+  const textures = useTextures ? getProceduralTextures() : null
+  const map = textures
+    ? roofTexture === 'ochre'
+      ? textures.ochreRoof
+      : textures.cobaltRoof
+    : undefined
+
   return (
     <group position={[0, y, 0]}>
       {/* Upturned cream/stone eave skirt */}
@@ -159,7 +215,7 @@ function CobaltHipRoof({
       {/* Main sloped hip roof */}
       <mesh castShadow position={[0, height * 0.5 + 0.06, 0]} rotation={[0, Math.PI / 4, 0]}>
         <coneGeometry args={[Math.max(width, depth) * 0.72, height, 4]} />
-        <meshStandardMaterial color={color} roughness={0.6} />
+        <meshStandardMaterial key={map ? 'tex' : 'flat'} color={color} map={map} roughness={0.58} />
       </mesh>
       {/* Ridge beam */}
       <mesh castShadow position={[0, height + 0.06, 0]}>
@@ -210,12 +266,15 @@ export function MainHallBuilding({
   level,
   selected,
   canUpgrade,
+  useTextures = true,
+  upgradeSeq = 0,
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
   const tier = getBuildingTier(level)
   const highlighted = selected || hovered
   const pos = BUILDING_POSITIONS[id]
+  const textures = useTextures ? getProceduralTextures() : null
 
   return (
     <group
@@ -236,71 +295,107 @@ export function MainHallBuilding({
     >
       <SelectionRing radius={2.6} active={selected} hovered={hovered} />
 
-      {/* Imperial terraced white stone plinth */}
-      <mesh castShadow receiveShadow position={[0, 0.2, 0]}>
-        <boxGeometry args={[3.9, 0.4, 2.8]} />
-        <meshStandardMaterial color="#d8d2c6" roughness={0.85} />
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.46, 0]}>
-        <boxGeometry args={[3.4, 0.16, 2.35]} />
-        <meshStandardMaterial color="#c8c1b3" roughness={0.82} />
-      </mesh>
-
-      {/* Crimson ground-floor palace body & pillars */}
-      <mesh castShadow receiveShadow position={[0, 1.05, 0]}>
-        <boxGeometry args={[2.85, 1.05, 1.85]} />
-        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.72} />
-      </mesh>
-      {[-1.25, -0.45, 0.45, 1.25].map((px) => (
-        <mesh key={px} castShadow position={[px, 1.05, 0.96]}>
-          <cylinderGeometry args={[0.06, 0.065, 1.05, 8]} />
-          <meshStandardMaterial color="#b93228" roughness={0.65} />
+      <BuildingBounceGroup upgradeSeq={upgradeSeq}>
+        {/* Imperial terraced white stone plinth */}
+        <mesh castShadow receiveShadow position={[0, 0.2, 0]}>
+          <boxGeometry args={[3.9, 0.4, 2.8]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#d8d2c6"
+            map={textures?.stoneMasonry}
+            roughness={0.85}
+          />
         </mesh>
-      ))}
-
-      {/* Lower sweeping cobalt-blue roof */}
-      <CobaltHipRoof width={3.4} depth={2.35} height={0.78} y={1.58} highlighted={highlighted} />
-
-      {/* Upper palace tier */}
-      <mesh castShadow position={[0, 2.32, 0]}>
-        <boxGeometry args={[1.9, 0.65, 1.25]} />
-        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.72} />
-      </mesh>
-      <CobaltHipRoof width={2.45} depth={1.7} height={0.75} y={2.65} highlighted={highlighted} />
-
-      {/* Golden ridge finials */}
-      <mesh position={[-0.58, 3.55, 0]}>
-        <sphereGeometry args={[0.09, 10, 10]} />
-        <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
-      </mesh>
-      <mesh position={[0.58, 3.55, 0]}>
-        <sphereGeometry args={[0.09, 10, 10]} />
-        <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
-      </mesh>
-      {tier >= 2 && (
-        <mesh castShadow position={[0, 3.68, 0]}>
-          <coneGeometry args={[0.14, 0.42, 8]} />
-          <meshStandardMaterial color="#f0c769" metalness={0.75} roughness={0.22} />
+        <mesh castShadow receiveShadow position={[0, 0.46, 0]}>
+          <boxGeometry args={[3.4, 0.16, 2.35]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#c8c1b3"
+            map={textures?.stoneMasonry}
+            roughness={0.82}
+          />
         </mesh>
-      )}
-      {tier >= 3 && (
-        <>
-          <RedBanner position={[-1.75, 0.4, 1.15]} height={1.4} />
-          <RedBanner position={[1.75, 0.4, 1.15]} height={1.4} />
-        </>
-      )}
 
-      {/* Long red-carpeted ceremonial staircase descending to courtyard */}
-      <group position={[0, -0.35, 2.15]} rotation={[0.42, 0, 0]}>
-        <mesh receiveShadow castShadow>
-          <boxGeometry args={[1.05, 0.22, 2.1]} />
-          <meshStandardMaterial color="#d2cbc0" roughness={0.85} />
+        {/* Crimson ground-floor palace body & pillars */}
+        <mesh castShadow receiveShadow position={[0, 1.05, 0]}>
+          <boxGeometry args={[2.85, 1.05, 1.85]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color={highlighted ? '#b3342b' : '#962b23'}
+            map={textures?.crimsonWood}
+            roughness={0.72}
+          />
         </mesh>
-        <mesh position={[0, 0.12, 0]}>
-          <boxGeometry args={[0.58, 0.03, 2.08]} />
-          <meshStandardMaterial color="#b32a24" roughness={0.75} />
+        {[-1.25, -0.45, 0.45, 1.25].map((px) => (
+          <mesh key={px} castShadow position={[px, 1.05, 0.96]}>
+            <cylinderGeometry args={[0.06, 0.065, 1.05, 8]} />
+            <meshStandardMaterial color="#b93228" roughness={0.65} />
+          </mesh>
+        ))}
+
+        {/* Lower sweeping cobalt-blue roof */}
+        <CobaltHipRoof
+          width={3.4}
+          depth={2.35}
+          height={0.78}
+          y={1.58}
+          highlighted={highlighted}
+          useTextures={useTextures}
+        />
+
+        {/* Upper palace tier */}
+        <mesh castShadow position={[0, 2.32, 0]}>
+          <boxGeometry args={[1.9, 0.65, 1.25]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color={highlighted ? '#b3342b' : '#962b23'}
+            map={textures?.crimsonWood}
+            roughness={0.72}
+          />
         </mesh>
-      </group>
+        <CobaltHipRoof
+          width={2.45}
+          depth={1.7}
+          height={0.75}
+          y={2.65}
+          highlighted={highlighted}
+          useTextures={useTextures}
+        />
+
+        {/* Golden ridge finials */}
+        <mesh position={[-0.58, 3.55, 0]}>
+          <sphereGeometry args={[0.09, 10, 10]} />
+          <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+        </mesh>
+        <mesh position={[0.58, 3.55, 0]}>
+          <sphereGeometry args={[0.09, 10, 10]} />
+          <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+        </mesh>
+        {tier >= 2 && (
+          <mesh castShadow position={[0, 3.68, 0]}>
+            <coneGeometry args={[0.14, 0.42, 8]} />
+            <meshStandardMaterial color="#f0c769" metalness={0.75} roughness={0.22} />
+          </mesh>
+        )}
+        {tier >= 3 && (
+          <>
+            <RedBanner position={[-1.75, 0.4, 1.15]} height={1.4} />
+            <RedBanner position={[1.75, 0.4, 1.15]} height={1.4} />
+          </>
+        )}
+
+        {/* Long red-carpeted ceremonial staircase descending to courtyard */}
+        <group position={[0, -0.35, 2.15]} rotation={[0.42, 0, 0]}>
+          <mesh receiveShadow castShadow>
+            <boxGeometry args={[1.05, 0.22, 2.1]} />
+            <meshStandardMaterial color="#d2cbc0" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, 0.12, 0]}>
+            <boxGeometry args={[0.58, 0.03, 2.08]} />
+            <meshStandardMaterial color="#b32a24" roughness={0.75} />
+          </mesh>
+        </group>
+      </BuildingBounceGroup>
 
       <BuildingTag
         id={id}
@@ -318,12 +413,15 @@ export function StrategyHallBuilding({
   level,
   selected,
   canUpgrade,
+  useTextures = true,
+  upgradeSeq = 0,
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
   const tier = getBuildingTier(level)
   const highlighted = selected || hovered
   const pos = BUILDING_POSITIONS[id]
+  const textures = useTextures ? getProceduralTextures() : null
 
   return (
     <group
@@ -344,56 +442,87 @@ export function StrategyHallBuilding({
     >
       <SelectionRing radius={2.15} active={selected} hovered={hovered} />
 
-      {/* Stone balustrade terrace */}
-      <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
-        <boxGeometry args={[2.8, 0.36, 2.4]} />
-        <meshStandardMaterial color="#dad4c8" roughness={0.84} />
-      </mesh>
-      {/* Circular plaza medallion in front */}
-      <mesh receiveShadow position={[0, 0.04, 1.75]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.72, 24]} />
-        <meshStandardMaterial color="#dfd8cb" roughness={0.85} />
-      </mesh>
-      {/* Red carpet front stairs */}
-      <mesh position={[0, 0.14, 1.32]} rotation={[0.45, 0, 0]}>
-        <boxGeometry args={[0.56, 0.12, 0.72]} />
-        <meshStandardMaterial color="#b62e26" roughness={0.75} />
-      </mesh>
+      <BuildingBounceGroup upgradeSeq={upgradeSeq}>
+        {/* Stone balustrade terrace */}
+        <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
+          <boxGeometry args={[2.8, 0.36, 2.4]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#dad4c8"
+            map={textures?.stoneMasonry}
+            roughness={0.84}
+          />
+        </mesh>
+        {/* Circular plaza medallion in front */}
+        <mesh receiveShadow position={[0, 0.04, 1.75]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.72, 24]} />
+          <meshStandardMaterial color="#dfd8cb" roughness={0.85} />
+        </mesh>
+        {/* Red carpet front stairs */}
+        <mesh position={[0, 0.14, 1.32]} rotation={[0.45, 0, 0]}>
+          <boxGeometry args={[0.56, 0.12, 0.72]} />
+          <meshStandardMaterial color="#b62e26" roughness={0.75} />
+        </mesh>
 
-      {/* Symmetrical crimson pavilion */}
-      <mesh castShadow receiveShadow position={[0, 0.76, 0]}>
-        <boxGeometry args={[2.0, 0.82, 1.65]} />
-        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.74} />
-      </mesh>
-      <CobaltHipRoof width={2.48} depth={2.05} height={0.62} y={1.18} highlighted={highlighted} />
+        {/* Symmetrical crimson pavilion */}
+        <mesh castShadow receiveShadow position={[0, 0.76, 0]}>
+          <boxGeometry args={[2.0, 0.82, 1.65]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color={highlighted ? '#b3342b' : '#962b23'}
+            map={textures?.crimsonWood}
+            roughness={0.74}
+          />
+        </mesh>
+        <CobaltHipRoof
+          width={2.48}
+          depth={2.05}
+          height={0.62}
+          y={1.18}
+          highlighted={highlighted}
+          useTextures={useTextures}
+        />
 
-      {/* Upper story */}
-      <mesh castShadow position={[0, 1.78, 0]}>
-        <boxGeometry args={[1.3, 0.56, 1.05]} />
-        <meshStandardMaterial color={highlighted ? '#b3342b' : '#962b23'} roughness={0.72} />
-      </mesh>
-      <CobaltHipRoof width={1.75} depth={1.45} height={0.65} y={2.06} highlighted={highlighted} />
+        {/* Upper story */}
+        <mesh castShadow position={[0, 1.78, 0]}>
+          <boxGeometry args={[1.3, 0.56, 1.05]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color={highlighted ? '#b3342b' : '#962b23'}
+            map={textures?.crimsonWood}
+            roughness={0.72}
+          />
+        </mesh>
+        <CobaltHipRoof
+          width={1.75}
+          depth={1.45}
+          height={0.65}
+          y={2.06}
+          highlighted={highlighted}
+          useTextures={useTextures}
+        />
 
-      {/* Golden roof finial */}
-      <mesh position={[0, 2.84, 0]}>
-        <sphereGeometry args={[0.11, 12, 12]} />
-        <meshStandardMaterial color="#eab856" metalness={0.72} roughness={0.25} />
-      </mesh>
+        {/* Golden roof finial */}
+        <mesh position={[0, 2.84, 0]}>
+          <sphereGeometry args={[0.11, 12, 12]} />
+          <meshStandardMaterial color="#eab856" metalness={0.72} roughness={0.25} />
+        </mesh>
 
-      {/* Flanking urn pillars */}
-      {[-1.18, 1.18].map((x) => (
-        <group key={x} position={[x, 0.36, 1.02]}>
-          <mesh castShadow position={[0, 0.28, 0]}>
-            <cylinderGeometry args={[0.11, 0.14, 0.56, 8]} />
-            <meshStandardMaterial color="#cfc8bc" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 0.6, 0]}>
-            <sphereGeometry args={[0.1, 8, 8]} />
-            <meshStandardMaterial color={tier >= 2 ? '#eab856' : '#c98838'} roughness={0.4} />
-          </mesh>
-        </group>
-      ))}
-      {tier >= 3 && <RedBanner position={[0, 0.36, 1.25]} color="#d4982c" height={1.25} />}
+        {/* Flanking urn pillars */}
+        {[-1.18, 1.18].map((x) => (
+          <group key={x} position={[x, 0.36, 1.02]}>
+            <mesh castShadow position={[0, 0.28, 0]}>
+              <cylinderGeometry args={[0.11, 0.14, 0.56, 8]} />
+              <meshStandardMaterial color="#cfc8bc" roughness={0.8} />
+            </mesh>
+            <mesh position={[0, 0.6, 0]}>
+              <sphereGeometry args={[0.1, 8, 8]} />
+              <meshStandardMaterial color={tier >= 2 ? '#eab856' : '#c98838'} roughness={0.4} />
+            </mesh>
+          </group>
+        ))}
+        {tier >= 3 && <RedBanner position={[0, 0.36, 1.25]} color="#d4982c" height={1.25} />}
+      </BuildingBounceGroup>
 
       <BuildingTag
         id={id}
@@ -411,12 +540,15 @@ export function TrainingGroundBuilding({
   level,
   selected,
   canUpgrade,
+  useTextures = true,
+  upgradeSeq = 0,
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
   const tier = getBuildingTier(level)
   const highlighted = selected || hovered
   const pos = BUILDING_POSITIONS[id]
+  const textures = useTextures ? getProceduralTextures() : null
 
   return (
     <group
@@ -437,93 +569,116 @@ export function TrainingGroundBuilding({
     >
       <SelectionRing radius={2.2} active={selected} hovered={hovered} />
 
-      {/* Sandy sparring pit platform */}
-      <mesh castShadow receiveShadow position={[0, 0.12, 0]}>
-        <boxGeometry args={[3.1, 0.24, 2.5]} />
-        <meshStandardMaterial color="#c9a56e" roughness={0.92} />
-      </mesh>
-      <mesh receiveShadow position={[0, 0.25, 0.15]}>
-        <boxGeometry args={[2.3, 0.04, 1.55]} />
-        <meshStandardMaterial color="#d8ba84" roughness={0.95} />
-      </mesh>
+      <BuildingBounceGroup upgradeSeq={upgradeSeq}>
+        {/* Sandy sparring pit platform */}
+        <mesh castShadow receiveShadow position={[0, 0.12, 0]}>
+          <boxGeometry args={[3.1, 0.24, 2.5]} />
+          <meshStandardMaterial color="#c9a56e" roughness={0.92} />
+        </mesh>
+        <mesh receiveShadow position={[0, 0.25, 0.15]}>
+          <boxGeometry args={[2.3, 0.04, 1.55]} />
+          <meshStandardMaterial color="#d8ba84" roughness={0.95} />
+        </mesh>
 
-      {/* Low palisade perimeter */}
-      <mesh castShadow position={[0, 0.42, -1.18]}>
-        <boxGeometry args={[3.0, 0.38, 0.14]} />
-        <meshStandardMaterial color="#875d34" roughness={0.86} />
-      </mesh>
-      <mesh castShadow position={[-1.44, 0.42, 0]}>
-        <boxGeometry args={[0.14, 0.38, 2.4]} />
-        <meshStandardMaterial color="#875d34" roughness={0.86} />
-      </mesh>
-      <mesh castShadow position={[1.44, 0.42, 0]}>
-        <boxGeometry args={[0.14, 0.38, 2.4]} />
-        <meshStandardMaterial color="#875d34" roughness={0.86} />
-      </mesh>
+        {/* Low palisade perimeter */}
+        <mesh castShadow position={[0, 0.42, -1.18]}>
+          <boxGeometry args={[3.0, 0.38, 0.14]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#875d34"
+            map={textures?.timberPlank}
+            roughness={0.86}
+          />
+        </mesh>
+        <mesh castShadow position={[-1.44, 0.42, 0]}>
+          <boxGeometry args={[0.14, 0.38, 2.4]} />
+          <meshStandardMaterial color="#875d34" roughness={0.86} />
+        </mesh>
+        <mesh castShadow position={[1.44, 0.42, 0]}>
+          <boxGeometry args={[0.14, 0.38, 2.4]} />
+          <meshStandardMaterial color="#875d34" roughness={0.86} />
+        </mesh>
 
-      {/* Central ochre-roofed command stand */}
-      <mesh castShadow receiveShadow position={[0, 0.72, -0.58]}>
-        <boxGeometry args={[1.45, 0.92, 0.95]} />
-        <meshStandardMaterial color={highlighted ? '#b9894b' : '#9c723b'} roughness={0.8} />
-      </mesh>
-      <CobaltHipRoof
-        width={1.75}
-        depth={1.25}
-        height={0.58}
-        y={1.18}
-        highlighted={highlighted}
-        roofColor="#b88435"
-        roofHighlight="#d69c42"
-        eaveColor="#dfd0ae"
-      />
-      {tier >= 2 && (
+        {/* Central ochre-roofed command stand */}
+        <mesh castShadow receiveShadow position={[0, 0.72, -0.58]}>
+          <boxGeometry args={[1.45, 0.92, 0.95]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color={highlighted ? '#b9894b' : '#9c723b'}
+            map={textures?.timberPlank}
+            roughness={0.8}
+          />
+        </mesh>
         <CobaltHipRoof
-          width={1.15}
-          depth={0.85}
-          height={0.42}
-          y={1.65}
+          width={1.75}
+          depth={1.25}
+          height={0.58}
+          y={1.18}
           highlighted={highlighted}
+          useTextures={useTextures}
+          roofTexture="ochre"
           roofColor="#b88435"
           roofHighlight="#d69c42"
+          eaveColor="#dfd0ae"
         />
-      )}
-
-      {/* Twin opposite square wooden watchtowers */}
-      {[
-        [-1.18, -0.88],
-        [1.18, 0.88],
-      ].map(([tx, tz], idx) => (
-        <group key={idx} position={[tx, 0.24, tz]}>
-          <mesh castShadow position={[0, 0.78, 0]}>
-            <boxGeometry args={[0.62, 1.56, 0.62]} />
-            <meshStandardMaterial color={highlighted ? '#aa7c42' : '#8d6433'} roughness={0.84} />
-          </mesh>
+        {tier >= 2 && (
           <CobaltHipRoof
-            width={0.82}
-            depth={0.82}
+            width={1.15}
+            depth={0.85}
             height={0.42}
-            y={1.55}
+            y={1.65}
             highlighted={highlighted}
+            useTextures={useTextures}
+            roofTexture="ochre"
             roofColor="#b88435"
             roofHighlight="#d69c42"
           />
-          <RedBanner position={[0, 1.92, 0]} height={0.55} />
+        )}
+
+        {/* Twin opposite square wooden watchtowers */}
+        {[
+          [-1.18, -0.88],
+          [1.18, 0.88],
+        ].map(([tx, tz], idx) => (
+          <group key={idx} position={[tx, 0.24, tz]}>
+            <mesh castShadow position={[0, 0.78, 0]}>
+              <boxGeometry args={[0.62, 1.56, 0.62]} />
+              <meshStandardMaterial
+                key={textures ? 'tex' : 'flat'}
+                color={highlighted ? '#aa7c42' : '#8d6433'}
+                map={textures?.timberPlank}
+                roughness={0.84}
+              />
+            </mesh>
+            <CobaltHipRoof
+              width={0.82}
+              depth={0.82}
+              height={0.42}
+              y={1.55}
+              highlighted={highlighted}
+              useTextures={useTextures}
+              roofTexture="ochre"
+              roofColor="#b88435"
+              roofHighlight="#d69c42"
+            />
+            <RedBanner position={[0, 1.92, 0]} height={0.55} />
+          </group>
+        ))}
+
+        {/* Red war drum on front stand */}
+        <group position={[-0.78, 0.26, 0.78]}>
+          <mesh castShadow position={[0, 0.16, 0]}>
+            <boxGeometry args={[0.38, 0.18, 0.24]} />
+            <meshStandardMaterial color="#5c391f" roughness={0.85} />
+          </mesh>
+          <mesh castShadow position={[0, 0.34, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.18, 0.18, 0.32, 12]} />
+            <meshStandardMaterial color="#aa2a23" roughness={0.68} />
+          </mesh>
         </group>
-      ))}
 
-      {/* Red war drum on front stand */}
-      <group position={[-0.78, 0.26, 0.78]}>
-        <mesh castShadow position={[0, 0.16, 0]}>
-          <boxGeometry args={[0.38, 0.18, 0.24]} />
-          <meshStandardMaterial color="#5c391f" roughness={0.85} />
-        </mesh>
-        <mesh castShadow position={[0, 0.34, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.18, 0.18, 0.32, 12]} />
-          <meshStandardMaterial color="#aa2a23" roughness={0.68} />
-        </mesh>
-      </group>
-
-      {tier >= 3 && <RedBanner position={[0.4, 0.25, 0.95]} height={1.1} />}
+        {tier >= 3 && <RedBanner position={[0.4, 0.25, 0.95]} height={1.1} />}
+      </BuildingBounceGroup>
 
       <BuildingTag
         id={id}
@@ -541,12 +696,15 @@ export function BarracksBuilding({
   level,
   selected,
   canUpgrade,
+  useTextures = true,
+  upgradeSeq = 0,
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
   const tier = getBuildingTier(level)
   const highlighted = selected || hovered
   const pos = BUILDING_POSITIONS[id]
+  const textures = useTextures ? getProceduralTextures() : null
 
   const huts: Array<[number, number, number]> = [
     [-0.5, -0.45, 0.95],
@@ -574,49 +732,57 @@ export function BarracksBuilding({
     >
       <SelectionRing radius={2.05} active={selected} hovered={hovered} />
 
-      {/* Dirt camp ground */}
-      <mesh castShadow receiveShadow position={[0, 0.09, 0]}>
-        <boxGeometry args={[2.75, 0.18, 2.35]} />
-        <meshStandardMaterial color="#a68557" roughness={0.94} />
-      </mesh>
-
-      {/* Front-left timber palisade wall with spear banners */}
-      <mesh castShadow position={[-1.25, 0.38, 0]}>
-        <boxGeometry args={[0.16, 0.56, 2.2]} />
-        <meshStandardMaterial color="#734f2c" roughness={0.86} />
-      </mesh>
-      <mesh castShadow position={[0, 0.38, 1.08]}>
-        <boxGeometry args={[2.6, 0.56, 0.16]} />
-        <meshStandardMaterial color="#734f2c" roughness={0.86} />
-      </mesh>
-      {[-0.85, -0.25, 0.35, 0.9].map((bx) => (
-        <RedBanner key={bx} position={[bx, 0.25, 1.08]} height={0.95} />
-      ))}
-
-      {/* 4 clustered cobalt-blue-roofed camp huts */}
-      {huts.map(([hx, hz, scale], idx) => (
-        <group key={idx} position={[hx, 0.18, hz]} scale={[scale, scale, scale]}>
-          <mesh castShadow position={[0, 0.32, 0]}>
-            <boxGeometry args={[0.82, 0.64, 0.72]} />
-            <meshStandardMaterial color={highlighted ? '#9c6e40' : '#805731'} roughness={0.84} />
-          </mesh>
-          <CobaltHipRoof
-            width={1.04}
-            depth={0.92}
-            height={0.44}
-            y={0.64}
-            highlighted={highlighted}
-          />
-        </group>
-      ))}
-
-      {tier >= 2 && <RedBanner position={[-1.2, 0.55, -0.7]} height={1.1} />}
-      {tier >= 3 && (
-        <mesh castShadow position={[0.58, 1.38, 0.48]}>
-          <sphereGeometry args={[0.1, 8, 8]} />
-          <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+      <BuildingBounceGroup upgradeSeq={upgradeSeq}>
+        {/* Dirt camp ground */}
+        <mesh castShadow receiveShadow position={[0, 0.09, 0]}>
+          <boxGeometry args={[2.75, 0.18, 2.35]} />
+          <meshStandardMaterial color="#a68557" roughness={0.94} />
         </mesh>
-      )}
+
+        {/* Front-left timber palisade wall with spear banners */}
+        <mesh castShadow position={[-1.25, 0.38, 0]}>
+          <boxGeometry args={[0.16, 0.56, 2.2]} />
+          <meshStandardMaterial color="#734f2c" roughness={0.86} />
+        </mesh>
+        <mesh castShadow position={[0, 0.38, 1.08]}>
+          <boxGeometry args={[2.6, 0.56, 0.16]} />
+          <meshStandardMaterial color="#734f2c" roughness={0.86} />
+        </mesh>
+        {[-0.85, -0.25, 0.35, 0.9].map((bx) => (
+          <RedBanner key={bx} position={[bx, 0.25, 1.08]} height={0.95} />
+        ))}
+
+        {/* 4 clustered cobalt-blue-roofed camp huts */}
+        {huts.map(([hx, hz, scale], idx) => (
+          <group key={idx} position={[hx, 0.18, hz]} scale={[scale, scale, scale]}>
+            <mesh castShadow position={[0, 0.32, 0]}>
+              <boxGeometry args={[0.82, 0.64, 0.72]} />
+              <meshStandardMaterial
+                key={textures ? 'tex' : 'flat'}
+                color={highlighted ? '#9c6e40' : '#805731'}
+                map={textures?.timberPlank}
+                roughness={0.84}
+              />
+            </mesh>
+            <CobaltHipRoof
+              width={1.04}
+              depth={0.92}
+              height={0.44}
+              y={0.64}
+              highlighted={highlighted}
+              useTextures={useTextures}
+            />
+          </group>
+        ))}
+
+        {tier >= 2 && <RedBanner position={[-1.2, 0.55, -0.7]} height={1.1} />}
+        {tier >= 3 && (
+          <mesh castShadow position={[0.58, 1.38, 0.48]}>
+            <sphereGeometry args={[0.1, 8, 8]} />
+            <meshStandardMaterial color="#eab956" metalness={0.7} roughness={0.25} />
+          </mesh>
+        )}
+      </BuildingBounceGroup>
 
       <BuildingTag
         id={id}
@@ -634,12 +800,15 @@ export function ArmoryBuilding({
   level,
   selected,
   canUpgrade,
+  useTextures = true,
+  upgradeSeq = 0,
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
   const tier = getBuildingTier(level)
   const highlighted = selected || hovered
   const pos = BUILDING_POSITIONS[id]
+  const textures = useTextures ? getProceduralTextures() : null
 
   return (
     <group
@@ -660,65 +829,97 @@ export function ArmoryBuilding({
     >
       <SelectionRing radius={2.0} active={selected} hovered={hovered} />
 
-      {/* Stone courtyard */}
-      <mesh castShadow receiveShadow position={[0, 0.1, 0]}>
-        <boxGeometry args={[2.7, 0.2, 2.25]} />
-        <meshStandardMaterial color="#ccc3b3" roughness={0.88} />
-      </mesh>
-
-      {/* Main taller wing (left) */}
-      <group position={[-0.45, 0.2, -0.35]}>
-        <mesh castShadow position={[0, 0.48, 0]}>
-          <boxGeometry args={[1.45, 0.96, 1.15]} />
-          <meshStandardMaterial color={highlighted ? '#aa342b' : '#8d2a22'} roughness={0.76} />
-        </mesh>
-        <CobaltHipRoof width={1.82} depth={1.45} height={0.58} y={0.96} highlighted={highlighted} />
-        {tier >= 2 && (
-          <CobaltHipRoof
-            width={1.2}
-            depth={0.95}
-            height={0.44}
-            y={1.42}
-            highlighted={highlighted}
+      <BuildingBounceGroup upgradeSeq={upgradeSeq}>
+        {/* Stone courtyard */}
+        <mesh castShadow receiveShadow position={[0, 0.1, 0]}>
+          <boxGeometry args={[2.7, 0.2, 2.25]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#ccc3b3"
+            map={textures?.stoneMasonry}
+            roughness={0.88}
           />
-        )}
-      </group>
+        </mesh>
 
-      {/* Lower L-wing (right) */}
-      <group position={[0.68, 0.2, 0.15]}>
-        <mesh castShadow position={[0, 0.34, 0]}>
-          <boxGeometry args={[1.05, 0.68, 1.15]} />
-          <meshStandardMaterial color="#754c29" roughness={0.82} />
-        </mesh>
-        <CobaltHipRoof width={1.32} depth={1.4} height={0.46} y={0.68} highlighted={highlighted} />
-      </group>
+        {/* Main taller wing (left) */}
+        <group position={[-0.45, 0.2, -0.35]}>
+          <mesh castShadow position={[0, 0.48, 0]}>
+            <boxGeometry args={[1.45, 0.96, 1.15]} />
+            <meshStandardMaterial
+              key={textures ? 'tex' : 'flat'}
+              color={highlighted ? '#aa342b' : '#8d2a22'}
+              map={textures?.crimsonWood}
+              roughness={0.76}
+            />
+          </mesh>
+          <CobaltHipRoof
+            width={1.82}
+            depth={1.45}
+            height={0.58}
+            y={0.96}
+            highlighted={highlighted}
+            useTextures={useTextures}
+          />
+          {tier >= 2 && (
+            <CobaltHipRoof
+              width={1.2}
+              depth={0.95}
+              height={0.44}
+              y={1.42}
+              highlighted={highlighted}
+              useTextures={useTextures}
+            />
+          )}
+        </group>
 
-      {/* Red-and-gold striped circular umbrella over outdoor counter */}
-      <group position={[0.58, 0.2, 0.92]}>
-        <mesh castShadow position={[0, 0.2, 0]}>
-          <boxGeometry args={[0.52, 0.28, 0.36]} />
-          <meshStandardMaterial color="#7b522c" roughness={0.85} />
-        </mesh>
-        <mesh castShadow position={[0, 0.55, 0]}>
-          <cylinderGeometry args={[0.03, 0.03, 0.72, 6]} />
-          <meshStandardMaterial color="#593c23" roughness={0.85} />
-        </mesh>
-        <mesh castShadow position={[0, 0.92, 0]}>
-          <coneGeometry args={[0.48, 0.24, 12]} />
-          <meshStandardMaterial color="#c4382b" roughness={0.68} />
-        </mesh>
-        <mesh position={[0, 0.85, 0]}>
-          <cylinderGeometry args={[0.46, 0.48, 0.06, 12]} />
-          <meshStandardMaterial color="#e6ba5b" roughness={0.65} />
-        </mesh>
-      </group>
+        {/* Lower L-wing (right) */}
+        <group position={[0.68, 0.2, 0.15]}>
+          <mesh castShadow position={[0, 0.34, 0]}>
+            <boxGeometry args={[1.05, 0.68, 1.15]} />
+            <meshStandardMaterial
+              key={textures ? 'tex' : 'flat'}
+              color="#754c29"
+              map={textures?.timberPlank}
+              roughness={0.82}
+            />
+          </mesh>
+          <CobaltHipRoof
+            width={1.32}
+            depth={1.4}
+            height={0.46}
+            y={0.68}
+            highlighted={highlighted}
+            useTextures={useTextures}
+          />
+        </group>
 
-      {/* Red-carpeted shop entrance */}
-      <mesh position={[-0.45, 0.22, 0.42]}>
-        <boxGeometry args={[0.42, 0.06, 0.42]} />
-        <meshStandardMaterial color="#b32a24" roughness={0.78} />
-      </mesh>
-      {tier >= 3 && <RedBanner position={[-1.12, 0.2, 0.78]} color="#e0ae49" height={1.05} />}
+        {/* Red-and-gold striped circular umbrella over outdoor counter */}
+        <group position={[0.58, 0.2, 0.92]}>
+          <mesh castShadow position={[0, 0.2, 0]}>
+            <boxGeometry args={[0.52, 0.28, 0.36]} />
+            <meshStandardMaterial color="#7b522c" roughness={0.85} />
+          </mesh>
+          <mesh castShadow position={[0, 0.55, 0]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.72, 6]} />
+            <meshStandardMaterial color="#593c23" roughness={0.85} />
+          </mesh>
+          <mesh castShadow position={[0, 0.92, 0]}>
+            <coneGeometry args={[0.48, 0.24, 12]} />
+            <meshStandardMaterial color="#c4382b" roughness={0.68} />
+          </mesh>
+          <mesh position={[0, 0.85, 0]}>
+            <cylinderGeometry args={[0.46, 0.48, 0.06, 12]} />
+            <meshStandardMaterial color="#e6ba5b" roughness={0.65} />
+          </mesh>
+        </group>
+
+        {/* Red-carpeted shop entrance */}
+        <mesh position={[-0.45, 0.22, 0.42]}>
+          <boxGeometry args={[0.42, 0.06, 0.42]} />
+          <meshStandardMaterial color="#b32a24" roughness={0.78} />
+        </mesh>
+        {tier >= 3 && <RedBanner position={[-1.12, 0.2, 0.78]} color="#e0ae49" height={1.05} />}
+      </BuildingBounceGroup>
 
       <BuildingTag
         id={id}
@@ -736,12 +937,15 @@ export function MarketBuilding({
   level,
   selected,
   canUpgrade,
+  useTextures = true,
+  upgradeSeq = 0,
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
   const tier = getBuildingTier(level)
   const highlighted = selected || hovered
   const pos = BUILDING_POSITIONS[id]
+  const textures = useTextures ? getProceduralTextures() : null
 
   return (
     <group
@@ -762,89 +966,105 @@ export function MarketBuilding({
     >
       <SelectionRing radius={2.05} active={selected} hovered={hovered} />
 
-      {/* Warm cobbled market yard */}
-      <mesh castShadow receiveShadow position={[0, 0.1, 0]}>
-        <boxGeometry args={[2.75, 0.2, 2.3]} />
-        <meshStandardMaterial color="#c9b48d" roughness={0.9} />
-      </mesh>
-
-      {/* Main straw-brown market hall */}
-      <group position={[0.1, 0.2, -0.18]}>
-        <mesh castShadow position={[0, 0.38, 0]}>
-          <boxGeometry args={[1.55, 0.76, 1.2]} />
-          <meshStandardMaterial color={highlighted ? '#a87842' : '#8b6133'} roughness={0.84} />
+      <BuildingBounceGroup upgradeSeq={upgradeSeq}>
+        {/* Warm cobbled market yard */}
+        <mesh castShadow receiveShadow position={[0, 0.1, 0]}>
+          <boxGeometry args={[2.75, 0.2, 2.3]} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#c9b48d"
+            map={textures?.stoneMasonry}
+            roughness={0.9}
+          />
         </mesh>
-        <CobaltHipRoof
-          width={1.98}
-          depth={1.65}
-          height={0.62}
-          y={0.76}
-          highlighted={highlighted}
-          roofColor="#b8843f"
-          roofHighlight="#d69c4c"
-          eaveColor="#e8d4a2"
-        />
-        {tier >= 2 && (
+
+        {/* Main straw-brown market hall */}
+        <group position={[0.1, 0.2, -0.18]}>
+          <mesh castShadow position={[0, 0.38, 0]}>
+            <boxGeometry args={[1.55, 0.76, 1.2]} />
+            <meshStandardMaterial
+              key={textures ? 'tex' : 'flat'}
+              color={highlighted ? '#a87842' : '#8b6133'}
+              map={textures?.timberPlank}
+              roughness={0.84}
+            />
+          </mesh>
           <CobaltHipRoof
-            width={1.2}
-            depth={0.95}
-            height={0.44}
-            y={1.25}
+            width={1.98}
+            depth={1.65}
+            height={0.62}
+            y={0.76}
             highlighted={highlighted}
+            useTextures={useTextures}
+            roofTexture="ochre"
             roofColor="#b8843f"
             roofHighlight="#d69c4c"
+            eaveColor="#e8d4a2"
           />
-        )}
-      </group>
+          {tier >= 2 && (
+            <CobaltHipRoof
+              width={1.2}
+              depth={0.95}
+              height={0.44}
+              y={1.25}
+              highlighted={highlighted}
+              useTextures={useTextures}
+              roofTexture="ochre"
+              roofColor="#b8843f"
+              roofHighlight="#d69c4c"
+            />
+          )}
+        </group>
 
-      {/* Blue-and-white striped market umbrella (left) */}
-      <group position={[-0.88, 0.2, -0.15]}>
-        <mesh castShadow position={[0, 0.35, 0]}>
-          <cylinderGeometry args={[0.025, 0.03, 0.7, 6]} />
-          <meshStandardMaterial color="#593c23" roughness={0.85} />
-        </mesh>
-        <mesh castShadow position={[0, 0.72, 0]}>
-          <coneGeometry args={[0.44, 0.22, 12]} />
-          <meshStandardMaterial color="#2d6cb5" roughness={0.68} />
-        </mesh>
-        <mesh position={[0, 0.66, 0]}>
-          <cylinderGeometry args={[0.42, 0.44, 0.05, 12]} />
-          <meshStandardMaterial color="#eef4fa" roughness={0.7} />
-        </mesh>
-      </group>
+        {/* Blue-and-white striped market umbrella (left) */}
+        <group position={[-0.88, 0.2, -0.15]}>
+          <mesh castShadow position={[0, 0.35, 0]}>
+            <cylinderGeometry args={[0.025, 0.03, 0.7, 6]} />
+            <meshStandardMaterial color="#593c23" roughness={0.85} />
+          </mesh>
+          <mesh castShadow position={[0, 0.72, 0]}>
+            <coneGeometry args={[0.44, 0.22, 12]} />
+            <meshStandardMaterial color="#2d6cb5" roughness={0.68} />
+          </mesh>
+          <mesh position={[0, 0.66, 0]}>
+            <cylinderGeometry args={[0.42, 0.44, 0.05, 12]} />
+            <meshStandardMaterial color="#eef4fa" roughness={0.7} />
+          </mesh>
+        </group>
 
-      {/* Green-roofed wooden stall (front-left) */}
-      <group position={[-0.65, 0.2, 0.75]}>
-        <mesh castShadow position={[0, 0.22, 0]}>
-          <boxGeometry args={[0.56, 0.36, 0.42]} />
-          <meshStandardMaterial color="#7b552c" roughness={0.85} />
-        </mesh>
-        <mesh castShadow position={[0, 0.48, 0]}>
-          <boxGeometry args={[0.64, 0.14, 0.5]} />
-          <meshStandardMaterial color="#428546" roughness={0.72} />
-        </mesh>
-      </group>
+        {/* Green-roofed wooden stall (front-left) */}
+        <group position={[-0.65, 0.2, 0.75]}>
+          <mesh castShadow position={[0, 0.22, 0]}>
+            <boxGeometry args={[0.56, 0.36, 0.42]} />
+            <meshStandardMaterial color="#7b552c" roughness={0.85} />
+          </mesh>
+          <mesh castShadow position={[0, 0.48, 0]}>
+            <boxGeometry args={[0.64, 0.14, 0.5]} />
+            <meshStandardMaterial color="#428546" roughness={0.72} />
+          </mesh>
+        </group>
 
-      {/* Red-striped awning & grain sacks (front-right) */}
-      <group position={[0.72, 0.2, 0.74]}>
-        <mesh castShadow position={[0, 0.22, 0]}>
-          <boxGeometry args={[0.62, 0.34, 0.44]} />
-          <meshStandardMaterial color="#7b552c" roughness={0.85} />
-        </mesh>
-        <mesh castShadow position={[0, 0.46, 0]}>
-          <boxGeometry args={[0.7, 0.12, 0.52]} />
-          <meshStandardMaterial color="#bf3b2e" roughness={0.72} />
-        </mesh>
-      </group>
+        {/* Red-striped awning & grain sacks (front-right) */}
+        <group position={[0.72, 0.2, 0.74]}>
+          <mesh castShadow position={[0, 0.22, 0]}>
+            <boxGeometry args={[0.62, 0.34, 0.44]} />
+            <meshStandardMaterial color="#7b552c" roughness={0.85} />
+          </mesh>
+          <mesh castShadow position={[0, 0.46, 0]}>
+            <boxGeometry args={[0.7, 0.12, 0.52]} />
+            <meshStandardMaterial color="#bf3b2e" roughness={0.72} />
+          </mesh>
+        </group>
 
-      {/* Grain sacks cluster */}
-      {[-0.08, 0.14].map((gx, i) => (
-        <mesh key={i} castShadow position={[gx, 0.32, 0.75]}>
-          <sphereGeometry args={[0.16, 10, 10]} />
-          <meshStandardMaterial color="#d8bd7c" roughness={0.9} />
-        </mesh>
-      ))}
-      {tier >= 3 && <RedBanner position={[1.05, 0.2, -0.68]} color="#e2b453" height={1.05} />}
+        {/* Grain sacks cluster */}
+        {[-0.08, 0.14].map((gx, i) => (
+          <mesh key={i} castShadow position={[gx, 0.32, 0.75]}>
+            <sphereGeometry args={[0.16, 10, 10]} />
+            <meshStandardMaterial color="#d8bd7c" roughness={0.9} />
+          </mesh>
+        ))}
+        {tier >= 3 && <RedBanner position={[1.05, 0.2, -0.68]} color="#e2b453" height={1.05} />}
+      </BuildingBounceGroup>
 
       <BuildingTag
         id={id}
@@ -857,14 +1077,20 @@ export function MarketBuilding({
   )
 }
 
-export function CentralOctagonalPavilion() {
+export function CentralOctagonalPavilion({ useTextures = true }: { useTextures?: boolean }) {
+  const textures = useTextures ? getProceduralTextures() : null
   return (
     <group>
       {/* Circular red-railed stone island in center of the canal */}
       <group position={[0.1, 0.08, 0.35]}>
         <mesh receiveShadow castShadow position={[0, 0.18, 0]}>
           <cylinderGeometry args={[1.45, 1.55, 0.45, 16]} />
-          <meshStandardMaterial color="#d1cabd" roughness={0.84} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#d1cabd"
+            map={textures?.stoneMasonry}
+            roughness={0.84}
+          />
         </mesh>
         <mesh position={[0, 0.42, 0]}>
           <cylinderGeometry args={[1.38, 1.38, 0.06, 16]} />
@@ -887,7 +1113,12 @@ export function CentralOctagonalPavilion() {
         {/* Tier 1 warm red/orange-gold octagonal roof */}
         <mesh castShadow position={[0, 1.42, 0]}>
           <coneGeometry args={[1.28, 0.56, 8]} />
-          <meshStandardMaterial color="#c95628" roughness={0.62} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#c95628"
+            map={textures?.ochreRoof}
+            roughness={0.62}
+          />
         </mesh>
         {/* Upper octagon */}
         <mesh castShadow position={[0, 1.78, 0]}>
@@ -896,7 +1127,12 @@ export function CentralOctagonalPavilion() {
         </mesh>
         <mesh castShadow position={[0, 2.22, 0]}>
           <coneGeometry args={[0.92, 0.56, 8]} />
-          <meshStandardMaterial color="#d4682a" roughness={0.58} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#d4682a"
+            map={textures?.ochreRoof}
+            roughness={0.58}
+          />
         </mesh>
         {/* Golden spire finial */}
         <mesh castShadow position={[0, 2.66, 0]}>
@@ -909,7 +1145,12 @@ export function CentralOctagonalPavilion() {
       <group position={[-2.95, 0.14, 0.85]}>
         <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
           <boxGeometry args={[1.25, 0.24, 3.2]} />
-          <meshStandardMaterial color="#d8d2c7" roughness={0.85} />
+          <meshStandardMaterial
+            key={textures ? 'tex' : 'flat'}
+            color="#d8d2c7"
+            map={textures?.stoneMasonry}
+            roughness={0.85}
+          />
         </mesh>
         <mesh castShadow position={[0, 0.34, 0]}>
           <boxGeometry args={[1.55, 0.12, 1.35]} />
@@ -926,7 +1167,14 @@ export function CentralOctagonalPavilion() {
   )
 }
 
-export function CityGateWall({ stoneColor }: { stoneColor: string }) {
+export function CityGateWall({
+  stoneColor,
+  useTextures = true,
+}: {
+  stoneColor: string
+  useTextures?: boolean
+}) {
+  const textures = useTextures ? getProceduralTextures() : null
   const towers: Array<[number, number, number]> = [
     [-7.6, 0, -6.8],
     [-7.6, 0, 7.6],
@@ -938,17 +1186,32 @@ export function CityGateWall({ stoneColor }: { stoneColor: string }) {
       {/* West Wall flanking City Gate (along x = -7.6) */}
       <mesh castShadow receiveShadow position={[-7.6, 0.72, -3.4]}>
         <boxGeometry args={[0.68, 1.44, 6.2]} />
-        <meshStandardMaterial color={stoneColor} roughness={0.88} />
+        <meshStandardMaterial
+          key={textures ? 'tex' : 'flat'}
+          color={stoneColor}
+          map={textures?.stoneMasonry}
+          roughness={0.88}
+        />
       </mesh>
       <mesh castShadow receiveShadow position={[-7.6, 0.72, 4.9]}>
         <boxGeometry args={[0.68, 1.44, 4.6]} />
-        <meshStandardMaterial color={stoneColor} roughness={0.88} />
+        <meshStandardMaterial
+          key={textures ? 'tex' : 'flat'}
+          color={stoneColor}
+          map={textures?.stoneMasonry}
+          roughness={0.88}
+        />
       </mesh>
 
       {/* South Wall (along z = 7.6) */}
       <mesh castShadow receiveShadow position={[0, 0.72, 7.6]}>
         <boxGeometry args={[14.6, 1.44, 0.68]} />
-        <meshStandardMaterial color={stoneColor} roughness={0.88} />
+        <meshStandardMaterial
+          key={textures ? 'tex' : 'flat'}
+          color={stoneColor}
+          map={textures?.stoneMasonry}
+          roughness={0.88}
+        />
       </mesh>
 
       {/* Main Thành Môn (Arched City Gatehouse on West Wall at z = 1.2) */}
@@ -975,7 +1238,14 @@ export function CityGateWall({ stoneColor }: { stoneColor: string }) {
           <boxGeometry args={[0.88, 0.72, 1.95]} />
           <meshStandardMaterial color="#8f2922" roughness={0.74} />
         </mesh>
-        <CobaltHipRoof width={1.25} depth={2.45} height={0.6} y={2.58} highlighted={false} />
+        <CobaltHipRoof
+          width={1.25}
+          depth={2.45}
+          height={0.6}
+          y={2.58}
+          highlighted={false}
+          useTextures={useTextures}
+        />
       </group>
 
       {/* Corner Cobalt-Blue Watchtowers */}
@@ -983,25 +1253,43 @@ export function CityGateWall({ stoneColor }: { stoneColor: string }) {
         <group key={idx} position={[tx, ty, tz]}>
           <mesh castShadow receiveShadow position={[0, 1.05, 0]}>
             <boxGeometry args={[1.18, 2.1, 1.18]} />
-            <meshStandardMaterial color={stoneColor} roughness={0.86} />
+            <meshStandardMaterial
+              key={textures ? 'tex' : 'flat'}
+              color={stoneColor}
+              map={textures?.stoneMasonry}
+              roughness={0.86}
+            />
           </mesh>
           <mesh castShadow position={[0, 2.24, 0]}>
             <boxGeometry args={[0.92, 0.45, 0.92]} />
             <meshStandardMaterial color="#8f2922" roughness={0.75} />
           </mesh>
-          <CobaltHipRoof width={1.32} depth={1.32} height={0.62} y={2.48} highlighted={false} />
+          <CobaltHipRoof
+            width={1.32}
+            depth={1.32}
+            height={0.62}
+            y={2.48}
+            highlighted={false}
+            useTextures={useTextures}
+          />
         </group>
       ))}
     </group>
   )
 }
 
-export function WorkshopLandmark() {
+export function WorkshopLandmark({ useTextures = true }: { useTextures?: boolean }) {
+  const textures = useTextures ? getProceduralTextures() : null
   return (
     <group position={[-4.9, 1.55, -5.6]}>
       <mesh castShadow receiveShadow position={[0, 0.36, 0]}>
         <boxGeometry args={[1.65, 0.72, 1.25]} />
-        <meshStandardMaterial color="#8d6b47" roughness={0.86} />
+        <meshStandardMaterial
+          key={textures ? 'tex' : 'flat'}
+          color="#8d6b47"
+          map={textures?.timberPlank}
+          roughness={0.86}
+        />
       </mesh>
       <CobaltHipRoof
         width={1.85}
@@ -1009,6 +1297,7 @@ export function WorkshopLandmark() {
         height={0.5}
         y={0.72}
         highlighted={false}
+        useTextures={useTextures}
         roofColor="#4f5863"
         roofHighlight="#5e6875"
       />

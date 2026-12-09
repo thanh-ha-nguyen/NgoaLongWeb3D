@@ -3,13 +3,39 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { BattleHUD } from './components/BattleHUD.tsx'
 import { BuildingModal } from './components/BuildingModal.tsx'
 import { CampaignModal } from './components/CampaignModal.tsx'
+import { FloatingToasts } from './components/FloatingToasts.tsx'
+import type { ToastItem, ToastTone } from './components/FloatingToasts.tsx'
 import { ModalDialog } from './components/ModalDialog.tsx'
+import { SettingsModal } from './components/SettingsModal.tsx'
+import { SkillCutsceneOverlay } from './components/SkillCutsceneOverlay.tsx'
 import { TopResourceBar } from './components/TopResourceBar.tsx'
-import { BUILDING_ORDER, BUILDINGS, getBuildingUpgradeCost, getMainHallCap } from './game/data.ts'
+import { soundEngine } from './game/audio.ts'
+import {
+  BUILDING_ORDER,
+  BUILDINGS,
+  SEASONS,
+  getBuildingUpgradeCost,
+  getMainHallCap,
+} from './game/data.ts'
 import { gameReducer, loadGameState, resolveStageBattle, saveGameState } from './game/gameState.ts'
-import type { BattleResult, BuildingId, CombatUnitSnapshot } from './game/types.ts'
+import { GRAPHICS_PRESETS, loadSettings, saveSettings } from './game/settings.ts'
+import type { CutsceneMode, GameSettings } from './game/settings.ts'
+import type {
+  BattleEvent,
+  BattleResult,
+  BuildingId,
+  CombatUnitSnapshot,
+  GameAction,
+} from './game/types.ts'
 import { BattleArenaScene } from './scene/BattleArenaScene.tsx'
+import type { UpgradePulse } from './scene/CitadelAmbience.tsx'
 import { CitadelScene } from './scene/CitadelScene.tsx'
+import { pickNextCutsceneStyle, shouldPlayCutscene } from './scene/skillCutscenes.ts'
+import type {
+  ActiveCutsceneState,
+  CutsceneStyleDef,
+  CutsceneStyleId,
+} from './scene/skillCutscenes.ts'
 
 function computePlaybackUnits(result: BattleResult, eventIndex: number): CombatUnitSnapshot[] {
   if (eventIndex >= result.events.length) {
@@ -43,24 +69,73 @@ function computePlaybackUnits(result: BattleResult, eventIndex: number): CombatU
   return units
 }
 
+const CUTSCENE_MODE_CYCLE: CutsceneMode[] = ['all', 'allies-boss', 'off']
+const NEXT_SEASON_MAP = {
+  spring: 'summer',
+  summer: 'autumn',
+  autumn: 'winter',
+  winter: 'spring',
+} as const
+
 export default function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, loadGameState)
+  const [settings, setSettings] = useState<GameSettings>(loadSettings)
 
   const [openBuilding, setOpenBuilding] = useState<BuildingId | null>(null)
   const [buildingTab, setBuildingTab] = useState<string | undefined>(undefined)
   const [campaignOpen, setCampaignOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const [autoRotate, setAutoRotate] = useState(false)
   const [resetTrigger, setResetTrigger] = useState(0)
 
+  const [upgradePulse, setUpgradePulse] = useState<UpgradePulse | null>(null)
+  const [toasts, setToasts] = useState<ToastItem[]>([])
+  const toastIdRef = useRef(1)
+
   const [activeBattle, setActiveBattle] = useState<BattleResult | null>(null)
   const [eventIndex, setEventIndex] = useState(-1)
+  const [battlePhase, setBattlePhase] = useState<'idle' | 'cutscene' | 'impact'>('idle')
+  const [cutsceneStyle, setCutsceneStyle] = useState<CutsceneStyleDef | null>(null)
   const [battleSpeed, setBattleSpeed] = useState<1 | 2>(1)
+  const [impactShakeSeq, setImpactShakeSeq] = useState(0)
+  const [impactIntensity, setImpactIntensity] = useState(0)
+
   const appliedBattleRef = useRef<BattleResult | null>(null)
+  const lastCutsceneStyleRef = useRef<CutsceneStyleId | null>(null)
+
+  const pushToast = useCallback((text: string, tone: ToastTone = 'info') => {
+    const id = toastIdRef.current++
+    setToasts((prev) => [...prev.slice(-5), { id, text, tone }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id))
+    }, 2400)
+  }, [])
 
   useEffect(() => {
     saveGameState(state)
   }, [state])
+
+  useEffect(() => {
+    saveSettings(settings)
+    soundEngine.applySettings(settings)
+  }, [settings])
+
+  useEffect(() => {
+    soundEngine.setScene(activeBattle ? 'battle' : 'citadel')
+  }, [activeBattle])
+
+  useEffect(() => {
+    const handleUnlock = () => {
+      soundEngine.unlock()
+    }
+    window.addEventListener('pointerdown', handleUnlock, { passive: true })
+    window.addEventListener('keydown', handleUnlock, { passive: true })
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock)
+      window.removeEventListener('keydown', handleUnlock)
+    }
+  }, [])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -69,55 +144,244 @@ export default function App() {
     return () => window.clearInterval(timer)
   }, [])
 
+  const mainHallCap = getMainHallCap(state.clearedStageIds)
+
+  const dispatchWithFeedback = useCallback(
+    (action: GameAction) => {
+      soundEngine.unlock()
+
+      if (action.type === 'UPGRADE_BUILDING') {
+        const lv = state.buildings[action.buildingId]
+        const cap = action.buildingId === 'main-hall' ? mainHallCap : state.buildings['main-hall']
+        const cost = getBuildingUpgradeCost(action.buildingId, lv)
+        if (lv < cap && state.silver >= cost) {
+          soundEngine.playUpgrade()
+          setUpgradePulse((prev) => ({
+            buildingId: action.buildingId,
+            seq: (prev?.seq ?? 0) + 1,
+          }))
+          pushToast(`🏯 ${BUILDINGS[action.buildingId].nameVi} thăng cấp Lv.${lv + 1}!`, 'gold')
+        } else {
+          soundEngine.playUiClick()
+        }
+      } else if (action.type === 'COLLECT_TAX') {
+        if (state.orders > 0) {
+          soundEngine.playCoin()
+          pushToast('💰 Thu thuế ngân khố thành công!', 'gold')
+        } else {
+          soundEngine.playUiClick()
+          pushToast('Đã hết Quân Lệnh để thu thuế!', 'crimson')
+        }
+      } else if (action.type === 'ADVANCE_SEASON') {
+        soundEngine.playSeasonShift()
+        const nextSeason = NEXT_SEASON_MAP[state.season]
+        pushToast(`🍃 Đã sang mùa ${SEASONS[nextSeason].nameVi}!`, 'green')
+      } else if (action.type === 'ENHANCE_EQUIPMENT') {
+        soundEngine.playUpgrade()
+        pushToast('⚒ Cường hóa trang bị thành công!', 'gold')
+      } else if (
+        action.type === 'BUY_EQUIPMENT' ||
+        action.type === 'SELL_EQUIPMENT' ||
+        action.type === 'TRADE_GRAIN'
+      ) {
+        soundEngine.playCoin()
+        pushToast('🪙 Giao dịch hoàn tất!', 'gold')
+      } else if (
+        action.type === 'RECRUIT_GENERAL' ||
+        action.type === 'TRAIN_GENERAL' ||
+        action.type === 'RECRUIT_RESERVE_TROOPS' ||
+        action.type === 'CLAIM_MILITIA' ||
+        action.type === 'REPLENISH_ALL_GENERALS'
+      ) {
+        soundEngine.playUiClick()
+        pushToast('⚔ Quân vụ đã được điều chỉnh!', 'info')
+      } else {
+        soundEngine.playUiClick()
+      }
+
+      dispatch(action)
+    },
+    [mainHallCap, pushToast, state.buildings, state.orders, state.season, state.silver],
+  )
+
   const isBattleFinished = activeBattle !== null && eventIndex >= activeBattle.events.length
+
+  const currentBattleEvent: BattleEvent | null =
+    activeBattle && eventIndex >= 0 && eventIndex < activeBattle.events.length
+      ? activeBattle.events[eventIndex]
+      : null
+
+  const activeCutscene: ActiveCutsceneState | null = useMemo(() => {
+    if (!activeBattle || battlePhase !== 'cutscene' || !currentBattleEvent || !cutsceneStyle) {
+      return null
+    }
+    const preUnits = computePlaybackUnits(activeBattle, eventIndex - 1)
+    const actor = preUnits.find((u) => u.uid === currentBattleEvent.actorUid)
+    if (!actor) return null
+    const primaryTargetUid = currentBattleEvent.outcomes[0]?.targetUid
+    return {
+      style: cutsceneStyle,
+      actor,
+      event: currentBattleEvent,
+      primaryTargetUid,
+    }
+  }, [activeBattle, battlePhase, currentBattleEvent, cutsceneStyle, eventIndex])
+
+  const triggerImpactFeedback = useCallback(
+    (battle: BattleResult, idx: number, ev: BattleEvent) => {
+      const units = computePlaybackUnits(battle, idx)
+      const actor = units.find((u) => u.uid === ev.actorUid)
+      const hasCrit = ev.outcomes.some((o) => o.isCrit)
+      if (actor && ev.kind !== 'stunned') {
+        soundEngine.playAttack(actor.troopClass)
+      }
+      if (hasCrit) {
+        soundEngine.playCrit()
+      }
+      if (ev.kind === 'skill' || hasCrit) {
+        setImpactIntensity(ev.kind === 'skill' ? (hasCrit ? 1.45 : 1.15) : 0.85)
+        setImpactShakeSeq((prev) => prev + 1)
+      }
+    },
+    [],
+  )
+
+  const handleInterruptCutscene = useCallback(() => {
+    if (!activeBattle || battlePhase !== 'cutscene' || !currentBattleEvent) return
+    setBattlePhase('impact')
+    setCutsceneStyle(null)
+    triggerImpactFeedback(activeBattle, eventIndex, currentBattleEvent)
+  }, [activeBattle, battlePhase, currentBattleEvent, eventIndex, triggerImpactFeedback])
+
+  useEffect(() => {
+    if (!activeCutscene) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'Space') {
+        event.preventDefault()
+        handleInterruptCutscene()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [activeCutscene, handleInterruptCutscene])
 
   useEffect(() => {
     if (!activeBattle || !isBattleFinished) return
     if (appliedBattleRef.current === activeBattle) return
     appliedBattleRef.current = activeBattle
     dispatch({ type: 'APPLY_BATTLE_RESULT', result: activeBattle })
+    if (activeBattle.victory) {
+      soundEngine.playVictory()
+    } else {
+      soundEngine.playDefeat()
+    }
   }, [activeBattle, isBattleFinished])
 
   useEffect(() => {
     if (!activeBattle || isBattleFinished) return
+
+    if (battlePhase === 'cutscene' && cutsceneStyle && currentBattleEvent) {
+      const durationMs =
+        battleSpeed === 2
+          ? Math.round(cutsceneStyle.baseDurationMs * 0.54)
+          : cutsceneStyle.baseDurationMs
+      const timer = window.setTimeout(() => {
+        setBattlePhase('impact')
+        setCutsceneStyle(null)
+        triggerImpactFeedback(activeBattle, eventIndex, currentBattleEvent)
+      }, durationMs)
+      return () => window.clearTimeout(timer)
+    }
+
     const delayMs = eventIndex < 0 ? 450 : battleSpeed === 2 ? 420 : 850
     const timer = window.setTimeout(() => {
-      setEventIndex((prev) => prev + 1)
+      const nextIdx = eventIndex + 1
+      if (nextIdx >= activeBattle.events.length) {
+        setBattlePhase('idle')
+        setCutsceneStyle(null)
+        setEventIndex(nextIdx)
+        return
+      }
+
+      const nextEv = activeBattle.events[nextIdx]
+      const preUnits = computePlaybackUnits(activeBattle, nextIdx - 1)
+      const preActor = preUnits.find((u) => u.uid === nextEv.actorUid)
+
+      if (shouldPlayCutscene(nextEv, preActor, settings.cutsceneMode)) {
+        const picked = pickNextCutsceneStyle(
+          lastCutsceneStyleRef.current,
+          nextIdx + (preActor?.slot ?? 0),
+        )
+        lastCutsceneStyleRef.current = picked.id
+        soundEngine.playSkillCutscene(nextEv.channel)
+        setEventIndex(nextIdx)
+        setCutsceneStyle(picked)
+        setBattlePhase('cutscene')
+      } else {
+        setEventIndex(nextIdx)
+        setCutsceneStyle(null)
+        setBattlePhase('impact')
+        triggerImpactFeedback(activeBattle, nextIdx, nextEv)
+      }
     }, delayMs)
     return () => window.clearTimeout(timer)
-  }, [activeBattle, eventIndex, battleSpeed, isBattleFinished])
+  }, [
+    activeBattle,
+    battlePhase,
+    battleSpeed,
+    currentBattleEvent,
+    cutsceneStyle,
+    eventIndex,
+    isBattleFinished,
+    settings.cutsceneMode,
+    triggerImpactFeedback,
+  ])
 
   const handleOpenBuilding = useCallback((id: BuildingId, tab?: string) => {
+    soundEngine.playUiClick()
     setCampaignOpen(false)
+    setSettingsOpen(false)
     setOpenBuilding(id)
     setBuildingTab(tab)
   }, [])
 
   const handleStartBattle = useCallback(
     (stageId: string) => {
+      soundEngine.unlock()
+      soundEngine.playUiClick()
       const seed = Date.now() & 0xfffffff
       const result = resolveStageBattle(state, stageId, seed)
       appliedBattleRef.current = null
+      lastCutsceneStyleRef.current = null
       setCampaignOpen(false)
+      setSettingsOpen(false)
       setOpenBuilding(null)
       setActiveBattle(result)
       setEventIndex(-1)
+      setBattlePhase('idle')
+      setCutsceneStyle(null)
     },
     [state],
   )
 
   const handleSkipBattle = useCallback(() => {
     if (!activeBattle) return
+    soundEngine.playUiClick()
+    setBattlePhase('idle')
+    setCutsceneStyle(null)
     setEventIndex(activeBattle.events.length)
   }, [activeBattle])
 
   const handleReturnToCitadel = useCallback(() => {
+    soundEngine.playUiClick()
     if (activeBattle && appliedBattleRef.current !== activeBattle) {
       appliedBattleRef.current = activeBattle
       dispatch({ type: 'APPLY_BATTLE_RESULT', result: activeBattle })
     }
     setActiveBattle(null)
     setEventIndex(-1)
+    setBattlePhase('idle')
+    setCutsceneStyle(null)
     setResetTrigger((prev) => prev + 1)
   }, [activeBattle])
 
@@ -126,17 +390,23 @@ export default function App() {
     setCampaignOpen(true)
   }, [handleReturnToCitadel])
 
+  const handleCycleCutsceneMode = useCallback(() => {
+    soundEngine.playUiClick()
+    setSettings((prev) => {
+      const idx = CUTSCENE_MODE_CYCLE.indexOf(prev.cutsceneMode)
+      const nextMode = CUTSCENE_MODE_CYCLE[(idx + 1) % CUTSCENE_MODE_CYCLE.length]
+      return { ...prev, cutsceneMode: nextMode }
+    })
+  }, [])
+
+  const displayedEventIndex = battlePhase === 'cutscene' ? eventIndex - 1 : eventIndex
+
   const liveBattleUnits = useMemo(() => {
     if (!activeBattle) return []
-    return computePlaybackUnits(activeBattle, eventIndex)
-  }, [activeBattle, eventIndex])
+    return computePlaybackUnits(activeBattle, displayedEventIndex)
+  }, [activeBattle, displayedEventIndex])
 
-  const currentBattleEvent =
-    activeBattle && eventIndex >= 0 && eventIndex < activeBattle.events.length
-      ? activeBattle.events[eventIndex]
-      : null
-
-  const mainHallCap = getMainHallCap(state.clearedStageIds)
+  const graphicsPreset = GRAPHICS_PRESETS[settings.graphics]
   const latestActivity = state.activityLog[0]
 
   return (
@@ -144,7 +414,7 @@ export default function App() {
       <div className="scene-viewport">
         <Canvas
           shadows
-          dpr={[1, 2]}
+          dpr={graphicsPreset.dpr}
           camera={{ position: [-14.6, 13.6, 15.6], fov: 42, near: 0.1, far: 120 }}
         >
           {activeBattle ? (
@@ -152,12 +422,19 @@ export default function App() {
               units={liveBattleUnits}
               currentEvent={currentBattleEvent}
               showPlates={!isBattleFinished}
+              graphics={settings.graphics}
+              activeCutscene={activeCutscene}
+              impactShakeSeq={impactShakeSeq}
+              impactIntensity={impactIntensity}
             />
           ) : (
             <CitadelScene
               season={state.season}
+              graphics={settings.graphics}
               buildings={state.buildings}
               selectedBuilding={openBuilding}
+              focusBuilding={openBuilding}
+              upgradePulse={upgradePulse}
               mainHallCap={mainHallCap}
               silver={state.silver}
               onSelectBuilding={(id) => handleOpenBuilding(id)}
@@ -169,28 +446,55 @@ export default function App() {
       </div>
 
       {activeBattle ? (
-        <BattleHUD
-          result={activeBattle}
-          liveUnits={liveBattleUnits}
-          currentEvent={currentBattleEvent}
-          speed={battleSpeed}
-          isFinished={isBattleFinished}
-          onToggleSpeed={() => setBattleSpeed((s) => (s === 1 ? 2 : 1))}
-          onSkip={handleSkipBattle}
-          onReturnToCitadel={handleReturnToCitadel}
-          onOpenCampaignAfter={handleOpenCampaignAfterBattle}
-        />
+        <>
+          <BattleHUD
+            result={activeBattle}
+            liveUnits={liveBattleUnits}
+            currentEvent={currentBattleEvent}
+            speed={battleSpeed}
+            cutsceneMode={settings.cutsceneMode}
+            cutsceneActive={activeCutscene !== null}
+            isFinished={isBattleFinished}
+            onToggleSpeed={() => {
+              soundEngine.playUiClick()
+              setBattleSpeed((s) => (s === 1 ? 2 : 1))
+            }}
+            onCycleCutsceneMode={handleCycleCutsceneMode}
+            onSkip={handleSkipBattle}
+            onReturnToCitadel={handleReturnToCitadel}
+            onOpenCampaignAfter={handleOpenCampaignAfterBattle}
+          />
+          <SkillCutsceneOverlay cutscene={activeCutscene} onInterrupt={handleInterruptCutscene} />
+        </>
       ) : (
         <div className="hud-layer">
           <TopResourceBar
             state={state}
-            onDispatch={dispatch}
+            muted={settings.muted}
+            onDispatch={dispatchWithFeedback}
             onOpenBuilding={handleOpenBuilding}
             onOpenCampaign={() => {
+              soundEngine.playUiClick()
               setOpenBuilding(null)
+              setSettingsOpen(false)
               setCampaignOpen(true)
             }}
-            onOpenResetConfirm={() => setResetConfirmOpen(true)}
+            onToggleMute={() =>
+              setSettings((prev) => ({
+                ...prev,
+                muted: !prev.muted,
+              }))
+            }
+            onOpenSettings={() => {
+              soundEngine.playUiClick()
+              setOpenBuilding(null)
+              setCampaignOpen(false)
+              setSettingsOpen(true)
+            }}
+            onOpenResetConfirm={() => {
+              soundEngine.playUiClick()
+              setResetConfirmOpen(true)
+            }}
           />
 
           <section className="bottom-bar" aria-label="Công trình và nhật ký thành trì">
@@ -228,7 +532,10 @@ export default function App() {
                 type="button"
                 className="game-btn is-compact"
                 aria-pressed={autoRotate}
-                onClick={() => setAutoRotate((prev) => !prev)}
+                onClick={() => {
+                  soundEngine.playUiClick()
+                  setAutoRotate((prev) => !prev)
+                }}
               >
                 {autoRotate ? 'Xoay: Bật' : 'Xoay: Tắt'}
               </button>
@@ -236,7 +543,11 @@ export default function App() {
                 id="reset-camera-btn"
                 type="button"
                 className="game-btn is-compact"
-                onClick={() => setResetTrigger((prev) => prev + 1)}
+                onClick={() => {
+                  soundEngine.playUiClick()
+                  setOpenBuilding(null)
+                  setResetTrigger((prev) => prev + 1)
+                }}
               >
                 Góc Gốc
               </button>
@@ -245,11 +556,13 @@ export default function App() {
         </div>
       )}
 
+      <FloatingToasts toasts={toasts} />
+
       <BuildingModal
         openBuilding={openBuilding}
         activeTab={buildingTab}
         state={state}
-        onDispatch={dispatch}
+        onDispatch={dispatchWithFeedback}
         onSelectBuilding={handleOpenBuilding}
         onSelectTab={setBuildingTab}
         onClose={() => setOpenBuilding(null)}
@@ -258,10 +571,17 @@ export default function App() {
       <CampaignModal
         open={campaignOpen}
         state={state}
-        onDispatch={dispatch}
+        onDispatch={dispatchWithFeedback}
         onStartBattle={handleStartBattle}
         onOpenFormation={() => handleOpenBuilding('training-ground', 'formation')}
         onClose={() => setCampaignOpen(false)}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={settings}
+        onChange={setSettings}
+        onClose={() => setSettingsOpen(false)}
       />
 
       <ModalDialog
@@ -281,10 +601,12 @@ export default function App() {
             type="button"
             className="game-btn is-primary"
             onClick={() => {
+              soundEngine.playUiClick()
               dispatch({ type: 'RESET_SAVE' })
               setResetConfirmOpen(false)
               setOpenBuilding(null)
               setCampaignOpen(false)
+              pushToast('🔄 Đã đặt lại tiến trình thành trì!', 'info')
             }}
           >
             Đặt Lại · Reset

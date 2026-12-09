@@ -196,23 +196,36 @@ export function TroopSquad3D({
 }: TroopSquad3DProps) {
   const squadRef = useRef<Group>(null)
   const auraRef = useRef<Mesh>(null)
+  const flagRef = useRef<Mesh>(null)
   const isAlive = unit.troops > 0
   const facingDir = unit.side === 'player' ? 1 : -1
   const factionColor = unit.side === 'player' ? '#b82b24' : '#2a68b3'
 
   useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    if (flagRef.current) {
+      flagRef.current.rotation.y = Math.sin(t * 3.1 + unit.slot * 0.9) * 0.24
+    }
     if (squadRef.current) {
-      const targetX = isActor ? facingDir * 0.55 : 0
+      const targetX = isSkillCasting ? facingDir * 0.25 : isActor ? facingDir * 0.55 : 0
       squadRef.current.position.x += (targetX - squadRef.current.position.x) * 0.2
+      const targetY = isSkillCasting
+        ? 0.14 + Math.sin(t * 7) * 0.04
+        : Math.sin(t * 2.4 + unit.slot) * 0.02
+      squadRef.current.position.y += (targetY - squadRef.current.position.y) * 0.18
+      const targetScale = isSkillCasting ? 1.12 : 1.0
+      const nextScale = squadRef.current.scale.x + (targetScale - squadRef.current.scale.x) * 0.16
+      squadRef.current.scale.setScalar(nextScale)
+
       if (isHit) {
-        squadRef.current.position.z = Math.sin(clock.elapsedTime * 42) * 0.08
+        squadRef.current.position.z = Math.sin(t * 42) * 0.09
       } else {
         squadRef.current.position.z += (0 - squadRef.current.position.z) * 0.2
       }
     }
     if (auraRef.current && isSkillCasting) {
-      const s = 1 + Math.sin(clock.elapsedTime * 8) * 0.12
-      auraRef.current.scale.set(s, 1, s)
+      const s = 1 + Math.sin(t * 9) * 0.14
+      auraRef.current.scale.set(s, 1.1, s)
     }
   })
 
@@ -226,6 +239,14 @@ export function TroopSquad3D({
   ]
 
   const moralePct = Math.min(100, Math.round((unit.morale / 100) * 100))
+  const skillAuraColor =
+    unit.skill.target === 'all-allies'
+      ? '#4bd49c'
+      : unit.skill.channel === 'strategy'
+        ? '#58d8e6'
+        : unit.skill.channel === 'tactic'
+          ? '#e8523f'
+          : '#f0b849'
 
   return (
     <group position={position}>
@@ -256,16 +277,18 @@ export function TroopSquad3D({
         </mesh>
       )}
 
-      {/* Skill aura pillar */}
+      {/* Skill aura pillar & magic charge ring */}
       {isSkillCasting && isAlive && (
-        <mesh ref={auraRef} position={[0, 0.9, 0]}>
-          <cylinderGeometry args={[0.58, 0.72, 1.75, 16, 1, true]} />
-          <meshBasicMaterial
-            color={unit.skill.target === 'all-allies' ? '#4bd49c' : '#f0b849'}
-            transparent
-            opacity={0.42}
-          />
-        </mesh>
+        <group>
+          <mesh position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.5, 0.85, 32]} />
+            <meshBasicMaterial color={skillAuraColor} transparent opacity={0.78} />
+          </mesh>
+          <mesh ref={auraRef} position={[0, 1.05, 0]}>
+            <cylinderGeometry args={[0.56, 0.76, 2.05, 16, 1, true]} />
+            <meshBasicMaterial color={skillAuraColor} transparent opacity={0.44} />
+          </mesh>
+        </group>
       )}
 
       {/* Animated Squad Miniature Group */}
@@ -277,7 +300,7 @@ export function TroopSquad3D({
               <cylinderGeometry args={[0.02, 0.024, 1.1, 6]} />
               <meshStandardMaterial color="#593c23" roughness={0.85} />
             </mesh>
-            <mesh castShadow position={[0.14, 0.92, 0]}>
+            <mesh ref={flagRef} castShadow position={[0.14, 0.92, 0]}>
               <boxGeometry args={[0.26, 0.22, 0.02]} />
               <meshStandardMaterial color={factionColor} roughness={0.75} />
             </mesh>

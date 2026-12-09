@@ -1,0 +1,139 @@
+export type GraphicsQuality = 'high' | 'medium' | 'low'
+
+export type CutsceneMode = 'all' | 'allies-boss' | 'off'
+
+export interface GameSettings {
+  graphics: GraphicsQuality
+  cutsceneMode: CutsceneMode
+  sfxEnabled: boolean
+  ambienceEnabled: boolean
+  masterVolume: number
+  muted: boolean
+}
+
+export interface GraphicsPreset {
+  id: GraphicsQuality
+  labelVi: string
+  labelEn: string
+  descriptionVi: string
+  shadowMapSize: number
+  dpr: [number, number]
+  useProceduralTextures: boolean
+  particleCount: number
+  showClouds: boolean
+  showLanternGlow: boolean
+  showPatrolGuards: boolean
+  showChimneySmoke: boolean
+  swayFoliage: boolean
+  cameraShakeScale: number
+}
+
+export const SETTINGS_STORAGE_KEY = 'ngoalong-web3d-settings-v1'
+
+export const DEFAULT_SETTINGS: GameSettings = {
+  graphics: 'high',
+  cutsceneMode: 'all',
+  sfxEnabled: true,
+  ambienceEnabled: true,
+  masterVolume: 70,
+  muted: false,
+}
+
+export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
+  high: {
+    id: 'high',
+    labelVi: 'Cao (High)',
+    labelEn: 'High',
+    descriptionVi:
+      'Đầy đủ thế giới sống động: lính tuần tra, khói lò xưởng, mây trôi, đèn lồng, hạt theo mùa, chất liệu 3D & bóng 2048px.',
+    shadowMapSize: 2048,
+    dpr: [1, 2],
+    useProceduralTextures: true,
+    particleCount: 90,
+    showClouds: true,
+    showLanternGlow: true,
+    showPatrolGuards: true,
+    showChimneySmoke: true,
+    swayFoliage: true,
+    cameraShakeScale: 1.0,
+  },
+  medium: {
+    id: 'medium',
+    labelVi: 'Trung Bình (Medium)',
+    labelEn: 'Medium',
+    descriptionVi:
+      'Cân bằng mượt mà: chất liệu 3D, mây trôi, đèn lồng, cây đung đưa và hạt thời tiết vừa phải.',
+    shadowMapSize: 1024,
+    dpr: [1, 1.5],
+    useProceduralTextures: true,
+    particleCount: 45,
+    showClouds: true,
+    showLanternGlow: true,
+    showPatrolGuards: false,
+    showChimneySmoke: false,
+    swayFoliage: true,
+    cameraShakeScale: 0.75,
+  },
+  low: {
+    id: 'low',
+    labelVi: 'Thấp (Low)',
+    labelEn: 'Low',
+    descriptionVi:
+      'Tối ưu hiệu năng nhẹ nhất: giảm hạt thời tiết, tắt mây/lính tuần tra và giảm độ phân giải bóng.',
+    shadowMapSize: 512,
+    dpr: [1, 1],
+    useProceduralTextures: false,
+    particleCount: 16,
+    showClouds: false,
+    showLanternGlow: false,
+    showPatrolGuards: false,
+    showChimneySmoke: false,
+    swayFoliage: false,
+    cameraShakeScale: 0.4,
+  },
+}
+
+export function loadSettings(): GameSettings {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_SETTINGS }
+  }
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
+    if (!raw) return { ...DEFAULT_SETTINGS }
+    const parsed = JSON.parse(raw) as Partial<GameSettings>
+    const graphics: GraphicsQuality =
+      parsed.graphics === 'high' || parsed.graphics === 'medium' || parsed.graphics === 'low'
+        ? parsed.graphics
+        : DEFAULT_SETTINGS.graphics
+    const cutsceneMode: CutsceneMode =
+      parsed.cutsceneMode === 'all' ||
+      parsed.cutsceneMode === 'allies-boss' ||
+      parsed.cutsceneMode === 'off'
+        ? parsed.cutsceneMode
+        : DEFAULT_SETTINGS.cutsceneMode
+    const masterVolume =
+      typeof parsed.masterVolume === 'number' && Number.isFinite(parsed.masterVolume)
+        ? Math.max(0, Math.min(100, Math.round(parsed.masterVolume)))
+        : DEFAULT_SETTINGS.masterVolume
+
+    return {
+      graphics,
+      cutsceneMode,
+      sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
+      ambienceEnabled: typeof parsed.ambienceEnabled === 'boolean' ? parsed.ambienceEnabled : true,
+      masterVolume,
+      muted: typeof parsed.muted === 'boolean' ? parsed.muted : false,
+    }
+  } catch {
+    return { ...DEFAULT_SETTINGS }
+  }
+}
+
+export function saveSettings(settings: GameSettings): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings))
+  } catch {
+    // Ignore storage errors
+  }
+}

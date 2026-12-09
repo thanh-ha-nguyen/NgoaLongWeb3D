@@ -4,17 +4,23 @@ import type { BuildingId, GameAction, GameState } from '../game/types.ts'
 
 interface TopResourceBarProps {
   state: GameState
+  muted: boolean
   onDispatch: (action: GameAction) => void
   onOpenBuilding: (id: BuildingId, tab?: string) => void
   onOpenCampaign: () => void
+  onToggleMute: () => void
+  onOpenSettings: () => void
   onOpenResetConfirm: () => void
 }
 
 export function TopResourceBar({
   state,
+  muted,
   onDispatch,
   onOpenBuilding,
   onOpenCampaign,
+  onToggleMute,
+  onOpenSettings,
   onOpenResetConfirm,
 }: TopResourceBarProps) {
   const seasonInfo = SEASONS[state.season]
@@ -109,6 +115,25 @@ export function TopResourceBar({
           onClick={() => onOpenBuilding('armory', 'gear')}
         >
           Cửa Hiệu
+        </button>
+        <button
+          id="toggle-mute-btn"
+          type="button"
+          className="game-btn is-compact"
+          title={muted ? 'Bật âm thanh · Unmute' : 'Tắt âm thanh · Mute'}
+          aria-pressed={muted}
+          onClick={onToggleMute}
+        >
+          {muted ? '🔇' : '🔊'}
+        </button>
+        <button
+          id="open-settings-btn"
+          type="button"
+          className="game-btn is-compact"
+          title="Cài đặt đồ họa, cắt cảnh & âm thanh"
+          onClick={onOpenSettings}
+        >
+          ⚙ Cài Đặt
         </button>
         <button
           id="reset-save-btn"

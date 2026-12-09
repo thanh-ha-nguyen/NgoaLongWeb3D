@@ -779,6 +779,449 @@ progress.army-progress::-moz-progress-bar {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
 }
 
+/* Floating Resource & Action Toasts */
+.floating-toasts {
+  position: fixed;
+  top: 5.4rem;
+  right: 1rem;
+  z-index: 42;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.42rem;
+}
+
+.floating-toast {
+  background: rgba(18, 28, 26, 0.92);
+  border: 1px solid var(--bronze-border);
+  border-radius: 999px;
+  padding: 0.36rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-deep);
+  animation: toast-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.floating-toast.is-gold {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+  background: rgba(46, 35, 16, 0.92);
+}
+
+.floating-toast.is-green {
+  border-color: #6fe39c;
+  color: #8af0b2;
+  background: rgba(16, 44, 29, 0.92);
+}
+
+.floating-toast.is-crimson {
+  border-color: #f07b70;
+  color: #ffb8b0;
+  background: rgba(56, 20, 18, 0.92);
+}
+
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, -6px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Settings Modal Native Controls (Modern Web Guidance) */
+.settings-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.45rem;
+}
+
+.settings-slider-label {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.ng-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  min-height: 36px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+  --range-progress: calc(
+    100% * progress(var(--control-value, 70), var(--attr-min, 0), var(--attr-max, 100))
+  );
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  .ng-range {
+    --range-progress: calc(
+      (var(--control-value, 70) - var(--attr-min, 0)) /
+        max(1, var(--attr-max, 100) - var(--attr-min, 0)) * 100%
+    );
+  }
+}
+
+.ng-range:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.ng-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bronze-border);
+  background: linear-gradient(
+    to right,
+    var(--gold-bright) 0%,
+    var(--gold) var(--range-progress),
+    rgba(18, 28, 26, 0.85) var(--range-progress),
+    rgba(18, 28, 26, 0.85) 100%
+  );
+}
+
+.ng-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff5cf, var(--gold));
+  border: 2px solid #2b1d0c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  margin-top: -7px;
+}
+
+.ng-range::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bronze-border);
+  background: rgba(18, 28, 26, 0.85);
+}
+
+.ng-range::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-bright));
+}
+
+.ng-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff5cf, var(--gold));
+  border: 2px solid #2b1d0c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.settings-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.ng-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-block-size: 44px;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  transition: background-color 140ms ease;
+}
+
+.ng-checkbox-row:hover {
+  background: rgba(216, 174, 92, 0.08);
+}
+
+.ng-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--gold-bright);
+  cursor: pointer;
+}
+
+.ng-checkbox:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* Hero Skill Cinematic Cut-scene Overlay (3 rotating styles) */
+.cutscene-root {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  overflow: hidden;
+  --cutscene-accent: #f4d68c;
+  --cutscene-glow: rgba(244, 214, 140, 0.38);
+}
+
+.cutscene-root.channel-tactic {
+  --cutscene-accent: #ff7e57;
+  --cutscene-glow: rgba(235, 88, 56, 0.42);
+}
+
+.cutscene-root.channel-strategy {
+  --cutscene-accent: #5fe6dc;
+  --cutscene-glow: rgba(66, 214, 200, 0.42);
+}
+
+.cutscene-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, transparent 32%, rgba(6, 10, 10, 0.72) 100%);
+  pointer-events: none;
+}
+
+.cutscene-letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(38px, 7.5vh, 66px);
+  background: linear-gradient(180deg, rgba(6, 9, 9, 0.96), rgba(14, 19, 18, 0.9));
+  border-color: rgba(236, 198, 120, 0.36);
+  pointer-events: none;
+}
+
+.cutscene-letterbox.is-top {
+  top: 0;
+  border-bottom: 1px solid var(--cutscene-accent);
+  animation: cutscene-top-bar 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-letterbox.is-bottom {
+  bottom: 0;
+  border-top: 1px solid var(--cutscene-accent);
+  animation: cutscene-bottom-bar 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-letterbox.is-thin {
+  height: clamp(20px, 4vh, 34px);
+}
+
+.cutscene-imperial-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  padding: 1rem 2.2rem;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(16, 24, 23, 0.92), rgba(38, 22, 18, 0.88));
+  border: 1.5px solid var(--cutscene-accent);
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.78),
+    0 0 36px var(--cutscene-glow);
+  animation: cutscene-card-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-seal-ring {
+  padding: 0.18rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--cutscene-accent);
+  background: rgba(15, 22, 21, 0.85);
+  color: var(--cutscene-accent);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.cutscene-kicker {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.cutscene-imperial-title {
+  margin: 0.08rem 0 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-weight: 800;
+  color: var(--cutscene-accent);
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.75);
+}
+
+.cutscene-imperial-sub,
+.cutscene-skill-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-primary);
+  opacity: 0.86;
+}
+
+.cutscene-skip-hint,
+.cutscene-floating-hint {
+  margin-top: 0.35rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  opacity: 0.82;
+}
+
+.cutscene-floating-hint {
+  position: absolute;
+  bottom: 5.2rem;
+  right: 1.4rem;
+  z-index: 3;
+  background: rgba(12, 18, 17, 0.85);
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* Style 2: Dynamic Orbit Strike (Minimal Badge) */
+.cutscene-scroll-banner {
+  position: relative;
+  z-index: 2;
+  align-self: flex-end;
+  margin-bottom: clamp(5rem, 12vh, 7.5rem);
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  padding: 0.75rem 1.35rem;
+  border-radius: 12px;
+  background: rgba(14, 22, 21, 0.9);
+  border: 1.5px solid var(--cutscene-accent);
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.72),
+    0 0 26px var(--cutscene-glow);
+  animation: cutscene-card-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-crest-badge {
+  padding: 0.26rem 0.7rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--cutscene-accent);
+  background: rgba(24, 34, 32, 0.92);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.cutscene-skill-title {
+  font-family: var(--font-serif);
+  font-size: 1.22rem;
+  font-weight: 800;
+  color: var(--cutscene-accent);
+}
+
+/* Style 3: Calligraphy Slash */
+.cutscene-slash-ribbon {
+  position: relative;
+  z-index: 2;
+  width: min(760px, 92vw);
+  transform: skewX(-12deg);
+  padding: 1rem 2rem;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(20, 26, 25, 0.94) 14%,
+    rgba(46, 20, 18, 0.94) 86%,
+    transparent 100%
+  );
+  border-top: 2px solid var(--cutscene-accent);
+  border-bottom: 2px solid var(--cutscene-accent);
+  box-shadow: 0 0 42px var(--cutscene-glow);
+  animation: cutscene-slash-sweep 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cutscene-slash-inner {
+  transform: skewX(12deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.3rem;
+}
+
+.cutscene-slash-hero {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.2rem, 2.8vw, 1.85rem);
+  color: var(--text-primary);
+}
+
+.cutscene-slash-skill {
+  color: var(--cutscene-accent);
+  text-shadow: 0 2px 14px var(--cutscene-glow);
+}
+
+@keyframes cutscene-top-bar {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cutscene-bottom-bar {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes cutscene-card-pop {
+  from {
+    opacity: 0.85;
+    transform: scale(0.92) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes cutscene-slash-sweep {
+  from {
+    opacity: 0.85;
+    transform: skewX(-12deg) translateX(-14%);
+  }
+  to {
+    opacity: 1;
+    transform: skewX(-12deg) translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-toast,
+  .cutscene-letterbox.is-top,
+  .cutscene-letterbox.is-bottom,
+  .cutscene-imperial-card,
+  .cutscene-scroll-banner,
+  .cutscene-slash-ribbon {
+    animation: none;
+  }
+}
+
 @media (max-width: 720px) {
   .formation-layout {
     grid-template-columns: 1fr;
