@@ -61,6 +61,18 @@ flowchart LR
 | **Priority** | `priority:p0`, `priority:p1`, `priority:p2`                                                       |
 | **Status**   | `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` |
 
+### Native GitHub Issue Status Sync
+
+[`.github/workflows/issue-intake.yml`](../.github/workflows/issue-intake.yml) and [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md) keep GitHub's native **Status** dropdown in sync with `status:*` labels:
+
+| GitHub Issue Status | Category    | Synced Label          | Meaning                                                          |
+| :------------------ | :---------- | :-------------------- | :--------------------------------------------------------------- |
+| **Backlog**         | `backlog`   | `status:needs-triage` | Feature idea parked awaiting human approval (Human Checkpoint 1) |
+| **Todo**            | `planned`   | `status:ready`        | Queued for the agent team (setting **Todo** also clears blocked) |
+| **In progress**     | `started`   | `status:in-progress`  | Claimed by an agent on a feature/fix branch                      |
+| **In review**       | `started`   | `status:in-review`    | PR open and awaiting QA sign-off or human merge (Checkpoint 2)   |
+| **Done**            | `completed` | — (closed)            | PR merged and issue completed                                    |
+
 ---
 
 ## 4. Operating the Team in Antigravity
@@ -79,11 +91,12 @@ To run the team in a new Antigravity conversation:
 
 When unattended scheduling is enabled via Antigravity cloud triggers (`0 */5 * * *` with `skip_if_still_running: true`) and [`issue-intake.yml`](../.github/workflows/issue-intake.yml), follow [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md):
 
-1. **Intake Classification ([`issue-intake.yml`](../.github/workflows/issue-intake.yml))**:
-   - **Bug issues** (`type:bug`, `bug`, or `[Bug]` titles) automatically receive `type:bug`, `role:coder`, and **`status:ready`** (defaulting to `priority:p1` if unset).
-   - **Feature requests** automatically receive **`status:needs-triage`** and wait for human approval (**Human Checkpoint 1** — applying `status:ready`) before implementation begins.
+1. **Status Dropdown & Intake Classification ([`issue-intake.yml`](../.github/workflows/issue-intake.yml))**:
+   - **Bug issues** (`type:bug`, `bug`, or `[Bug]` titles) automatically move to **`Todo`** (`status:ready`) with `type:bug` and `role:coder` (defaulting to `priority:p1` if unset).
+   - **Feature requests** start in **`Backlog`** (`status:needs-triage`) and wait until you switch the green dropdown to **`Todo`** (**Human Checkpoint 1**), which automatically syncs `status:ready` and queues the issue.
+   - Claiming an issue moves it to **`In progress`** (`status:in-progress`), opening a PR moves it to **`In review`** (`status:in-review`), and merging closes it as **`Done`** (switching a `status:blocked` issue back to **`Todo`** clears `status:blocked` and retries).
 2. **WIP Cap & One-Slice-Per-Run Rule**:
    - Maximum **3 open PRs** (`MAX_WIP_OPEN_PRS = 3`) may await human review at once. When `open PRs >= 3`, no new issues are claimed until open PRs are unblocked or merged.
-   - Each scheduled run implements, fixes, or QA-verifies at most **1** PR or issue (`type:bug` before `type:feature`, ordered `priority:p0 → p1 → p2`), marking claimed issues `status:in-progress` and finished PRs `status:in-review` (or `status:blocked` on unresolved failures).
+   - Each scheduled run implements, fixes, or QA-verifies at most **1** PR or issue (`type:bug` before `type:feature`, ordered `priority:p0 → p1 → p2`).
 3. **Human Checkpoints Remain Mandatory**:
-   - Autonomous runs **never** promote new feature scopes to `status:ready` (Checkpoint 1), **never** merge PRs (Checkpoint 2), and **never** cut tags, push to `release-media`, or publish GitHub Releases (Checkpoint 3).
+   - Autonomous runs **never** promote new feature scopes to **`Todo`** (`status:ready`, Checkpoint 1), **never** merge PRs (Checkpoint 2), and **never** cut tags, push to `release-media`, or publish GitHub Releases (Checkpoint 3).

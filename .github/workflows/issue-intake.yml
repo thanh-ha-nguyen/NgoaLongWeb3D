@@ -1,90 +1,132 @@
-name: Issue Intake & Bug Auto-Ready
+name: Issue Status Sync & Bug Auto-Todo
 
 on:
   issues:
-    types: [opened, labeled]
+    types: [opened, labeled, status_changed]
+
+concurrency:
+  group: issue-status-sync-${{ github.event.issue.number }}
+  cancel-in-progress: false
 
 permissions:
   issues: write
 
 jobs:
-  triage-intake:
-    name: Normalize intake status labels
+  sync-issue-status:
+    name: Sync native issue status with labels
     runs-on: ubuntu-latest
     steps:
-      - name: Classify intake issue labels
+      - name: Sync GitHub issue status and labels
         uses: actions/github-script@v7
         with:
           script: |
-            const issue = context.payload.issue;
-            if (!issue || issue.pull_request || issue.state !== 'open') {
+            const payloadIssue = context.payload.issue;
+            if (!payloadIssue || payloadIssue.pull_request) {
               return;
             }
+
+            // Always fetch latest issue state so out-of-order webhook deliveries never overwrite newer state.
+            const { data: issue } = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: payloadIssue.number,
+            });
 
             const labels = new Set((issue.labels || []).map((l) => l.name));
 
-            // Never touch Epics or issues already actively tracked in the pipeline.
-            if (
-              labels.has('type:epic') ||
-              labels.has('status:in-progress') ||
-              labels.has('status:in-review') ||
-              labels.has('status:blocked')
-            ) {
+            if (issue.state !== 'open' || labels.has('type:epic')) {
               return;
             }
+
+            const STATUS_LABELS = [
+              'status:needs-triage',
+              'status:ready',
+              'status:in-progress',
+              'status:in-review',
+            ];
+
+            let statusId = issue.status?.id ?? null;
+            let statusCategory = issue.status?.category ?? null;
 
             const isBug =
               labels.has('type:bug') ||
               labels.has('bug') ||
               /^\[bug\]/i.test(issue.title || '');
-            const hasPriority = Array.from(labels).some((name) =>
-              name.startsWith('priority:')
+            const hasPriority = [...labels].some((l) =>
+              l.startsWith('priority:')
             );
-            const hasType = Array.from(labels).some((name) =>
-              name.startsWith('type:')
-            );
+            const hasType = [...labels].some((l) => l.startsWith('type:'));
 
             const toAdd = [];
-            const toRemove = [];
+            const toRemove = new Set();
+            const queueAdd = (name) => {
+              if (!labels.has(name) && !toAdd.includes(name)) {
+                toAdd.push(name);
+              }
+            };
 
-            if (context.payload.action === 'opened') {
-              if (labels.has('status:ready')) {
-                return;
-              }
+            const action = context.payload.action;
+            const addedLabelName = context.payload.label?.name;
+            const isBugEvent =
+              action === 'opened' ||
+              (action === 'labeled' &&
+                (addedLabelName === 'type:bug' || addedLabelName === 'bug'));
 
-              if (isBug) {
-                if (!labels.has('type:bug')) toAdd.push('type:bug');
-                if (!labels.has('role:coder')) toAdd.push('role:coder');
-                if (!hasPriority) toAdd.push('priority:p1');
-                toAdd.push('status:ready');
-                if (labels.has('status:needs-triage')) {
-                  toRemove.push('status:needs-triage');
+            // Auto-Todo promotion for new or newly-labeled bugs (unless explicitly blocked).
+            if (
+              isBug &&
+              isBugEvent &&
+              !labels.has('status:blocked') &&
+              (statusId === null ||
+                statusId === 2 ||
+                statusCategory === 'backlog')
+            ) {
+              await github.request(
+                'PATCH /repos/{owner}/{repo}/issues/{issue_number}',
+                {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  status: 'Todo',
                 }
-              } else {
-                if (labels.has('enhancement') && !hasType) {
-                  toAdd.push('type:feature');
-                  if (!labels.has('role:planner')) toAdd.push('role:planner');
-                }
-                if (!labels.has('status:needs-triage')) {
-                  toAdd.push('status:needs-triage');
-                }
-              }
-            } else if (context.payload.action === 'labeled') {
-              const addedLabel = context.payload.label?.name;
-              if (
-                (addedLabel !== 'type:bug' && addedLabel !== 'bug') ||
-                labels.has('status:ready')
-              ) {
-                return;
-              }
+              );
+              statusId = 3;
+              statusCategory = 'planned';
+              queueAdd('type:bug');
+              queueAdd('role:coder');
+              if (!hasPriority) queueAdd('priority:p1');
+            }
 
-              if (!labels.has('type:bug')) toAdd.push('type:bug');
-              if (!labels.has('role:coder')) toAdd.push('role:coder');
-              if (!hasPriority) toAdd.push('priority:p1');
-              toAdd.push('status:ready');
-              if (labels.has('status:needs-triage')) {
-                toRemove.push('status:needs-triage');
+            // Normalize generic enhancement issues on open without auto-promoting features to Todo.
+            if (
+              action === 'opened' &&
+              !isBug &&
+              labels.has('enhancement') &&
+              !hasType
+            ) {
+              queueAdd('type:feature');
+              queueAdd('role:planner');
+            }
+
+            // Sync native GitHub Issue Status dropdown -> status:* label.
+            let targetLabel = 'status:needs-triage';
+            if (statusId === 3 || statusCategory === 'planned') {
+              targetLabel = 'status:ready';
+            } else if (statusId === 4) {
+              targetLabel = 'status:in-progress';
+            } else if (statusId === 8) {
+              targetLabel = 'status:in-review';
+            }
+
+            queueAdd(targetLabel);
+
+            for (const statusLabel of STATUS_LABELS) {
+              if (statusLabel !== targetLabel && labels.has(statusLabel)) {
+                toRemove.add(statusLabel);
               }
+            }
+            if (targetLabel === 'status:ready' && labels.has('status:blocked')) {
+              toRemove.add('status:blocked');
             }
 
             if (toAdd.length > 0) {
