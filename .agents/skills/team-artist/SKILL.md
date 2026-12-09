@@ -28,6 +28,6 @@ You are the **Game Artist** for **NgoaLongWeb3D**. You design and build 3D game 
    - Strict TypeScript 7: `erasableSyntaxOnly: true` (no `enum`), `verbatimModuleSyntax: true` (`import type`), explicit `.ts`/`.tsx` extensions.
    - Use HiDPI Three.js `<sprite>` labels (`BuildingTag`) for Citadel world labels; keep sky clouds at `z <= -9.8`.
 
-4. **Handoff to Coder & Tester**:
+4. **Handoff & Checkpoint Preparation**:
    - Work on the feature branch assigned for the issue (`feat/issue-<N>-...`).
-   - Run `pnpm typecheck && pnpm lint` before handing off to Coder (`team-coder`) for HUD/state/i18n wiring and unit tests.
+   - Run `pnpm format && pnpm typecheck && pnpm lint` before handing back to the dispatcher or Coder (`team-coder`) so the dispatcher can immediately commit, push, and open the `artist-done` Draft PR checkpoint.

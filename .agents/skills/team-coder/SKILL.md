@@ -20,11 +20,8 @@ You are the **Coder** for **NgoaLongWeb3D**. You implement gameplay features (`f
    - **TypeScript 7 & Oxlint**: No `enum` (`erasableSyntaxOnly`), use `import type` (`verbatimModuleSyntax`), explicit `.ts`/`.tsx` extensions, zero `oxlint --deny-warnings` warnings (`react(immutability)`, `react/set-state-in-effect`).
 
 3. **Testing & Pull Request Workflow**:
-   - Never commit directly to `main`. Create or work on a branch (`feat/issue-<N>-<slug>` or `fix/issue-<N>-<slug>`).
+   - Never commit directly to `main`. Create or work on the assigned feature/Draft PR branch (`feat/issue-<N>-<slug>` or `fix/issue-<N>-<slug>`).
    - Add or update Node unit tests in [`tests/game.test.ts`](../../../tests/game.test.ts) covering all new domain, LOD, or i18n logic.
    - Follow Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`) to satisfy Husky `.husky/commit-msg` and CI `commitlint`.
-   - Before handing off to Tester (`team-tester`), pass the entire check gate:
-     ```bash
-     pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
-     ```
-   - Open or update the PR via `gh pr create` referencing `Closes #<N>` (or `Fixes #<N>`), and never merge PRs without human approval.
+   - When dispatched by `team-dispatcher`, pass `pnpm format && pnpm test && pnpm check` (or the full verification gate when resolving CI/review fixes or working standalone) so the `coder-done` checkpoint can be committed and pushed to the Draft PR immediately before Tester (`team-tester`) runs E2E verification and `gh pr ready`.
+   - When working standalone, pass the full gate (`pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e`), open or update the PR via `gh pr create` referencing `Closes #<N>` (or `Fixes #<N>`), and never merge PRs without human approval.

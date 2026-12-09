@@ -11,6 +11,7 @@ You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D*
 
 - **`MAX_WIP_OPEN_PRS`**: `3` (maximum open PRs awaiting human review before pausing new issue pickups)
 - **`MAX_IMPL_ITEMS_PER_RUN`**: `1` (implement, fix, or QA at most one PR/issue per run)
+- **Cross-Run Phase Checkpointing**: Each implementation phase (`artist-done`, `coder-done`, `tester-done`) commits with a valid Conventional Commit message (passing `.husky/pre-commit` lint-staged + `pnpm typecheck`), pushes immediately to `origin`, opens/updates a **Draft PR** (`gh pr create --draft`), and posts a machine-readable checkpoint marker `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->`. Draft PRs keep the linked issue in **`In progress`** (`status:in-progress`) until QA sign-off and `gh pr ready` promote it to **`In review`** (`status:in-review`).
 - **Native Issue Status Sync**: [`.github/workflows/issue-intake.yml`](../../../.github/workflows/issue-intake.yml) keeps GitHub's native Issue Status dropdown synced with `status:*` labels (`Backlog` ↔ `status:needs-triage`, `Todo` ↔ `status:ready`, `In progress` ↔ `status:in-progress`, `In review` ↔ `status:in-review`).
 - **Bug Auto-Todo**: **Enabled** (bug reports automatically move to **`Todo`** / `status:ready` with `type:bug` and `role:coder`)
 - **Feature Auto-Todo**: **Disabled** (new feature proposals stay in **`Backlog`** / `status:needs-triage` until a human switches their dropdown to **`Todo`** — **Human Checkpoint 1**)
@@ -33,13 +34,21 @@ You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D*
    ```bash
    gh api "repos/thanh-ha-nguyen/NgoaLongWeb3D/issues?state=open&per_page=100" --jq '[.[] | select(.pull_request == null) | {number, title, status: .status, labels: [.labels[].name]}]'
    ```
-3. **Stale Claim Recovery**: Inspect open issues with status **`In progress`** (`status.id == 4`) or label `status:in-progress`:
-   - If an open PR already references `#<N>`, set status to **`In review`** and swap labels to `status:in-review`:
+3. **Stale Claim Recovery**: Inspect open issues with status **`In progress`** (`status.id == 4`) or label `status:in-progress`, distinguishing **Ready PR**, **Draft PR**, **Orphan Checkpoint Branch**, and **Truly Stale Claim**:
+   - **Ready PR (`isDraft == false`)** referencing `#<N>`: set status to **`In review`** and swap labels to `status:in-review`:
      ```bash
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In review"
      gh issue edit <N> --remove-label "status:in-progress" --add-label "status:in-review"
      ```
-   - If no open PR exists and no active branch/work corresponds to `#<N>` (e.g., an interrupted previous run older than 5 hours), check if work was already merged; otherwise leave a note and reset status back to **`Todo`** (`status:ready`) or **`Backlog`** + `status:blocked` if it failed repeatedly.
+   - **Draft PR (`isDraft == true`)** referencing `#<N>`: **keep** `#<N>` in **`In progress`** (`status:in-progress`) — do **not** reset it to `Todo`; it will be resumed in Step 2.0.
+   - **Orphan Checkpoint Branch** (no open PR references `#<N>`): check remote checkpoint branches:
+     ```bash
+     git ls-remote --heads origin "feat/issue-<N>-*" "fix/issue-<N>-*"
+     ```
+     If a matching remote branch exists and has commits ahead of `origin/main` (`git rev-list --count origin/main..origin/<branch> > 0`), **keep** `#<N>` in **`In progress`** (`status:in-progress`) so Step 2.0 can open its Draft PR and resume from that branch.
+   - **Truly Stale Claim** (no open PR and no remote branch with commits ahead of `origin/main`):
+     - First check if `#<N>` was already merged on `main` (same guard as Step 0.4).
+     - Otherwise check claim recency via the issue's `updated_at` and latest claim comment timestamp: if older than **4 hours** (so it is not an actively running concurrent session), leave a recovery note and reset `#<N>` back to **`Todo`** (`status:ready`), or **`Backlog`** + `status:blocked` if it failed repeatedly. If fresher than 4 hours, leave it alone and skip claiming it in this run.
 4. **Already-Merged Guard**: Before claiming any **`Todo`** (`status.id == 3` / `category == "planned"`) issue `#<N>`, verify it has not already shipped on `main`:
    ```bash
    gh pr list --state merged --search "#<N>" --json number,title,mergedAt
@@ -70,18 +79,35 @@ For each untriaged issue (up to **3** per run):
    - Invoke `team_planner` (strictly gameplay-only; never account/login/billing) to enrich the issue with **2D Gameplay Reference**, **3D Adaptation & High/Medium/Low LOD Needs**, **Domain & HUD Scope**, and **Acceptance Criteria**, plus `type:feature`, target `role:*`, `area:*`, and `priority:*`.
    - Keep native status in **`Backlog`** with **`status:needs-triage`** (do **not** auto-move features to `Todo` so **Human Checkpoint 1** stays intact) and note in a comment that switching the status dropdown to **`Todo`** queues it for autonomous implementation.
 
-### Step 2: Unblock Open PRs (Runs Even at WIP Cap)
+### Step 2: Unblock & Resume Open PRs (Runs Even at WIP Cap)
 
-Inspect all open PRs and their recent workflow runs:
+Inspect all open PRs (including `body` and `isDraft`) and their recent workflow runs, along with any **Orphan Checkpoint Branch** flagged in Step 0.3:
 
 ```bash
-gh pr list --state open --json number,title,headRefName,headRefOid,baseRefName,isDraft,labels,reviewDecision,comments
+gh pr list --state open --json number,title,body,headRefName,headRefOid,baseRefName,isDraft,labels,reviewDecision,comments
 gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha
 ```
 
-Process **at most 1** open PR that needs attention, then stop the run:
+Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in strict priority order, then stop the run:
 
-1. **Failing CI or Requested Changes**:
+0. **Resume Interrupted Draft PR or Orphan Checkpoint Branch (Highest Priority)**:
+   - Triggers if any open PR has `isDraft == true`, OR if Step 0.3 found an **`In progress`** issue `#<N>` with a remote `origin/feat/issue-<N>-*` or `origin/fix/issue-<N>-*` branch ahead of `origin/main` (for example, quota exhausted right between `git push` and `gh pr create --draft`).
+   - Check out the branch:
+     ```bash
+     git fetch origin && git checkout <headRefName> && git pull --ff-only
+     ```
+   - If no Draft PR exists yet for that branch, open one now (using `Fixes #<N>` for bugs, `Closes #<N>` for features):
+     ```bash
+     gh pr create --draft --base main --head <headRefName> --title "<type>(<scope>): <summary> (#<N>)" --body "Closes #<N> ..."
+     ```
+   - Determine the last completed phase by reading the latest `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` comment on the PR and cross-checking `git log origin/main..HEAD --stat` (in case quota ran out after `git push` and before posting the checkpoint comment):
+     - **`phase=artist-done`**: Resume from **`team_coder`** (run `pnpm format && pnpm test && pnpm check`, commit with a Conventional Commit, push, post `phase=coder-done` checkpoint) → **`team_tester`** → Full Verification Gate → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
+     - **`phase=coder-done`**: Resume from **`team_tester`** → Full Verification Gate → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
+     - **`phase=tester-done`**: Run Full Verification Gate (if current `HEAD` is not yet verified) → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
+     - **No checkpoint comment yet**: Inspect `git log origin/main..HEAD --stat`, the linked issue's `role:*` labels (`role:artist`, `role:coder`), unit tests in `tests/game.test.ts`, and E2E/test plans in `docs/test-plans/` and `tests/e2e/` to infer the last completed phase, then continue from the next incomplete phase without redoing already-committed work.
+   - Exit cleanly after processing this 1 resumed slice.
+1. **Failing CI or Requested Changes (Ready PRs only: `isDraft == false`)**:
+   - Consider only ready PRs (`isDraft == false`) so an unfinished Draft PR is never treated as a broken ready PR.
    - If `reviewDecision == "CHANGES_REQUESTED"` or `gh run list --branch <headRefName>` shows `conclusion == "failure"` / `"timed_out"` for `headRefOid`:
    - Check out `headRefName` (`git fetch origin && git checkout <headRefName> && git pull --ff-only`).
    - Define and invoke `team_coder` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to resolve review feedback or CI failures.
@@ -90,7 +116,8 @@ Process **at most 1** open PR that needs attention, then stop the run:
      pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
      ```
    - Push the fix commit, post a brief status comment on the PR, and exit (leaving fresh QA for Step 2.2 on the updated commit or running `team_tester` next if checks pass).
-2. **Missing Tester QA Sign-Off for Current `HEAD` SHA**:
+2. **Missing Tester QA Sign-Off for Current `HEAD` SHA (Ready PRs only: `isDraft == false`)**:
+   - Consider only ready PRs (`isDraft == false`) so `team_tester` is not invoked prematurely on an `artist-done` Draft PR.
    - Check if PR comments already contain `<!-- qa-signoff: <headRefOid> -->`.
    - If missing (and CI is not failing):
    - Check out `headRefName`.
@@ -105,13 +132,13 @@ Process **at most 1** open PR that needs attention, then stop the run:
 
 ### Step 3: Enforce 3-PR WIP Cap
 
-Count all open PRs:
+Count all open PRs (both Draft and Ready):
 
 ```bash
 gh pr list --state open --json number --jq 'length'
 ```
 
-If open PR count `>= 3` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claiming any new issue. Report the open PR numbers/titles awaiting human review.
+If open PR count `>= 3` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claiming any new issue. Report the open PR numbers/titles awaiting human review. (Any open Draft PRs are still resumed and finished first in Step 2.0 even when open PR count `>= 3`.)
 
 ### Step 4: Claim & Implement 1 `Todo` Issue
 
@@ -130,35 +157,51 @@ If open PR count `>= 3` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
 5. Create a clean branch from `main`:
    - Bugs: `fix/issue-<N>-<slug>`
    - Features: `feat/issue-<N>-<slug>`
-6. **Define & Invoke Subagents Sequentially** (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"` — **never** run two write-enabled subagents at the same time in a shared workspace):
-   - **Game Artist (`team_artist`)**: Run first if the issue has `role:artist`, `area:3d-lod`, or requires 3D meshes, textures, VFX, or `high`/`medium`/`low` LOD updates (`.agents/skills/team-artist/SKILL.md`).
-   - **Coder (`team_coder`)**: Implement domain logic, UI/scene wiring, monolingual `vi`/`en` i18n (`src/game/i18n.ts`), and Node unit tests (`tests/game.test.ts`), following `.agents/skills/team-coder/SKILL.md` and `modern-web-guidance`.
-   - **Tester (`team_tester`)**: Create/update test plan (`docs/test-plans/`), add/update Playwright E2E coverage across `high`/`medium`/`low` LOD and `vi`/`en` locales, and execute verification (`.agents/skills/team-tester/SKILL.md`).
-7. **Mandatory Verification Gate** (run directly before pushing):
-   ```bash
-   pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
-   ```
-8. **Push & Open PR**:
-   - Ensure Conventional Commits (`feat(...)`, `fix(...)`, `test(...)`, `docs(...)`).
-   - Push branch (`git push -u origin <branch>`).
-   - Open PR against `main`:
+6. **Execute Subagents Sequentially with Immediate Phase Checkpointing** (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"` — **never** run two write-enabled subagents at the same time in a shared workspace):
+   - **Phase 1 — Game Artist (`team_artist`, when applicable)**:
+     - Run first if the issue has `role:artist`, `area:3d-lod`, or requires 3D meshes, textures, VFX, or `high`/`medium`/`low` LOD updates (`.agents/skills/team-artist/SKILL.md`).
+     - Immediately run `pnpm format && pnpm typecheck && pnpm lint`, create a valid Conventional Commit (for example `feat(scene): ...` — never `wip:`), push immediately (`git push -u origin <branch>`), open a **Draft PR** (`gh pr create --draft --base main --title "<type>(<scope>): <summary> (#<N>)" --body "Closes #<N> ..."` using `Fixes #<N>` for bugs), record `HEAD_SHA=$(git rev-parse HEAD)`, and post:
+       ```markdown
+       Checkpoint: Game Artist phase complete. Remaining phases: Coder -> Tester -> QA sign-off.
+       <!-- dispatch-checkpoint: issue=<N> phase=artist-done head=<HEAD_SHA> -->
+       ```
+     - Keep issue `#<N>` in **`In progress`** (`status:in-progress`).
+   - **Phase 2 — Coder (`team_coder`)**:
+     - Implement domain logic, UI/scene wiring, monolingual `vi`/`en` i18n (`src/game/i18n.ts`), and Node unit tests (`tests/game.test.ts`), following `.agents/skills/team-coder/SKILL.md` and `modern-web-guidance`.
+     - Immediately run `pnpm format && pnpm test && pnpm check`, create a valid Conventional Commit (`feat(...)` or `fix(...)`), push (`git push -u origin <branch>`), open the **Draft PR** (`gh pr create --draft ...`) if Phase 1 was skipped and no Draft PR exists yet, record `HEAD_SHA=$(git rev-parse HEAD)`, and post:
+       ```markdown
+       Checkpoint: Coder phase complete (unit tests & checks green). Remaining phases: Tester -> Full verification -> QA sign-off.
+       <!-- dispatch-checkpoint: issue=<N> phase=coder-done head=<HEAD_SHA> -->
+       ```
+     - Keep issue `#<N>` in **`In progress`** (`status:in-progress`).
+   - **Phase 3 — Tester (`team_tester`)**:
+     - Create/update the versioned test plan (`docs/test-plans/`) and add/update Playwright E2E coverage across `high`/`medium`/`low` LOD and `vi`/`en` locales (`.agents/skills/team-tester/SKILL.md`).
+7. **Mandatory Verification Gate & Final Push**:
+   - Run directly before pushing the Tester commit:
      ```bash
-     gh pr create --base main --title "<type>(<scope>): <summary> (#<N>)" --body "Closes #<N> ..."
+     pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
      ```
-     (Use `Fixes #<N>` for bugs, `Closes #<N>` for features so GitHub auto-links and transitions the issue.)
-   - Record `HEAD_SHA=$(git rev-parse HEAD)` and post the Tester QA sign-off report on the PR including `<!-- qa-signoff: <HEAD_SHA> -->`.
+   - Commit any new/updated test plan or E2E additions with a Conventional Commit (`test(e2e): ...` or `docs(test): ...`), push (`git push`), and record `HEAD_SHA=$(git rev-parse HEAD)`.
+8. **Post QA Sign-Off, Promote Draft PR & Move to `In review`**:
+   - Post the structured Tester QA sign-off report on the PR ending with `<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`.
+   - Promote the Draft PR to ready for human review:
+     ```bash
+     gh pr ready <PR_NUM>
+     ```
    - Confirm native issue status is **`In review`** and update status labels:
      ```bash
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In review"
      gh issue edit <N> --remove-label "status:in-progress" --add-label "status:in-review"
      ```
 9. **Failure / Blocker Handling**:
-   - If the slice cannot pass verification after reasonable fix attempts or requires a missing design/asset decision, do **not** open a broken PR or loop endlessly:
-     ```bash
-     gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="Backlog"
-     gh issue edit <N> --remove-label "status:in-progress" --add-label "status:blocked"
-     gh issue comment <N> --body "Blocked during autonomous dispatch (moved to Backlog with \`status:blocked\`): <exact failing command / root cause / decision needed>. Switch status back to **Todo** once unblocked to retry."
-     ```
+   - If the slice cannot pass verification after reasonable fix attempts or requires a missing design/asset decision, do **not** promote a broken PR to ready or loop endlessly:
+     - Keep any existing Draft PR as Draft (do **not** run `gh pr ready`; close the Draft PR only if its branch/approach is invalid).
+     - Move `#<N>` back to **`Backlog`** with `status:blocked`:
+       ```bash
+       gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="Backlog"
+       gh issue edit <N> --remove-label "status:in-progress" --add-label "status:blocked"
+       gh issue comment <N> --body "Blocked during autonomous dispatch (moved to Backlog with \`status:blocked\`): <exact failing command / root cause / decision needed>. Switch status back to **Todo** once unblocked to retry."
+       ```
 
 ### Step 5: Strict Human Checkpoints (NEVER Bypass)
 
