@@ -65,13 +65,13 @@ flowchart LR
 
 [`.github/workflows/issue-intake.yml`](../.github/workflows/issue-intake.yml) and [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md) keep GitHub's native **Status** dropdown in sync with `status:*` labels:
 
-| GitHub Issue Status | Category    | Synced Label          | Meaning                                                          |
-| :------------------ | :---------- | :-------------------- | :--------------------------------------------------------------- |
-| **Backlog**         | `backlog`   | `status:needs-triage` | Feature idea parked awaiting human approval (Human Checkpoint 1) |
-| **Todo**            | `planned`   | `status:ready`        | Queued for the agent team (setting **Todo** also clears blocked) |
-| **In progress**     | `started`   | `status:in-progress`  | Claimed by an agent on a feature/fix branch                      |
-| **In review**       | `started`   | `status:in-review`    | PR open and awaiting QA sign-off or human merge (Checkpoint 2)   |
-| **Done**            | `completed` | — (closed)            | PR merged and issue completed                                    |
+| GitHub Issue Status | Category    | Synced Label          | Meaning                                                                                        |
+| :------------------ | :---------- | :-------------------- | :--------------------------------------------------------------------------------------------- |
+| **Backlog**         | `backlog`   | `status:needs-triage` | Feature idea parked awaiting human approval (Human Checkpoint 1)                               |
+| **Todo**            | `planned`   | `status:ready`        | Queued for the agent team (setting **Todo** also clears blocked)                               |
+| **In progress**     | `started`   | `status:in-progress`  | Claimed by an agent on a branch or open **Draft PR** (`artist-done` / `coder-done` checkpoint) |
+| **In review**       | `started`   | `status:in-review`    | Ready PR (`gh pr ready`) with QA sign-off awaiting human merge (Checkpoint 2)                  |
+| **Done**            | `completed` | — (closed)            | PR merged and issue completed                                                                  |
 
 ---
 
@@ -94,9 +94,12 @@ When unattended scheduling is enabled via Antigravity cloud triggers (`0 */5 * *
 1. **Status Dropdown & Intake Classification ([`issue-intake.yml`](../.github/workflows/issue-intake.yml))**:
    - **Bug issues** (`type:bug`, `bug`, or `[Bug]` titles) automatically move to **`Todo`** (`status:ready`) with `type:bug` and `role:coder` (defaulting to `priority:p1` if unset).
    - **Feature requests** start in **`Backlog`** (`status:needs-triage`) and wait until you switch the green dropdown to **`Todo`** (**Human Checkpoint 1**), which automatically syncs `status:ready` and queues the issue.
-   - Claiming an issue moves it to **`In progress`** (`status:in-progress`), opening a PR moves it to **`In review`** (`status:in-review`), and merging closes it as **`Done`** (switching a `status:blocked` issue back to **`Todo`** clears `status:blocked` and retries).
-2. **WIP Cap & One-Slice-Per-Run Rule**:
-   - Maximum **3 open PRs** (`MAX_WIP_OPEN_PRS = 3`) may await human review at once. When `open PRs >= 3`, no new issues are claimed until open PRs are unblocked or merged.
-   - Each scheduled run implements, fixes, or QA-verifies at most **1** PR or issue (`type:bug` before `type:feature`, ordered `priority:p0 → p1 → p2`).
-3. **Human Checkpoints Remain Mandatory**:
+   - Claiming an issue moves it to **`In progress`** (`status:in-progress`), opening a **Draft PR** keeps it **`In progress`** across phase checkpoints until `gh pr ready` and QA sign-off move it to **`In review`** (`status:in-review`), and merging closes it as **`Done`** (switching a `status:blocked` issue back to **`Todo`** clears `status:blocked` and retries).
+2. **Cross-Run Phase Checkpointing & Quota-Interruption Resume**:
+   - Each scheduled run starts in a fresh conversation and isolated remote VM, so the dispatcher commits and pushes after every subagent phase (`artist-done` → `coder-done` → `tester-done`) to a **Draft PR** using valid Conventional Commits and `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` markers.
+   - If AI quota runs out mid-run (or an earlier run aborts after pushing a phase checkpoint), the next scheduled run automatically checks out the open Draft PR (or pushed remote branch) in Step 2.0 and resumes only the remaining phase(s) — even when the 3-PR WIP cap is reached — instead of resetting the issue and starting over.
+3. **WIP Cap & One-Slice-Per-Run Rule**:
+   - Maximum **3 open PRs** (`MAX_WIP_OPEN_PRS = 3`, counting both Draft and Ready PRs) may await human attention at once. When `open PRs >= 3`, no new issues are claimed, while existing Draft PRs are still resumed and completed first.
+   - Each scheduled run implements, resumes, fixes, or QA-verifies at most **1** PR or issue (`type:bug` before `type:feature`, ordered `priority:p0 → p1 → p2`).
+4. **Human Checkpoints Remain Mandatory**:
    - Autonomous runs **never** promote new feature scopes to **`Todo`** (`status:ready`, Checkpoint 1), **never** merge PRs (Checkpoint 2), and **never** cut tags, push to `release-media`, or publish GitHub Releases (Checkpoint 3).

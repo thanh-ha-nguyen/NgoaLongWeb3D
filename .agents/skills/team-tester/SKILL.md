@@ -32,4 +32,4 @@ You are the **Tester / QA Engineer** for **NgoaLongWeb3D**. You create structure
    - Notify Coordinator/Coder (`team-coder`) to fix the bug on the branch before QA sign-off.
 
 4. **PR QA Sign-Off**:
-   - Once all checks and Playwright tests pass with zero open P0/P1 blockers, post a structured QA report on the PR (`gh pr comment <num>`) listing commands run, test plan path, LOD/locale matrix coverage, and pass/fail status.
+   - Once all checks and Playwright tests pass with zero open P0/P1 blockers, commit any new/updated test plan or E2E specs with a Conventional Commit (`test(...)`), push, and post a structured QA report on the PR (`gh pr comment <num>`) listing commands run, test plan path, LOD/locale matrix coverage, pass/fail status, and ending with `<!-- qa-signoff: <HEAD_SHA> -->` so the dispatcher can promote any Draft PR via `gh pr ready` and transition the linked issue to **In review**.
