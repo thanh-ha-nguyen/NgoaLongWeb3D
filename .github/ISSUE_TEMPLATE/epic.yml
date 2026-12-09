@@ -1,0 +1,31 @@
+name: Gameplay Pillar Epic
+description: Parent Epic tracking a major 2D Ngọa Long VNG gameplay pillar or visual system in 3D
+title: '[Epic] '
+labels: ['type:epic', 'role:planner', 'status:needs-triage']
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Use English engineering terminology paired with Vietnamese in-game terms (e.g., `Thành Chính`, `Tháp Thí Luyện`).
+        Gameplay scope only — never include account registration, login, or payment flows.
+  - type: textarea
+    id: pillar-goal
+    attributes:
+      label: Gameplay Pillar Goal & 2D Reference
+      description: Summarize how this pillar functions in 2D Ngọa Long VNG and the target 3D player experience.
+    validations:
+      required: true
+  - type: textarea
+    id: child-slices
+    attributes:
+      label: Child Vertical-Slice Features
+      description: List planned child feature issues (`- [ ] #<num> ...`) and cross-cutting LOD/QA dependencies.
+    validations:
+      required: true
+  - type: textarea
+    id: exit-criteria
+    attributes:
+      label: Epic Exit Criteria
+      description: High-level definition of done before the Epic can be closed.
+    validations:
+      required: true

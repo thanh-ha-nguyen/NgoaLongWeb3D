@@ -1,0 +1,47 @@
+name: Bug Report
+description: Defect discovered during unit testing, Playwright E2E, or live gameplay verification
+title: '[Bug] '
+labels: ['type:bug', 'role:tester', 'status:needs-triage']
+body:
+  - type: dropdown
+    id: graphics-mode
+    attributes:
+      label: Graphics / LOD Display Mode
+      options:
+        - high
+        - medium
+        - low
+        - all
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: UI Language
+      options:
+        - vi
+        - en
+        - both
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      description: Step-by-step actions or failing test command (`pnpm test` / `pnpm test:e2e`).
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs Actual Behavior
+      description: What should happen vs what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / Playwright / Build Logs
+      description: Attach relevant error stack traces, console warnings, or screenshot notes.
+    validations:
+      required: false

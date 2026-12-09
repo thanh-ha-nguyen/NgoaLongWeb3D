@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check",
     "test": "node --test tests/game.test.ts",
+    "test:e2e": "playwright test",
     "preview": "vite preview",
     "prepare": "husky || true",
     "release": "commit-and-tag-version",
@@ -38,6 +39,7 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
