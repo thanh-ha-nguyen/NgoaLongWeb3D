@@ -2,13 +2,21 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { simulateBattle } from '../src/game/combatEngine.ts'
 import {
+  CAMPAIGN_MAPS,
   GENERALS,
   TROOP_COUNTER_MATRIX,
   getFormationSlotCount,
   getMainHallCap,
 } from '../src/game/data.ts'
 import { createInitialState, gameReducer, resolveStageBattle } from '../src/game/gameState.ts'
-import { GRAPHICS_PRESETS } from '../src/game/settings.ts'
+import {
+  SUPPORTED_LANGUAGES,
+  UI_COPY,
+  formatLevel,
+  getCopy,
+  pickLocalized,
+} from '../src/game/i18n.ts'
+import { DEFAULT_SETTINGS, GRAPHICS_PRESETS } from '../src/game/settings.ts'
 import type { BattleEvent, CombatUnitSnapshot } from '../src/game/types.ts'
 import {
   SKILL_CUTSCENE_STYLES,
@@ -197,9 +205,15 @@ test('shouldPlayCutscene respects event kind and CutsceneMode filtering', () => 
     actorMoraleAfter: 75,
     outcomes: [],
     logTextVi: 'Đánh thường',
+    logTextEn: 'Normal attack',
   }
   const stunnedEv: BattleEvent = { ...normalEv, kind: 'stunned' }
-  const playerSkillEv: BattleEvent = { ...normalEv, kind: 'skill', skillNameVi: 'Long Đao' }
+  const playerSkillEv: BattleEvent = {
+    ...normalEv,
+    kind: 'skill',
+    skillNameVi: 'Long Đao',
+    skillNameEn: 'Dragon Blade',
+  }
   const minionSkillEv: BattleEvent = {
     ...playerSkillEv,
     actorUid: enemyMinion.uid,
@@ -219,4 +233,70 @@ test('shouldPlayCutscene respects event kind and CutsceneMode filtering', () => 
   assert.equal(shouldPlayCutscene(playerSkillEv, playerUnit, 'allies-boss'), true)
   assert.equal(shouldPlayCutscene(bossSkillEv, enemyBoss, 'allies-boss'), true)
   assert.equal(shouldPlayCutscene(minionSkillEv, enemyMinion, 'allies-boss'), false)
+})
+
+test('default language is vi and GRAPHICS_PRESETS have monolingual labels and descriptions', () => {
+  assert.equal(DEFAULT_SETTINGS.language, 'vi')
+  for (const preset of Object.values(GRAPHICS_PRESETS)) {
+    assert.ok(preset.labelVi.length > 0 && !/\((High|Medium|Low)\)/.test(preset.labelVi))
+    assert.ok(preset.labelEn.length > 0)
+    assert.ok(preset.descriptionVi.length > 0)
+    assert.ok(preset.descriptionEn.length > 0)
+  }
+})
+
+test('i18n helpers route strictly monolingual UI copy in both vi and en', () => {
+  assert.deepEqual(
+    SUPPORTED_LANGUAGES.map((entry) => entry.id),
+    ['vi', 'en'],
+  )
+  assert.equal(pickLocalized('vi', 'Thành Chính', 'Main Keep'), 'Thành Chính')
+  assert.equal(pickLocalized('en', 'Thành Chính', 'Main Keep'), 'Main Keep')
+  assert.equal(formatLevel('vi', 5), 'Cấp 5')
+  assert.equal(formatLevel('en', 5), 'Lv.5')
+
+  for (const lang of ['vi', 'en'] as const) {
+    const copy = getCopy(lang)
+    assert.equal(copy, UI_COPY[lang])
+    assert.ok(copy.topBar.campaignBtn.length > 0)
+    assert.ok(copy.settings.title.length > 0)
+    assert.ok(copy.battle.victoryHeading.length > 0)
+    assert.ok(!copy.topBar.campaignBtn.includes('·'))
+    assert.ok(!copy.settings.title.includes('·'))
+    assert.ok(!copy.battle.victoryHeading.includes('·'))
+  }
+})
+
+test('simulateBattle emits both logTextVi and logTextEn on every BattleEvent', () => {
+  const res = resolveStageBattle(createInitialState(), 'kd-1', 77)
+  assert.ok(res.events.length > 0)
+  for (const ev of res.events) {
+    assert.ok(ev.logTextVi.trim().length > 0)
+    assert.ok(ev.logTextEn.trim().length > 0)
+  }
+})
+
+test('all generals and campaign maps/stages provide English metadata', () => {
+  for (const officer of Object.values(GENERALS)) {
+    assert.ok(officer.titleVi.trim().length > 0)
+    assert.ok(officer.titleEn.trim().length > 0)
+  }
+  for (const map of CAMPAIGN_MAPS) {
+    assert.ok(map.factionLabelVi.trim().length > 0)
+    assert.ok(map.factionLabelEn.trim().length > 0)
+    for (const stage of map.stages) {
+      assert.ok(stage.difficultyLabelVi.trim().length > 0)
+      assert.ok(stage.difficultyLabelEn.trim().length > 0)
+    }
+  }
+})
+
+test('APPLY_BATTLE_RESULT records localized stage names separately in textVi and textEn', () => {
+  const initial = createInitialState()
+  const result = resolveStageBattle(initial, 'kd-1', 42)
+  const next = gameReducer(initial, { type: 'APPLY_BATTLE_RESULT', result })
+  const latest = next.activityLog[0]
+  assert.ok(latest.textVi.includes('Bùi Nguyên Thiệu'))
+  assert.ok(latest.textEn.includes('Pei Yuanshao'))
+  assert.equal(latest.textEn.includes('Bùi Nguyên Thiệu'), false)
 })

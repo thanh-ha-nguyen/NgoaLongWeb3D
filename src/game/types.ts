@@ -50,6 +50,7 @@ export interface GeneralTemplate {
   nameVi: string
   nameEn: string
   titleVi: string
+  titleEn: string
   faction: FactionId
   troopClass: TroopClass
   baseTroops: number
@@ -145,6 +146,7 @@ export interface CampaignStageDef {
   nameVi: string
   nameEn: string
   difficultyLabelVi: string
+  difficultyLabelEn: string
   recommendedPower: number
   isBoss: boolean
   formationId: FormationId
@@ -164,6 +166,7 @@ export interface CampaignMapDef {
   nameVi: string
   nameEn: string
   factionLabelVi: string
+  factionLabelEn: string
   requiredMainHallLevel: number
   requiredPrevMapId?: string
   unlocksMainHallCap: number
@@ -220,6 +223,7 @@ export interface BattleEvent {
   actorMoraleAfter: number
   outcomes: BattleTargetOutcome[]
   logTextVi: string
+  logTextEn: string
 }
 
 export interface BattleRewards {

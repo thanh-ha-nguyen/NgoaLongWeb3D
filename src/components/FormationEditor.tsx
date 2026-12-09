@@ -9,10 +9,13 @@ import {
 } from '../game/data.ts'
 import { computeGeneralStats } from '../game/combatEngine.ts'
 import { computeTotalSquadPower, getGeneralMaxTroops } from '../game/gameState.ts'
+import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type { EquipmentItem, GameAction, GameState, GridSlot } from '../game/types.ts'
 
 interface FormationEditorProps {
   state: GameState
+  language: Language
   onDispatch: (action: GameAction) => void
 }
 
@@ -23,9 +26,8 @@ const DISPLAY_SLOT_ROWS: Array<[GridSlot, GridSlot, GridSlot]> = [
   [8, 7, 6],
 ]
 
-const COL_LABELS = ['Hậu (Back)', 'Trung (Mid)', 'Tiền (Front →)']
-
-export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
+export function FormationEditor({ state, language, onDispatch }: FormationEditorProps) {
+  const copy = getCopy(language)
   const activeId = state.activeFormationId
   const activeDef = FORMATIONS[activeId]
   const activeLevel = state.formationLevels[activeId] ?? 1
@@ -36,19 +38,23 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
   const itemById = new Map(state.inventory.map((i) => [i.instanceId, i]))
   const currentSelectedSlot = unlockedSlots.includes(selectedSlot) ? selectedSlot : unlockedSlots[0]
   const squadPower = computeTotalSquadPower(state)
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US'
 
   return (
     <div>
       <div className="section-card">
         <div className="row-between">
           <div>
-            <h3 className="section-heading">Chọn Trận Pháp · Active Formation</h3>
+            <h3 className="section-heading">{copy.formation.selectTitle}</h3>
             <p className="muted-text" style={{ margin: 0 }}>
-              Thăng cấp trận pháp tại Phủ Sách Lược để mở khóa vị trí thứ 4 (Lv.3) và thứ 5 (Lv.5).
+              {copy.formation.selectSubtitle}
             </p>
           </div>
           <div className="badge-pill">
-            Tổng Lực Chiến: <strong style={{ color: 'var(--gold-bright)' }}>{squadPower}</strong>
+            {copy.formation.totalPowerLabel}{' '}
+            <strong style={{ color: 'var(--gold-bright)' }}>
+              {squadPower.toLocaleString(locale)}
+            </strong>
           </div>
         </div>
 
@@ -71,13 +77,12 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
                 }}
               >
                 <div className="row-between">
-                  <span>
-                    {fDef.nameVi} <small>({fDef.nameEn})</small>
-                  </span>
-                  <span>Lv.{lv}</span>
+                  <span>{pickLocalized(language, fDef.nameVi, fDef.nameEn)}</span>
+                  <span>{formatLevel(language, lv)}</span>
                 </div>
                 <div className="muted-text" style={{ fontSize: '0.72rem', marginTop: '0.18rem' }}>
-                  +{bonus}% {fDef.bonusStatLabelVi} · {slots} tướng
+                  +{bonus}% {pickLocalized(language, fDef.bonusStatLabelVi, fDef.bonusStatLabelEn)}{' '}
+                  · {copy.formation.slotsShort(slots)}
                 </div>
               </button>
             )
@@ -89,10 +94,13 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
         <div className="section-card" style={{ marginBottom: 0 }}>
           <div className="row-between" style={{ marginBottom: '0.5rem' }}>
             <h3 className="section-heading" style={{ margin: 0 }}>
-              Bàn Cờ 3×3 ({activeDef.nameVi})
+              {copy.formation.boardTitle(
+                pickLocalized(language, activeDef.nameVi, activeDef.nameEn),
+              )}
             </h3>
             <span className="muted-text">
-              +{getFormationBonusPct(activeId, activeLevel)}% {activeDef.bonusStatLabelVi}
+              +{getFormationBonusPct(activeId, activeLevel)}%{' '}
+              {pickLocalized(language, activeDef.bonusStatLabelVi, activeDef.bonusStatLabelEn)}
             </span>
           </div>
 
@@ -107,7 +115,7 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
               color: 'var(--text-muted)',
             }}
           >
-            {COL_LABELS.map((label) => (
+            {copy.formation.colLabels.map((label) => (
               <span key={label}>{label}</span>
             ))}
           </div>
@@ -128,27 +136,30 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
                   className={`grid-slot-btn${currentSelectedSlot === slot ? ' is-selected' : ''}${!isUnlocked ? ' is-locked' : ''}`}
                   onClick={() => setSelectedSlot(slot)}
                 >
-                  <span className="slot-coord">Ô #{slot + 1}</span>
+                  <span className="slot-coord">{copy.formation.slotCoord(slot + 1)}</span>
                   {!isUnlocked ? (
-                    <span className="muted-text">Khóa</span>
-                  ) : template && owned ? (
+                    <span className="muted-text">{copy.formation.lockedSlot}</span>
+                  ) : template && owned && troopMeta ? (
                     <>
-                      <strong style={{ color: 'var(--gold-bright)' }}>{template.nameVi}</strong>
+                      <strong style={{ color: 'var(--gold-bright)' }}>
+                        {pickLocalized(language, template.nameVi, template.nameEn)}
+                      </strong>
                       <span
                         style={{
                           fontSize: '0.68rem',
-                          color: troopMeta?.badgeColor,
+                          color: troopMeta.badgeColor,
                           marginTop: '2px',
                         }}
                       >
-                        {troopMeta?.nameVi} · Lv.{owned.level}
+                        {pickLocalized(language, troopMeta.nameVi, troopMeta.nameEn)} ·{' '}
+                        {formatLevel(language, owned.level)}
                       </span>
                       <span style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
                         {owned.currentTroops}/{getGeneralMaxTroops(owned.id, owned.level)}
                       </span>
                     </>
                   ) : (
-                    <span className="muted-text">+ Trống</span>
+                    <span className="muted-text">{copy.formation.emptySlot}</span>
                   )}
                 </button>
               )
@@ -169,13 +180,15 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
                 })
               }
             >
-              Gỡ tướng khỏi Ô #{currentSelectedSlot + 1}
+              {copy.formation.removeFromSlotBtn(currentSelectedSlot + 1)}
             </button>
           )}
         </div>
 
         <div className="section-card" style={{ marginBottom: 0 }}>
-          <h3 className="section-heading">Chọn Tướng vào Ô #{currentSelectedSlot + 1}</h3>
+          <h3 className="section-heading">
+            {copy.formation.assignToSlotTitle(currentSelectedSlot + 1)}
+          </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             {Object.values(state.generals).map((owned) => {
               const template = GENERALS[owned.id]
@@ -214,13 +227,17 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
                 >
                   <div>
                     <div style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                      {template.nameVi}{' '}
+                      {pickLocalized(language, template.nameVi, template.nameEn)}{' '}
                       <span style={{ color: troopMeta.badgeColor, fontSize: '0.74rem' }}>
-                        ({troopMeta.nameVi})
+                        ({pickLocalized(language, troopMeta.nameVi, troopMeta.nameEn)})
                       </span>
                     </div>
                     <div className="muted-text" style={{ fontSize: '0.72rem' }}>
-                      Lv.{owned.level} · LC {stats.powerScore} · Skill: {template.skill.nameVi}
+                      {copy.formation.officerSummary(
+                        formatLevel(language, owned.level),
+                        stats.powerScore,
+                        pickLocalized(language, template.skill.nameVi, template.skill.nameEn),
+                      )}
                     </div>
                   </div>
                   <button
@@ -237,9 +254,9 @@ export function FormationEditor({ state, onDispatch }: FormationEditorProps) {
                   >
                     {placedSlotEntry
                       ? Number(placedSlotEntry[0]) === currentSelectedSlot
-                        ? 'Đang ở ô này'
-                        : `Đổi (Ô #${Number(placedSlotEntry[0]) + 1})`
-                      : 'Xếp vào ô'}
+                        ? copy.formation.assignedHereBtn
+                        : copy.formation.swapSlotBtn(Number(placedSlotEntry[0]) + 1)
+                      : copy.formation.deployHereBtn}
                   </button>
                 </div>
               )

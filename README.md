@@ -19,7 +19,7 @@ A 3D Three Kingdoms strategy web game inspired by **Ngọa Long VNG** (`https://
   - **Phủ Sách Lược (Strategy Hall)**: Upgrade passive battle technologies (`Khoa Kỹ`) and formation tiers.
   - **Chợ & Kho Lương (Market & Granary)**: Seasonal grain trading across fluctuating market prices.
 - **Turn-Based 3×3 Combat & Hero Skill Cut-scenes**: 5 countering troop classes (`Bộ > Thương > Kỵ > Bộ`, `Thương > Cung 1.5×`, `Quan Văn`), 3 damage channels (`Vật Công`, `Chiến Pháp`, `Mưu Công`) with channel-specific 3D VFX & damped camera shake, and 3 rotating Hero Skill Cut-scene styles at `Sĩ Khí ≥ 100` (`Imperial Close-up`, `Dynamic Orbit Strike`, `Calligraphy Slash`, interruptible via click/`Space`).
-- **Graphics Presets & Procedural Web Audio (`Cài Đặt`)**: Persisted `Cao / Trung Bình / Thấp` graphics quality tiers, configurable cut-scene modes (`All / Allies & Boss / Off`), and a zero-asset synthesized Web Audio SFX & ambience engine with master volume + independent mute controls.
+- **Language, Graphics Presets & Procedural Web Audio (`Cài Đặt` / `Settings`)**: Monolingual UI supporting **Tiếng Việt** (default) and **English**, persisted `Cao / Trung Bình / Thấp` (`High / Medium / Low`) graphics quality tiers, configurable cut-scene modes, and a zero-asset synthesized Web Audio SFX & ambience engine with master volume + independent mute controls.
 
 ## Tech Stack
 

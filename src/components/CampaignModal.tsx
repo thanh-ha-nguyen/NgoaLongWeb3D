@@ -12,12 +12,15 @@ import {
   computeTotalSquadPower,
   getGeneralMaxTroops,
 } from '../game/gameState.ts'
+import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type { GameAction, GameState } from '../game/types.ts'
 import { ModalDialog } from './ModalDialog.tsx'
 
 interface CampaignModalProps {
   open: boolean
   state: GameState
+  language: Language
   onDispatch: (action: GameAction) => void
   onStartBattle: (stageId: string) => void
   onOpenFormation: () => void
@@ -27,11 +30,14 @@ interface CampaignModalProps {
 export function CampaignModal({
   open,
   state,
+  language,
   onDispatch,
   onStartBattle,
   onOpenFormation,
   onClose,
 }: CampaignModalProps) {
+  const copy = getCopy(language)
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US'
   const [selectedMapId, setSelectedMapId] = useState<string>('khuc-duong')
   const selectedMap = CAMPAIGN_MAPS.find((m) => m.id === selectedMapId) ?? CAMPAIGN_MAPS[0]
 
@@ -51,13 +57,18 @@ export function CampaignModal({
       const prevMap = CAMPAIGN_MAPS.find((m) => m.id === map.requiredPrevMapId)
       const prevBoss = prevMap?.stages[prevMap.stages.length - 1]
       if (prevBoss && !state.clearedStageIds.includes(prevBoss.id)) {
-        return { unlocked: false, reason: `Cần thông ải ${prevMap?.nameVi}` }
+        return {
+          unlocked: false,
+          reason: copy.campaign.needPrevMap(
+            prevMap ? pickLocalized(language, prevMap.nameVi, prevMap.nameEn) : '',
+          ),
+        }
       }
     }
     if (state.buildings['main-hall'] < map.requiredMainHallLevel) {
       return {
         unlocked: false,
-        reason: `Cần Thành Chính Lv.${map.requiredMainHallLevel}`,
+        reason: copy.campaign.needMainHall(formatLevel(language, map.requiredMainHallLevel)),
       }
     }
     return { unlocked: true }
@@ -68,9 +79,10 @@ export function CampaignModal({
   return (
     <ModalDialog
       open={open}
-      kicker="Phó Bản Cốt Truyện · Story Campaign"
-      title="Chinh Phạt Phó Bản · Campaign Maps"
-      subtitle="Đánh bại tuần tự các đạo quân NPC để nhận Bạc, Chiến Công, Trang Bị và chiêu mộ Danh Tướng."
+      kicker={copy.campaign.kicker}
+      title={copy.campaign.title}
+      subtitle={copy.campaign.subtitle}
+      language={language}
       onClose={onClose}
     >
       <div className="panel-tabs">
@@ -85,7 +97,8 @@ export function CampaignModal({
               className={`game-btn${map.id === selectedMap.id ? ' is-primary' : ''}`}
               onClick={() => setSelectedMapId(map.id)}
             >
-              {map.order}. {map.nameVi} {cleared ? '✓' : !access.unlocked ? '🔒' : ''}
+              {map.order}. {pickLocalized(language, map.nameVi, map.nameEn)}{' '}
+              {cleared ? '✓' : !access.unlocked ? '🔒' : ''}
             </button>
           )
         })}
@@ -95,12 +108,20 @@ export function CampaignModal({
         <div className="row-between">
           <div>
             <strong>
-              Đội Hình Xuất Trận: {activeFormation.nameVi} ({playerUnits.length} tướng)
+              {copy.campaign.deployedHeader(
+                pickLocalized(language, activeFormation.nameVi, activeFormation.nameEn),
+                playerUnits.length,
+              )}
             </strong>
             <div className="muted-text" style={{ fontSize: '0.75rem' }}>
-              Tổng Lực Chiến: <strong style={{ color: 'var(--gold-bright)' }}>{squadPower}</strong>{' '}
-              · Chi phí mỗi trận:{' '}
-              {orderCost === 0 ? 'Miễn phí (Thành Chính < Lv.10)' : `${orderCost} Quân Lệnh`}
+              {copy.campaign.totalPowerLabel}{' '}
+              <strong style={{ color: 'var(--gold-bright)' }}>
+                {squadPower.toLocaleString(locale)}
+              </strong>{' '}
+              · {copy.campaign.battleCostLabel}{' '}
+              {orderCost === 0
+                ? copy.campaign.battleCostFree
+                : copy.campaign.battleCostOrders(orderCost)}
             </div>
           </div>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -111,11 +132,11 @@ export function CampaignModal({
                 disabled={state.reserveTroops <= 0}
                 onClick={() => onDispatch({ type: 'REPLENISH_ALL_GENERALS' })}
               >
-                Bổ Sung Quân
+                {copy.campaign.replenishBtn}
               </button>
             )}
             <button type="button" className="game-btn is-compact" onClick={onOpenFormation}>
-              Sắp Xếp Trận
+              {copy.campaign.editFormationBtn}
             </button>
           </div>
         </div>
@@ -125,10 +146,11 @@ export function CampaignModal({
         <div className="row-between">
           <div>
             <h3 className="section-heading" style={{ marginBottom: '0.15rem' }}>
-              {selectedMap.nameVi} · <small>{selectedMap.nameEn}</small>
+              {pickLocalized(language, selectedMap.nameVi, selectedMap.nameEn)}
             </h3>
             <div className="muted-text" style={{ fontSize: '0.75rem' }}>
-              {selectedMap.factionLabelVi} — {selectedMap.descriptionVi}
+              {pickLocalized(language, selectedMap.factionLabelVi, selectedMap.factionLabelEn)} —{' '}
+              {pickLocalized(language, selectedMap.descriptionVi, selectedMap.descriptionEn)}
             </div>
           </div>
           {!mapAccess.unlocked && (
@@ -174,28 +196,44 @@ export function CampaignModal({
                     <strong
                       style={{ color: stage.isBoss ? 'var(--gold-bright)' : 'var(--text-primary)' }}
                     >
-                      Ải {stage.order}: {stage.nameVi}
+                      {copy.campaign.stageTitle(
+                        stage.order,
+                        pickLocalized(language, stage.nameVi, stage.nameEn),
+                      )}
                     </strong>
-                    <span className="badge-pill">{stage.difficultyLabelVi}</span>
+                    <span className="badge-pill">
+                      {pickLocalized(language, stage.difficultyLabelVi, stage.difficultyLabelEn)}
+                    </span>
                     {isCleared && (
                       <span className="badge-pill" style={{ color: '#6ee79c' }}>
-                        ✓ Đã thông
+                        {copy.campaign.clearedBadge}
                       </span>
                     )}
                   </div>
                   <div className="muted-text" style={{ fontSize: '0.74rem', marginTop: '0.25rem' }}>
-                    Địch ({stage.enemies.length} đội):{' '}
+                    {copy.campaign.enemiesHeader(stage.enemies.length)}{' '}
                     {stage.enemies
-                      .map((e) => `${e.nameVi} (${TROOP_CLASSES[e.troopClass].nameVi})`)
+                      .map(
+                        (e) =>
+                          `${pickLocalized(language, e.nameVi, e.nameEn)} (${pickLocalized(language, TROOP_CLASSES[e.troopClass].nameVi, TROOP_CLASSES[e.troopClass].nameEn)})`,
+                      )
                       .join(' · ')}
                   </div>
                   <div className="muted-text" style={{ fontSize: '0.73rem', marginTop: '0.2rem' }}>
-                    LC khuyến nghị: <strong>{stage.recommendedPower}</strong> · Thưởng: +
-                    {stage.rewardSilver} Bạc
-                    {!isCleared ? ` (+${stage.firstClearSilverBonus} lần đầu)` : ''}, +
-                    {stage.rewardMerit} Chiến Công
-                    {dropTemplate ? ` · Rơi: ${dropTemplate.nameVi}` : ''}
-                    {unlockGen ? ` · Mở chiêu mộ: ${unlockGen.nameVi}` : ''}
+                    {copy.campaign.recPowerLabel}{' '}
+                    <strong>{stage.recommendedPower.toLocaleString(locale)}</strong> ·{' '}
+                    {copy.campaign.rewardPrefix}{' '}
+                    {copy.campaign.rewardSilverText(stage.rewardSilver)}
+                    {!isCleared
+                      ? ` ${copy.campaign.firstClearText(stage.firstClearSilverBonus)}`
+                      : ''}
+                    , {copy.campaign.rewardMeritText(stage.rewardMerit)}
+                    {dropTemplate
+                      ? ` · ${copy.campaign.dropText(pickLocalized(language, dropTemplate.nameVi, dropTemplate.nameEn))}`
+                      : ''}
+                    {unlockGen
+                      ? ` · ${copy.campaign.unlockText(pickLocalized(language, unlockGen.nameVi, unlockGen.nameEn))}`
+                      : ''}
                   </div>
                 </div>
 
@@ -207,12 +245,12 @@ export function CampaignModal({
                   onClick={() => onStartBattle(stage.id)}
                 >
                   {!isStageUnlocked
-                    ? 'Chưa mở'
+                    ? copy.campaign.lockedBtn
                     : playerUnits.length === 0
-                      ? 'Thiếu tướng'
+                      ? copy.campaign.noOfficersBtn
                       : isCleared
-                        ? '⚔ Đánh lại'
-                        : '⚔ Xuất Chiến'}
+                        ? copy.campaign.replayBtn
+                        : copy.campaign.attackBtn}
                 </button>
               </div>
             </div>

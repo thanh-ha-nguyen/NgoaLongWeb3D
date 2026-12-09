@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { ComponentRef } from 'react'
 import { BackSide, Object3D, Quaternion, Vector3 } from 'three'
 import type { Group, InstancedMesh, Mesh } from 'three'
+import { getCopy } from '../game/i18n.ts'
 import { GRAPHICS_PRESETS } from '../game/settings.ts'
-import type { GraphicsQuality } from '../game/settings.ts'
+import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { BattleEvent, CombatUnitSnapshot, DamageChannel, GridSlot } from '../game/types.ts'
 import type { ActiveCutsceneState } from './skillCutscenes.ts'
 import {
@@ -21,6 +22,7 @@ interface BattleArenaSceneProps {
   currentEvent: BattleEvent | null
   showPlates?: boolean
   graphics?: GraphicsQuality
+  language?: Language
   activeCutscene?: ActiveCutsceneState | null
   impactShakeSeq?: number
   impactIntensity?: number
@@ -217,6 +219,7 @@ export function BattleArenaScene({
   currentEvent,
   showPlates = true,
   graphics = 'high',
+  language = 'vi',
   activeCutscene = null,
   impactShakeSeq = 0,
   impactIntensity = 0,
@@ -344,25 +347,26 @@ export function BattleArenaScene({
   const popupsByUid = useMemo(() => {
     const map = new Map<string, ActivePopup>()
     if (!currentEvent || activeCutscene) return map
+    const battleCopy = getCopy(language).battle
     if (currentEvent.kind === 'stunned') {
-      map.set(currentEvent.actorUid, { text: 'CHOÁNG!', tone: 'status' })
+      map.set(currentEvent.actorUid, { text: battleCopy.stunPopup, tone: 'status' })
       return map
     }
     for (const out of currentEvent.outcomes) {
       if (out.heal > 0) {
         map.set(out.targetUid, {
-          text: `+${out.heal}${out.moraleDelta > 0 ? ` / +${out.moraleDelta} SK` : ''}`,
+          text: `+${out.heal}${out.moraleDelta > 0 ? ` / +${out.moraleDelta} ${battleCopy.moraleShort}` : ''}`,
           tone: 'heal',
         })
       } else if (out.damage > 0) {
         map.set(out.targetUid, {
-          text: `${out.isCrit ? 'BẠO ' : ''}-${out.damage}`,
+          text: `${out.isCrit ? battleCopy.critPrefix : ''}-${out.damage}`,
           tone: out.isCrit ? 'crit' : 'damage',
         })
       }
     }
     return map
-  }, [currentEvent, activeCutscene])
+  }, [currentEvent, activeCutscene, language])
 
   const actorPos = currentEvent ? unitPositions.get(currentEvent.actorUid) : undefined
 
@@ -511,6 +515,7 @@ export function BattleArenaScene({
           isHit={hitSet.has(unit.uid)}
           showPlate={showPlates && !activeCutscene}
           popup={popupsByUid.get(unit.uid)}
+          language={language}
         />
       ))}
 

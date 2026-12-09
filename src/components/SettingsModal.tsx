@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { SUPPORTED_LANGUAGES, getCopy, pickLocalized } from '../game/i18n.ts'
 import {
   DEFAULT_SETTINGS,
   GRAPHICS_PRESETS,
@@ -17,29 +18,12 @@ interface SettingsModalProps {
 }
 
 const GRAPHICS_ORDER: GraphicsQuality[] = ['high', 'medium', 'low']
-
-const CUTSCENE_MODES: { id: CutsceneMode; label: string; desc: string }[] = [
-  {
-    id: 'all',
-    label: 'Tất cả · All',
-    desc: 'Phát cắt cảnh mỗi khi bất kỳ võ tướng nào đủ 100 Sĩ Khí tung tuyệt kỹ.',
-  },
-  {
-    id: 'allies-boss',
-    label: 'Phe ta & Boss',
-    desc: 'Chỉ phát cắt cảnh cho tướng phe ta và Thủ Lĩnh (Boss) để trận đấu gọn hơn.',
-  },
-  {
-    id: 'off',
-    label: 'Tắt · Off',
-    desc: 'Bỏ qua cắt cảnh, giữ nguyên góc nhìn toàn trận 3D.',
-  },
-]
+const CUTSCENE_ORDER: CutsceneMode[] = ['all', 'allies-boss', 'off']
 
 export function SettingsModal({ open, settings, onChange, onClose }: SettingsModalProps) {
+  const copy = getCopy(settings.language)
   const activePreset = GRAPHICS_PRESETS[settings.graphics]
-  const activeCutsceneMeta =
-    CUTSCENE_MODES.find((item) => item.id === settings.cutsceneMode) ?? CUTSCENE_MODES[0]
+  const activeCutsceneMeta = copy.settings.cutsceneOptions[settings.cutsceneMode]
 
   const volumeStyle = {
     '--attr-min': 0,
@@ -50,22 +34,65 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
   return (
     <ModalDialog
       open={open}
-      title="Cài Đặt Hệ Thống · Settings"
-      kicker="HỆ THỐNG & TRẢI NGHIỆM"
-      subtitle="Điều chỉnh đồ họa 3D, hiệu ứng cắt cảnh tuyệt kỹ và âm thanh."
+      title={copy.settings.title}
+      kicker={copy.settings.kicker}
+      subtitle={copy.settings.subtitle}
       compact
+      language={settings.language}
       onClose={onClose}
     >
+      {/* Language */}
+      <section className="section-card">
+        <div className="row-between" style={{ marginBottom: '0.45rem' }}>
+          <h3 className="section-heading" style={{ margin: 0 }}>
+            {copy.settings.languageSectionTitle}
+          </h3>
+          <span className="badge-pill">{copy.settings.languageSectionBadge}</span>
+        </div>
+
+        <div
+          role="group"
+          aria-label={copy.settings.languageGroupAria}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: '0.55rem',
+          }}
+        >
+          {SUPPORTED_LANGUAGES.map((lang) => {
+            const active = settings.language === lang.id
+            return (
+              <button
+                key={lang.id}
+                id={`settings-language-${lang.id}`}
+                type="button"
+                aria-pressed={active}
+                className={`game-btn${active ? ' is-primary' : ''}`}
+                onClick={() => onChange({ ...settings, language: lang.id })}
+              >
+                {lang.nativeLabel}
+              </button>
+            )
+          })}
+        </div>
+
+        <p className="muted-text" style={{ margin: '0.45rem 0 0', fontSize: '0.8rem' }}>
+          {copy.settings.languageHint}
+        </p>
+      </section>
+
       {/* Graphics Quality */}
       <section className="section-card">
         <div className="row-between" style={{ marginBottom: '0.45rem' }}>
           <h3 className="section-heading" style={{ margin: 0 }}>
-            Chất Lượng Đồ Họa 3D · Graphics
+            {copy.settings.graphicsSectionTitle}
           </h3>
-          <span className="badge-pill">{activePreset.labelVi}</span>
+          <span className="badge-pill">
+            {pickLocalized(settings.language, activePreset.labelVi, activePreset.labelEn)}
+          </span>
         </div>
 
-        <div className="grid-3" role="group" aria-label="Chọn chất lượng đồ họa">
+        <div className="grid-3" role="group" aria-label={copy.settings.graphicsGroupAria}>
           {GRAPHICS_ORDER.map((quality) => {
             const preset = GRAPHICS_PRESETS[quality]
             const active = settings.graphics === quality
@@ -78,24 +105,28 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
                 className={`game-btn${active ? ' is-primary' : ''}`}
                 onClick={() => onChange({ ...settings, graphics: quality })}
               >
-                {preset.labelVi}
+                {pickLocalized(settings.language, preset.labelVi, preset.labelEn)}
               </button>
             )
           })}
         </div>
 
         <p className="muted-text" style={{ margin: '0.5rem 0 0.45rem', fontSize: '0.8rem' }}>
-          {activePreset.descriptionVi}
+          {pickLocalized(settings.language, activePreset.descriptionVi, activePreset.descriptionEn)}
         </p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-          <span className="badge-pill">Bóng: {activePreset.shadowMapSize}px</span>
-          <span className="badge-pill">Hạt thời tiết: {activePreset.particleCount}</span>
           <span className="badge-pill">
-            Chất liệu 3D: {activePreset.useProceduralTextures ? 'Bật' : 'Đơn sắc'}
+            {copy.settings.shadowBadge(activePreset.shadowMapSize)}
           </span>
           <span className="badge-pill">
-            Sinh hoạt thành: {activePreset.showPatrolGuards ? 'Đầy đủ' : 'Nhẹ'}
+            {copy.settings.particlesBadge(activePreset.particleCount)}
+          </span>
+          <span className="badge-pill">
+            {copy.settings.texturesBadge(activePreset.useProceduralTextures)}
+          </span>
+          <span className="badge-pill">
+            {copy.settings.citadelLifeBadge(activePreset.showPatrolGuards)}
           </span>
         </div>
       </section>
@@ -104,37 +135,38 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
       <section className="section-card">
         <div className="row-between" style={{ marginBottom: '0.45rem' }}>
           <h3 className="section-heading" style={{ margin: 0 }}>
-            Cắt Cảnh Tuyệt Kỹ · Hero Cut-scenes
+            {copy.settings.cutsceneSectionTitle}
           </h3>
-          <span className="badge-pill">3 Phong Cách Xoay Vòng</span>
+          <span className="badge-pill">{copy.settings.cutsceneSectionBadge}</span>
         </div>
 
-        <div className="grid-3" role="group" aria-label="Chế độ cắt cảnh tuyệt kỹ">
-          {CUTSCENE_MODES.map((mode) => {
-            const active = settings.cutsceneMode === mode.id
+        <div className="grid-3" role="group" aria-label={copy.settings.cutsceneGroupAria}>
+          {CUTSCENE_ORDER.map((modeId) => {
+            const active = settings.cutsceneMode === modeId
+            const optionMeta = copy.settings.cutsceneOptions[modeId]
             return (
               <button
-                key={mode.id}
-                id={`settings-cutscene-${mode.id}`}
+                key={modeId}
+                id={`settings-cutscene-${modeId}`}
                 type="button"
                 aria-pressed={active}
                 className={`game-btn${active ? ' is-gold' : ''}`}
-                onClick={() => onChange({ ...settings, cutsceneMode: mode.id })}
+                onClick={() => onChange({ ...settings, cutsceneMode: modeId })}
               >
-                {mode.label}
+                {optionMeta.label}
               </button>
             )
           })}
         </div>
 
         <p className="muted-text" style={{ margin: '0.45rem 0 0.4rem', fontSize: '0.8rem' }}>
-          {activeCutsceneMeta.desc} (Nhấn chuột hoặc Space để bỏ qua tức thì)
+          {activeCutsceneMeta.description} ({copy.settings.cutsceneSkipHint})
         </p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
           {SKILL_CUTSCENE_STYLES.map((style) => (
-            <span key={style.id} className="badge-pill" title={style.nameEn}>
-              🎬 {style.nameVi}
+            <span key={style.id} className="badge-pill">
+              🎬 {pickLocalized(settings.language, style.nameVi, style.nameEn)}
             </span>
           ))}
         </div>
@@ -144,16 +176,16 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
       <section className="section-card" style={{ marginBottom: '0.75rem' }}>
         <div className="row-between" style={{ marginBottom: '0.45rem' }}>
           <h3 className="section-heading" style={{ margin: 0 }}>
-            Âm Thanh · Procedural Web Audio
+            {copy.settings.audioSectionTitle}
           </h3>
           <span className="badge-pill">
-            {settings.muted ? 'Đang tắt tiếng' : `${settings.masterVolume}%`}
+            {settings.muted ? copy.settings.audioMutedBadge : `${settings.masterVolume}%`}
           </span>
         </div>
 
         <div className="settings-slider-row">
           <label htmlFor="settings-master-volume" className="settings-slider-label">
-            Âm lượng tổng · Master Volume
+            {copy.settings.masterVolumeLabel}
           </label>
           <input
             id="settings-master-volume"
@@ -189,7 +221,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
               checked={settings.sfxEnabled}
               onChange={(event) => onChange({ ...settings, sfxEnabled: event.target.checked })}
             />
-            <span>Hiệu ứng chiến đấu & nâng cấp (SFX)</span>
+            <span>{copy.settings.sfxLabel}</span>
           </label>
 
           <label className="ng-checkbox-row" htmlFor="settings-ambience-toggle">
@@ -200,7 +232,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
               checked={settings.ambienceEnabled}
               onChange={(event) => onChange({ ...settings, ambienceEnabled: event.target.checked })}
             />
-            <span>Nhạc nền cổ phong & tiếng suối / trống trận (Ambience)</span>
+            <span>{copy.settings.ambienceLabel}</span>
           </label>
 
           <label className="ng-checkbox-row" htmlFor="settings-mute-toggle">
@@ -211,7 +243,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
               checked={settings.muted}
               onChange={(event) => onChange({ ...settings, muted: event.target.checked })}
             />
-            <span>Tạm tắt toàn bộ âm thanh (Mute All)</span>
+            <span>{copy.settings.muteLabel}</span>
           </label>
         </div>
       </section>
@@ -223,7 +255,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
           className="game-btn"
           onClick={() => onChange({ ...DEFAULT_SETTINGS })}
         >
-          Khôi Phục Mặc Định
+          {copy.settings.resetDefaultsBtn}
         </button>
         <button
           id="settings-close-btn"
@@ -231,7 +263,7 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
           className="game-btn is-primary"
           onClick={onClose}
         >
-          Xong · Close
+          {copy.settings.closeBtn}
         </button>
       </div>
     </ModalDialog>

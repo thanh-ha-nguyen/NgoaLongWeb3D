@@ -1,9 +1,12 @@
 import { SEASONS, getMaxGrain, getMaxReserveTroops } from '../game/data.ts'
 import { computeTotalSquadPower } from '../game/gameState.ts'
+import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type { BuildingId, GameAction, GameState } from '../game/types.ts'
 
 interface TopResourceBarProps {
   state: GameState
+  language: Language
   muted: boolean
   onDispatch: (action: GameAction) => void
   onOpenBuilding: (id: BuildingId, tab?: string) => void
@@ -15,6 +18,7 @@ interface TopResourceBarProps {
 
 export function TopResourceBar({
   state,
+  language,
   muted,
   onDispatch,
   onOpenBuilding,
@@ -23,18 +27,22 @@ export function TopResourceBar({
   onOpenSettings,
   onOpenResetConfirm,
 }: TopResourceBarProps) {
+  const copy = getCopy(language)
   const seasonInfo = SEASONS[state.season]
   const squadPower = computeTotalSquadPower(state)
   const maxReserve = getMaxReserveTroops(state.buildings.barracks)
   const maxGrain = getMaxGrain(state.buildings.market)
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US'
+  const keepLevelText = formatLevel(language, state.buildings['main-hall'])
 
   return (
-    <header className="top-bar" aria-label="Thanh tài nguyên và điều hướng chính">
+    <header className="top-bar" aria-label={copy.topBar.navAria}>
       <div className="brand-cluster">
-        <h1 className="brand-title">Ngọa Long 3D</h1>
-        <div className="season-chip" title="Mùa hiện tại ảnh hưởng cảnh quan 3D và giá Lúa">
+        <h1 className="brand-title">{copy.topBar.brandTitle}</h1>
+        <div className="season-chip" title={copy.topBar.seasonTooltip}>
           <span>
-            Năm {state.year} · <strong>{seasonInfo.nameVi}</strong> ({seasonInfo.nameEn})
+            {copy.topBar.yearLabel(state.year)} ·{' '}
+            <strong>{pickLocalized(language, seasonInfo.nameVi, seasonInfo.nameEn)}</strong>
           </span>
           <button
             id="advance-season-btn"
@@ -42,55 +50,58 @@ export function TopResourceBar({
             className="game-btn is-compact"
             onClick={() => onDispatch({ type: 'ADVANCE_SEASON' })}
           >
-            Sang Mùa
+            {copy.topBar.seasonAdvanceBtn}
           </button>
         </div>
       </div>
 
-      <div className="resource-strip" aria-label="Tài nguyên">
-        <div className="resource-pill" title="Thành Chính Level · Main Keep">
-          <span className="resource-label">Thành</span>
-          <span className="resource-value">Lv.{state.buildings['main-hall']}</span>
+      <div className="resource-strip" aria-label={copy.topBar.resourcesAria}>
+        <div className="resource-pill" title={copy.topBar.keepTip}>
+          <span className="resource-label">{copy.topBar.keepLabel}</span>
+          <span className="resource-value">{keepLevelText}</span>
         </div>
-        <div className="resource-pill" title="Bạc · Silver (Nâng cấp kiến trúc & cường hóa)">
-          <span className="resource-label">Bạc</span>
-          <span className="resource-value">{state.silver.toLocaleString()}</span>
-        </div>
-        <div className="resource-pill" title={`Lúa · Grain (Tối đa ${maxGrain})`}>
-          <span className="resource-label">Lúa</span>
-          <span className="resource-value">{state.grain.toLocaleString()}</span>
+        <div className="resource-pill" title={copy.topBar.silverTip}>
+          <span className="resource-label">{copy.topBar.silverLabel}</span>
+          <span className="resource-value">{state.silver.toLocaleString(locale)}</span>
         </div>
         <div
           className="resource-pill"
-          title={`Binh Lực Dự Bị · Soldier Reserves (Tối đa ${maxReserve})`}
+          title={copy.topBar.grainTip(maxGrain.toLocaleString(locale))}
         >
-          <span className="resource-label">Binh</span>
-          <span className="resource-value">{state.reserveTroops.toLocaleString()}</span>
+          <span className="resource-label">{copy.topBar.grainLabel}</span>
+          <span className="resource-value">{state.grain.toLocaleString(locale)}</span>
         </div>
-        <div className="resource-pill" title="Chiến Công · Merit (Khoa kỹ & Trận pháp)">
-          <span className="resource-label">Chiến Công</span>
-          <span className="resource-value">{state.merit.toLocaleString()}</span>
+        <div
+          className="resource-pill"
+          title={copy.topBar.reservesTip(maxReserve.toLocaleString(locale))}
+        >
+          <span className="resource-label">{copy.topBar.reservesLabel}</span>
+          <span className="resource-value">{state.reserveTroops.toLocaleString(locale)}</span>
         </div>
-        <div className="resource-pill" title="Quân Lệnh · Command Orders">
-          <span className="resource-label">Quân Lệnh</span>
+        <div className="resource-pill" title={copy.topBar.meritTip}>
+          <span className="resource-label">{copy.topBar.meritLabel}</span>
+          <span className="resource-value">{state.merit.toLocaleString(locale)}</span>
+        </div>
+        <div className="resource-pill" title={copy.topBar.ordersTip}>
+          <span className="resource-label">{copy.topBar.ordersLabel}</span>
           <span className="resource-value">
             {state.orders}/{state.maxOrders}
           </span>
         </div>
-        <div className="resource-pill" title="Tổng Lực Chiến đội hình xuất trận">
-          <span className="resource-label">Lực Chiến</span>
-          <span className="resource-value">{squadPower.toLocaleString()}</span>
+        <div className="resource-pill" title={copy.topBar.powerTip}>
+          <span className="resource-label">{copy.topBar.powerLabel}</span>
+          <span className="resource-value">{squadPower.toLocaleString(locale)}</span>
         </div>
       </div>
 
-      <nav className="top-actions" aria-label="Lối tắt chiến thuật">
+      <nav className="top-actions" aria-label={copy.topBar.actionsAria}>
         <button
           id="open-campaign-btn"
           type="button"
           className="game-btn is-primary"
           onClick={onOpenCampaign}
         >
-          ⚔ Phó Bản · Campaign
+          {copy.topBar.campaignBtn}
         </button>
         <button
           id="open-formation-btn"
@@ -98,7 +109,7 @@ export function TopResourceBar({
           className="game-btn"
           onClick={() => onOpenBuilding('training-ground', 'formation')}
         >
-          Trận Pháp
+          {copy.topBar.formationBtn}
         </button>
         <button
           id="open-generals-btn"
@@ -106,7 +117,7 @@ export function TopResourceBar({
           className="game-btn"
           onClick={() => onOpenBuilding('training-ground', 'generals')}
         >
-          Võ Tướng
+          {copy.topBar.generalsBtn}
         </button>
         <button
           id="open-armory-btn"
@@ -114,13 +125,13 @@ export function TopResourceBar({
           className="game-btn"
           onClick={() => onOpenBuilding('armory', 'gear')}
         >
-          Cửa Hiệu
+          {copy.topBar.armoryBtn}
         </button>
         <button
           id="toggle-mute-btn"
           type="button"
           className="game-btn is-compact"
-          title={muted ? 'Bật âm thanh · Unmute' : 'Tắt âm thanh · Mute'}
+          title={muted ? copy.topBar.unmuteTip : copy.topBar.muteTip}
           aria-pressed={muted}
           onClick={onToggleMute}
         >
@@ -130,19 +141,19 @@ export function TopResourceBar({
           id="open-settings-btn"
           type="button"
           className="game-btn is-compact"
-          title="Cài đặt đồ họa, cắt cảnh & âm thanh"
+          title={copy.topBar.settingsTip}
           onClick={onOpenSettings}
         >
-          ⚙ Cài Đặt
+          {copy.topBar.settingsBtn}
         </button>
         <button
           id="reset-save-btn"
           type="button"
           className="game-btn is-compact"
-          title="Chơi lại từ đầu · Reset Save"
+          title={copy.topBar.resetTip}
           onClick={onOpenResetConfirm}
         >
-          Chơi Lại
+          {copy.topBar.resetBtn}
         </button>
       </nav>
     </header>

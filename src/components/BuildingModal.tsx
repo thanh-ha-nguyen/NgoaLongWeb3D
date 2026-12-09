@@ -30,6 +30,8 @@ import {
 } from '../game/data.ts'
 import { computeGeneralStats } from '../game/combatEngine.ts'
 import { getEquippedItemOwnerMap, getGeneralMaxTroops } from '../game/gameState.ts'
+import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type {
   BuildingId,
   EquipmentItem,
@@ -45,6 +47,7 @@ interface BuildingModalProps {
   openBuilding: BuildingId | null
   activeTab?: string
   state: GameState
+  language: Language
   onDispatch: (action: GameAction) => void
   onSelectBuilding: (id: BuildingId, tab?: string) => void
   onSelectTab: (tab: string) => void
@@ -58,12 +61,15 @@ export function BuildingModal({
   openBuilding,
   activeTab,
   state,
+  language,
   onDispatch,
   onSelectBuilding,
   onSelectTab,
   onClose,
 }: BuildingModalProps) {
   const [selectedGeneralId, setSelectedGeneralId] = useState<string>('quan-binh')
+  const copy = getCopy(language)
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US'
 
   const tgTab: 'generals' | 'formation' | 'recruit' | 'matrix' =
     activeTab === 'formation' || activeTab === 'recruit' || activeTab === 'matrix'
@@ -74,7 +80,7 @@ export function BuildingModal({
 
   if (!openBuilding) {
     return (
-      <ModalDialog open={false} title="" onClose={onClose}>
+      <ModalDialog open={false} title="" language={language} onClose={onClose}>
         <div />
       </ModalDialog>
     )
@@ -102,9 +108,9 @@ export function BuildingModal({
         <div className="section-card">
           <div className="row-between">
             <div>
-              <h3 className="section-heading">Trưng Thu Bạc · Collect Silver Tax</h3>
+              <h3 className="section-heading">{copy.buildingModal.mainHall.taxTitle}</h3>
               <p className="muted-text" style={{ margin: 0 }}>
-                Thu ngân lượng từ Thành Chính & Chợ để nâng cấp kiến trúc và cường hóa trang bị.
+                {copy.buildingModal.mainHall.taxDesc}
               </p>
             </div>
             <button
@@ -113,13 +119,13 @@ export function BuildingModal({
               className="game-btn is-gold"
               onClick={() => onDispatch({ type: 'COLLECT_TAX' })}
             >
-              Trưng Thu (+{taxYield} Bạc)
+              {copy.buildingModal.mainHall.collectTaxBtn(taxYield.toLocaleString(locale))}
             </button>
           </div>
         </div>
 
         <div className="section-card">
-          <h3 className="section-heading">Tổng Quan Kiến Trúc · Citadel Overview</h3>
+          <h3 className="section-heading">{copy.buildingModal.mainHall.overviewTitle}</h3>
           <div className="grid-3">
             {BUILDING_ORDER.map((bId) => {
               const bDef = BUILDINGS[bId]
@@ -132,11 +138,13 @@ export function BuildingModal({
                   onClick={() => onSelectBuilding(bId)}
                 >
                   <div className="row-between">
-                    <strong>{bDef.nameVi}</strong>
-                    <span style={{ color: 'var(--gold-bright)' }}>Lv.{state.buildings[bId]}</span>
+                    <strong>{pickLocalized(language, bDef.nameVi, bDef.nameEn)}</strong>
+                    <span style={{ color: 'var(--gold-bright)' }}>
+                      {formatLevel(language, state.buildings[bId])}
+                    </span>
                   </div>
                   <div className="muted-text" style={{ fontSize: '0.72rem', marginTop: '0.15rem' }}>
-                    {bDef.nameEn}
+                    {pickLocalized(language, bDef.categoryVi, bDef.categoryEn)}
                   </div>
                 </button>
               )
@@ -145,7 +153,7 @@ export function BuildingModal({
         </div>
 
         <div className="section-card" style={{ marginBottom: 0 }}>
-          <h3 className="section-heading">Mốc Mở Giới Hạn Thành Chính · Boss Unlocks</h3>
+          <h3 className="section-heading">{copy.buildingModal.mainHall.bossUnlocksTitle}</h3>
           <div className="grid-3">
             {CAMPAIGN_MAPS.map((map) => {
               const boss = map.stages[map.stages.length - 1]
@@ -161,13 +169,20 @@ export function BuildingModal({
                   }}
                 >
                   <div className="row-between">
-                    <strong style={{ fontSize: '0.82rem' }}>{map.nameVi}</strong>
+                    <strong style={{ fontSize: '0.82rem' }}>
+                      {pickLocalized(language, map.nameVi, map.nameEn)}
+                    </strong>
                     <span className="badge-pill">
-                      {cleared ? '✓ Đã thông' : `Mở Lv.${map.unlocksMainHallCap}`}
+                      {cleared
+                        ? copy.buildingModal.mainHall.bossCleared
+                        : copy.buildingModal.mainHall.bossUnlockCap(
+                            formatLevel(language, map.unlocksMainHallCap),
+                          )}
                     </span>
                   </div>
                   <p className="muted-text" style={{ margin: '0.25rem 0 0', fontSize: '0.72rem' }}>
-                    Boss: {boss?.nameVi}
+                    {copy.buildingModal.mainHall.bossPrefix}{' '}
+                    {boss ? pickLocalized(language, boss.nameVi, boss.nameEn) : ''}
                   </p>
                 </div>
               )
@@ -199,6 +214,8 @@ export function BuildingModal({
           )
         : null
 
+    const tgCopy = copy.buildingModal.trainingGround
+
     return (
       <div>
         <div className="panel-tabs">
@@ -207,35 +224,35 @@ export function BuildingModal({
             className={`game-btn${tgTab === 'generals' ? ' is-primary' : ''}`}
             onClick={() => onSelectTab('generals')}
           >
-            Võ Tướng & Huấn Luyện
+            {tgCopy.tabGenerals}
           </button>
           <button
             type="button"
             className={`game-btn${tgTab === 'formation' ? ' is-primary' : ''}`}
             onClick={() => onSelectTab('formation')}
           >
-            Trận Pháp 3×3
+            {tgCopy.tabFormation}
           </button>
           <button
             type="button"
             className={`game-btn${tgTab === 'recruit' ? ' is-primary' : ''}`}
             onClick={() => onSelectTab('recruit')}
           >
-            Chiêu Mộ Tướng ({state.unlockedGeneralIds.length - ownedGeneralIds.length} chờ)
+            {tgCopy.tabRecruit(state.unlockedGeneralIds.length - ownedGeneralIds.length)}
           </button>
           <button
             type="button"
             className={`game-btn${tgTab === 'matrix' ? ' is-primary' : ''}`}
             onClick={() => onSelectTab('matrix')}
           >
-            Khắc Chế Binh Chủng
+            {tgCopy.tabMatrix}
           </button>
         </div>
 
         {tgTab === 'generals' && owned && template && stats && (
           <div className="grid-2">
             <div className="section-card" style={{ marginBottom: 0 }}>
-              <h3 className="section-heading">Danh Sách Võ Tướng Sở Hữu</h3>
+              <h3 className="section-heading">{tgCopy.ownedListTitle}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                 {ownedGeneralIds.map((gId) => {
                   const gTemp = GENERALS[gId]
@@ -251,9 +268,12 @@ export function BuildingModal({
                     >
                       <div className="row-between">
                         <span>
-                          {gTemp.nameVi} <small>({troopMeta.nameVi})</small>
+                          {pickLocalized(language, gTemp.nameVi, gTemp.nameEn)}{' '}
+                          <small>
+                            ({pickLocalized(language, troopMeta.nameVi, troopMeta.nameEn)})
+                          </small>
                         </span>
-                        <span>Lv.{gOwn.level}</span>
+                        <span>{formatLevel(language, gOwn.level)}</span>
                       </div>
                     </button>
                   )
@@ -265,21 +285,33 @@ export function BuildingModal({
               <div className="row-between">
                 <div>
                   <h3 className="section-heading" style={{ marginBottom: '0.1rem' }}>
-                    {template.nameVi} ({template.nameEn})
+                    {pickLocalized(language, template.nameVi, template.nameEn)}
                   </h3>
                   <div className="muted-text" style={{ fontSize: '0.74rem' }}>
-                    {template.titleVi} ·{' '}
+                    {pickLocalized(language, template.titleVi, template.titleEn)} ·{' '}
                     <span style={{ color: TROOP_CLASSES[template.troopClass].badgeColor }}>
-                      {TROOP_CLASSES[template.troopClass].nameVi}
+                      {pickLocalized(
+                        language,
+                        TROOP_CLASSES[template.troopClass].nameVi,
+                        TROOP_CLASSES[template.troopClass].nameEn,
+                      )}
                     </span>
                   </div>
                 </div>
-                <div className="badge-pill">LC {stats.powerScore}</div>
+                <div className="badge-pill">
+                  {tgCopy.powerShort} {stats.powerScore}
+                </div>
               </div>
 
               <div className="muted-text" style={{ margin: '0.5rem 0', fontSize: '0.76rem' }}>
-                Cấp {owned.level}/{state.buildings['main-hall']} · EXP {owned.exp}/
-                {getExpForNextLevel(owned.level)} · Binh lực {owned.currentTroops}/{stats.maxTroops}
+                {tgCopy.officerMeta(
+                  owned.level,
+                  state.buildings['main-hall'],
+                  owned.exp,
+                  getExpForNextLevel(owned.level),
+                  owned.currentTroops,
+                  stats.maxTroops,
+                )}
               </div>
 
               <div className="row-between" style={{ gap: '0.4rem', marginBottom: '0.65rem' }}>
@@ -291,7 +323,7 @@ export function BuildingModal({
                     onDispatch({ type: 'TRAIN_GENERAL', generalId: owned.id, mode: 'merit' })
                   }
                 >
-                  Huấn Luyện (-60 Chiến Công)
+                  {tgCopy.trainMeritBtn}
                 </button>
                 <button
                   type="button"
@@ -301,7 +333,7 @@ export function BuildingModal({
                     onDispatch({ type: 'TRAIN_GENERAL', generalId: owned.id, mode: 'silver' })
                   }
                 >
-                  Huấn Luyện (-120 Bạc)
+                  {tgCopy.trainSilverBtn}
                 </button>
               </div>
 
@@ -314,12 +346,24 @@ export function BuildingModal({
                   marginBottom: '0.65rem',
                 }}
               >
-                <div className="badge-pill">Vật Công: {stats.physicalAtk}</div>
-                <div className="badge-pill">Vật Phòng: {stats.physicalDef}</div>
-                <div className="badge-pill">Chiến Công: {stats.tacticAtk}</div>
-                <div className="badge-pill">Chiến Phòng: {stats.tacticDef}</div>
-                <div className="badge-pill">Mưu Công: {stats.strategyAtk}</div>
-                <div className="badge-pill">Mưu Phòng: {stats.strategyDef}</div>
+                <div className="badge-pill">
+                  {tgCopy.statLabels.physicalAtk}: {stats.physicalAtk}
+                </div>
+                <div className="badge-pill">
+                  {tgCopy.statLabels.physicalDef}: {stats.physicalDef}
+                </div>
+                <div className="badge-pill">
+                  {tgCopy.statLabels.tacticAtk}: {stats.tacticAtk}
+                </div>
+                <div className="badge-pill">
+                  {tgCopy.statLabels.tacticDef}: {stats.tacticDef}
+                </div>
+                <div className="badge-pill">
+                  {tgCopy.statLabels.strategyAtk}: {stats.strategyAtk}
+                </div>
+                <div className="badge-pill">
+                  {tgCopy.statLabels.strategyDef}: {stats.strategyDef}
+                </div>
               </div>
 
               <div
@@ -331,15 +375,21 @@ export function BuildingModal({
                 }}
               >
                 <strong style={{ fontSize: '0.78rem', color: 'var(--gold-bright)' }}>
-                  Kỹ Năng Sĩ Khí 100: {template.skill.nameVi} ({template.skill.nameEn})
+                  {tgCopy.skillHeader(
+                    pickLocalized(language, template.skill.nameVi, template.skill.nameEn),
+                  )}
                 </strong>
                 <p className="muted-text" style={{ margin: '0.2rem 0 0', fontSize: '0.74rem' }}>
-                  {template.skill.descriptionVi}
+                  {pickLocalized(
+                    language,
+                    template.skill.descriptionVi,
+                    template.skill.descriptionEn,
+                  )}
                 </p>
               </div>
 
               <h4 style={{ margin: '0 0 0.35rem', fontSize: '0.8rem', color: 'var(--gold)' }}>
-                Trang Bị Đang Đeo (6 ô)
+                {tgCopy.equippedTitle}
               </h4>
               <div className="grid-2" style={{ gap: '0.35rem' }}>
                 {EQUIP_SLOT_ORDER.map((slot) => {
@@ -362,13 +412,16 @@ export function BuildingModal({
                       }}
                     >
                       <div>
-                        <span className="muted-text">{slotMeta.nameVi}: </span>
+                        <span className="muted-text">
+                          {pickLocalized(language, slotMeta.nameVi, slotMeta.nameEn)}:{' '}
+                        </span>
                         {item && itemTemplate ? (
                           <strong style={{ color: RARITY_META[itemTemplate.rarity].color }}>
-                            {itemTemplate.nameVi} +{item.level}
+                            {pickLocalized(language, itemTemplate.nameVi, itemTemplate.nameEn)} +
+                            {item.level}
                           </strong>
                         ) : (
-                          <span className="muted-text">Trống</span>
+                          <span className="muted-text">{tgCopy.emptySlot}</span>
                         )}
                       </div>
                       {item && (
@@ -379,7 +432,7 @@ export function BuildingModal({
                             onDispatch({ type: 'UNEQUIP_ITEM', generalId: owned.id, slot })
                           }
                         >
-                          Tháo
+                          {tgCopy.unequipBtn}
                         </button>
                       )}
                     </div>
@@ -390,7 +443,9 @@ export function BuildingModal({
           </div>
         )}
 
-        {tgTab === 'formation' && <FormationEditor state={state} onDispatch={onDispatch} />}
+        {tgTab === 'formation' && (
+          <FormationEditor state={state} language={language} onDispatch={onDispatch} />
+        )}
 
         {tgTab === 'recruit' && (
           <div className="grid-2">
@@ -399,20 +454,26 @@ export function BuildingModal({
               const isUnlocked = state.unlockedGeneralIds.includes(gTemp.id)
               const troopMeta = TROOP_CLASSES[gTemp.troopClass]
               const unlockStage = gTemp.unlockStageId ? ALL_STAGES[gTemp.unlockStageId] : undefined
+              const unlockStageName = unlockStage
+                ? pickLocalized(language, unlockStage.nameVi, unlockStage.nameEn)
+                : (gTemp.unlockStageId ?? '')
               return (
                 <div key={gTemp.id} className="section-card" style={{ marginBottom: 0 }}>
                   <div className="row-between">
                     <div>
-                      <strong>{gTemp.nameVi}</strong>{' '}
-                      <small className="muted-text">({gTemp.nameEn})</small>
+                      <strong>{pickLocalized(language, gTemp.nameVi, gTemp.nameEn)}</strong>
                       <div style={{ fontSize: '0.73rem', color: troopMeta.badgeColor }}>
-                        {troopMeta.nameVi} · Thống {gTemp.leadership} / Võ {gTemp.might} / Trí{' '}
-                        {gTemp.intellect}
+                        {tgCopy.traitLine(
+                          pickLocalized(language, troopMeta.nameVi, troopMeta.nameEn),
+                          gTemp.leadership,
+                          gTemp.might,
+                          gTemp.intellect,
+                        )}
                       </div>
                     </div>
                     {isOwned ? (
                       <span className="badge-pill" style={{ color: '#6ee79c' }}>
-                        ✓ Đã chiêu mộ
+                        {tgCopy.recruitedBadge}
                       </span>
                     ) : isUnlocked ? (
                       <button
@@ -421,16 +482,17 @@ export function BuildingModal({
                         disabled={state.silver < gTemp.recruitCostSilver}
                         onClick={() => onDispatch({ type: 'RECRUIT_GENERAL', generalId: gTemp.id })}
                       >
-                        Chiêu Mộ ({gTemp.recruitCostSilver} Bạc)
+                        {tgCopy.recruitCostBtn(gTemp.recruitCostSilver.toLocaleString(locale))}
                       </button>
                     ) : (
-                      <span className="badge-pill">
-                        Thắng ải: {unlockStage?.nameVi ?? gTemp.unlockStageId}
-                      </span>
+                      <span className="badge-pill">{tgCopy.unlockStageBadge(unlockStageName)}</span>
                     )}
                   </div>
                   <p className="muted-text" style={{ margin: '0.35rem 0 0', fontSize: '0.74rem' }}>
-                    <strong>{gTemp.skill.nameVi}:</strong> {gTemp.skill.descriptionVi}
+                    <strong>
+                      {pickLocalized(language, gTemp.skill.nameVi, gTemp.skill.nameEn)}:
+                    </strong>{' '}
+                    {pickLocalized(language, gTemp.skill.descriptionVi, gTemp.skill.descriptionEn)}
                   </p>
                 </div>
               )
@@ -440,11 +502,8 @@ export function BuildingModal({
 
         {tgTab === 'matrix' && (
           <div className="section-card" style={{ marginBottom: 0 }}>
-            <h3 className="section-heading">Bảng Khắc Chế Binh Chủng · Troop Counter Matrix</h3>
-            <p className="muted-text">
-              Bộ Binh khắc Thương Binh (125%) · Thương Binh khắc Kỵ Binh (125%) & Cung (150%) · Kỵ
-              Binh khắc Bộ Binh (125%).
-            </p>
+            <h3 className="section-heading">{tgCopy.matrixTitle}</h3>
+            <p className="muted-text">{tgCopy.matrixDesc}</p>
             <div style={{ overflowX: 'auto' }}>
               <table
                 style={{
@@ -456,13 +515,13 @@ export function BuildingModal({
               >
                 <thead>
                   <tr>
-                    <th style={{ padding: '0.45rem', textAlign: 'left' }}>Công \ Thủ</th>
+                    <th style={{ padding: '0.45rem', textAlign: 'left' }}>{tgCopy.matrixCorner}</th>
                     {TROOP_ORDER.map((t) => (
                       <th
                         key={t}
                         style={{ padding: '0.45rem', color: TROOP_CLASSES[t].badgeColor }}
                       >
-                        {TROOP_CLASSES[t].nameVi}
+                        {pickLocalized(language, TROOP_CLASSES[t].nameVi, TROOP_CLASSES[t].nameEn)}
                       </th>
                     ))}
                   </tr>
@@ -478,7 +537,11 @@ export function BuildingModal({
                           color: TROOP_CLASSES[atk].badgeColor,
                         }}
                       >
-                        {TROOP_CLASSES[atk].nameVi}
+                        {pickLocalized(
+                          language,
+                          TROOP_CLASSES[atk].nameVi,
+                          TROOP_CLASSES[atk].nameEn,
+                        )}
                       </td>
                       {TROOP_ORDER.map((defT) => {
                         const mult = TROOP_COUNTER_MATRIX[atk][defT]
@@ -504,16 +567,18 @@ export function BuildingModal({
   const renderBarracks = () => {
     const maxReserve = getMaxReserveTroops(level)
     const space = Math.max(0, maxReserve - state.reserveTroops)
+    const brCopy = copy.buildingModal.barracks
 
     return (
       <div>
         <div className="section-card">
           <div className="row-between">
             <div>
-              <h3 className="section-heading">Binh Lực Dự Bị · Reserve Troops</h3>
+              <h3 className="section-heading">{brCopy.reserveTitle}</h3>
               <p className="muted-text" style={{ margin: 0 }}>
-                Hiện có <strong>{state.reserveTroops.toLocaleString()}</strong> /{' '}
-                {maxReserve.toLocaleString()} binh sĩ (1 Lúa = 1 Lính).
+                {brCopy.reserveDescPrefix}{' '}
+                <strong>{state.reserveTroops.toLocaleString(locale)}</strong> /{' '}
+                {maxReserve.toLocaleString(locale)} {brCopy.reserveDescSuffix}
               </p>
             </div>
             <div className="row-between" style={{ gap: '0.4rem' }}>
@@ -523,7 +588,7 @@ export function BuildingModal({
                 disabled={state.reserveTroops <= 0}
                 onClick={() => onDispatch({ type: 'REPLENISH_ALL_GENERALS' })}
               >
-                Bổ Sung Đầy Tướng
+                {brCopy.replenishAllBtn}
               </button>
               <button
                 type="button"
@@ -531,7 +596,7 @@ export function BuildingModal({
                 disabled={space <= 0}
                 onClick={() => onDispatch({ type: 'CLAIM_MILITIA' })}
               >
-                Nghĩa Binh (+Miễn Phí)
+                {brCopy.militiaBtn}
               </button>
             </div>
           </div>
@@ -545,14 +610,14 @@ export function BuildingModal({
                 disabled={space <= 0 || state.grain <= 0}
                 onClick={() => onDispatch({ type: 'RECRUIT_RESERVE_TROOPS', amount: amt })}
               >
-                Chiêu +{amt} Lính (-{Math.min(amt, space, state.grain)} Lúa)
+                {brCopy.recruitReserveBtn(amt, Math.min(amt, space, state.grain))}
               </button>
             ))}
           </div>
         </div>
 
         <div className="section-card" style={{ marginBottom: 0 }}>
-          <h3 className="section-heading">Quân Số Các Tướng · General Troop Status</h3>
+          <h3 className="section-heading">{brCopy.troopStatusTitle}</h3>
           <div className="grid-2">
             {ownedGeneralIds.map((gId) => {
               const own = state.generals[gId]
@@ -568,7 +633,9 @@ export function BuildingModal({
                   }}
                 >
                   <div className="row-between" style={{ marginBottom: '0.25rem' }}>
-                    <strong style={{ fontSize: '0.82rem' }}>{temp.nameVi}</strong>
+                    <strong style={{ fontSize: '0.82rem' }}>
+                      {pickLocalized(language, temp.nameVi, temp.nameEn)}
+                    </strong>
                     <span className="muted-text">
                       {own.currentTroops} / {max}
                     </span>
@@ -587,6 +654,7 @@ export function BuildingModal({
     const shopTemplates = Object.values(EQUIPMENT_TEMPLATES).filter(
       (t) => t.buyCostSilver !== undefined,
     )
+    const arCopy = copy.buildingModal.armory
 
     return (
       <div>
@@ -596,14 +664,14 @@ export function BuildingModal({
             className={`game-btn${armoryTab === 'gear' ? ' is-primary' : ''}`}
             onClick={() => onSelectTab('gear')}
           >
-            Kho Trang Bị & Cường Hóa ({state.inventory.length})
+            {arCopy.tabGear(state.inventory.length)}
           </button>
           <button
             type="button"
             className={`game-btn${armoryTab === 'shop' ? ' is-primary' : ''}`}
             onClick={() => onSelectTab('shop')}
           >
-            Mua Trang Bị Cơ Bản
+            {arCopy.tabShop}
           </button>
         </div>
 
@@ -612,7 +680,7 @@ export function BuildingModal({
             <div className="section-card">
               <div className="row-between">
                 <span className="muted-text">
-                  Trang bị nhanh cho tướng (giới hạn cường hóa tối đa bằng cấp Cửa Hiệu Lv.{level}):
+                  {arCopy.quickEquipHint(formatLevel(language, level))}
                 </span>
                 <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                   {ownedGeneralIds.map((gId) => (
@@ -622,7 +690,7 @@ export function BuildingModal({
                       className={`game-btn is-compact${gId === activeGeneralId ? ' is-primary' : ''}`}
                       onClick={() => setSelectedGeneralId(gId)}
                     >
-                      {GENERALS[gId].nameVi}
+                      {pickLocalized(language, GENERALS[gId].nameVi, GENERALS[gId].nameEn)}
                     </button>
                   ))}
                 </div>
@@ -637,22 +705,27 @@ export function BuildingModal({
                 const statVal = getEquipmentStat(temp, item.level)
                 const enhCost = getEnhanceCost(temp, item.level)
                 const ownerId = equippedOwnerMap.get(item.instanceId)
-                const ownerName = ownerId ? GENERALS[ownerId]?.nameVi : null
+                const ownerTemplate = ownerId ? GENERALS[ownerId] : undefined
+                const ownerName = ownerTemplate
+                  ? pickLocalized(language, ownerTemplate.nameVi, ownerTemplate.nameEn)
+                  : null
+                const targetTemplate = activeGeneralId ? GENERALS[activeGeneralId] : undefined
 
                 return (
                   <div key={item.instanceId} className="section-card" style={{ marginBottom: 0 }}>
                     <div className="row-between">
                       <div>
                         <strong style={{ color: RARITY_META[temp.rarity].color }}>
-                          {temp.nameVi} +{item.level}
+                          {pickLocalized(language, temp.nameVi, temp.nameEn)} +{item.level}
                         </strong>
                         <div className="muted-text" style={{ fontSize: '0.73rem' }}>
-                          {slotMeta.nameVi} · +{statVal} {slotMeta.statVi}
+                          {pickLocalized(language, slotMeta.nameVi, slotMeta.nameEn)} · +{statVal}{' '}
+                          {pickLocalized(language, slotMeta.statVi, slotMeta.statEn)}
                         </div>
                       </div>
                       {ownerName && (
                         <span className="badge-pill" style={{ color: 'var(--gold-bright)' }}>
-                          Đang đeo: {ownerName}
+                          {arCopy.equippedByBadge(ownerName)}
                         </span>
                       )}
                     </div>
@@ -667,11 +740,11 @@ export function BuildingModal({
                         }
                       >
                         {item.level >= level
-                          ? `Đạt trần Lv.${level}`
-                          : `Cường Hóa (${enhCost} Bạc)`}
+                          ? arCopy.atCapBtn(formatLevel(language, level))
+                          : arCopy.enhanceBtn(enhCost.toLocaleString(locale))}
                       </button>
 
-                      {activeGeneralId && (
+                      {activeGeneralId && targetTemplate && (
                         <button
                           type="button"
                           className="game-btn is-compact"
@@ -685,8 +758,14 @@ export function BuildingModal({
                           }
                         >
                           {ownerId === activeGeneralId
-                            ? 'Đã trang bị'
-                            : `Đeo cho ${GENERALS[activeGeneralId].nameVi}`}
+                            ? arCopy.alreadyEquippedBtn
+                            : arCopy.equipForBtn(
+                                pickLocalized(
+                                  language,
+                                  targetTemplate.nameVi,
+                                  targetTemplate.nameEn,
+                                ),
+                              )}
                         </button>
                       )}
 
@@ -697,7 +776,7 @@ export function BuildingModal({
                           onDispatch({ type: 'SELL_EQUIPMENT', instanceId: item.instanceId })
                         }
                       >
-                        Bán
+                        {arCopy.sellBtn}
                       </button>
                     </div>
                   </div>
@@ -716,11 +795,14 @@ export function BuildingModal({
                 <div key={temp.id} className="section-card" style={{ marginBottom: 0 }}>
                   <div className="row-between">
                     <div>
-                      <strong>{temp.nameVi}</strong>{' '}
-                      <small className="muted-text">({temp.nameEn})</small>
+                      <strong>{pickLocalized(language, temp.nameVi, temp.nameEn)}</strong>
                       <div className="muted-text" style={{ fontSize: '0.74rem' }}>
-                        {slotMeta.nameVi} · +{temp.baseStat} {slotMeta.statVi} (+{temp.statPerLevel}
-                        /cấp)
+                        {arCopy.shopStatLine(
+                          pickLocalized(language, slotMeta.nameVi, slotMeta.nameEn),
+                          temp.baseStat,
+                          pickLocalized(language, slotMeta.statVi, slotMeta.statEn),
+                          temp.statPerLevel,
+                        )}
                       </div>
                     </div>
                     <button
@@ -729,7 +811,7 @@ export function BuildingModal({
                       disabled={state.silver < cost}
                       onClick={() => onDispatch({ type: 'BUY_EQUIPMENT', templateId: temp.id })}
                     >
-                      Mua ({cost} Bạc)
+                      {arCopy.buyBtn(cost.toLocaleString(locale))}
                     </button>
                   </div>
                 </div>
@@ -741,101 +823,113 @@ export function BuildingModal({
     )
   }
 
-  const renderStrategyHall = () => (
-    <div>
-      <div className="panel-tabs">
-        <button
-          type="button"
-          className={`game-btn${strategyTab === 'tech' ? ' is-primary' : ''}`}
-          onClick={() => onSelectTab('tech')}
-        >
-          Khoa Kỹ Toàn Quân (6 nhánh)
-        </button>
-        <button
-          type="button"
-          className={`game-btn${strategyTab === 'formations' ? ' is-primary' : ''}`}
-          onClick={() => onSelectTab('formations')}
-        >
-          Thăng Cấp Trận Pháp
-        </button>
+  const renderStrategyHall = () => {
+    const shCopy = copy.buildingModal.strategyHall
+
+    return (
+      <div>
+        <div className="panel-tabs">
+          <button
+            type="button"
+            className={`game-btn${strategyTab === 'tech' ? ' is-primary' : ''}`}
+            onClick={() => onSelectTab('tech')}
+          >
+            {shCopy.tabTech}
+          </button>
+          <button
+            type="button"
+            className={`game-btn${strategyTab === 'formations' ? ' is-primary' : ''}`}
+            onClick={() => onSelectTab('formations')}
+          >
+            {shCopy.tabFormations}
+          </button>
+        </div>
+
+        {strategyTab === 'tech' && (
+          <div className="grid-2">
+            {TECH_ORDER.map((tId) => {
+              const tDef = TECHS[tId]
+              const tLv = state.techLevels[tId] ?? 1
+              const cost = getTechUpgradeCost(tLv)
+              return (
+                <div key={tId} className="section-card" style={{ marginBottom: 0 }}>
+                  <div className="row-between">
+                    <div>
+                      <strong>{pickLocalized(language, tDef.nameVi, tDef.nameEn)}</strong>
+                      <div className="muted-text" style={{ fontSize: '0.73rem' }}>
+                        {shCopy.techProgress(tLv, level, (tLv - 1) * tDef.bonusPerLevel)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="game-btn is-gold is-compact"
+                      disabled={tLv >= level || state.merit < cost}
+                      onClick={() => onDispatch({ type: 'UPGRADE_TECH', techId: tId })}
+                    >
+                      {tLv >= level
+                        ? shCopy.atCapShort
+                        : shCopy.upgradeMeritBtn(cost.toLocaleString(locale))}
+                    </button>
+                  </div>
+                  <p className="muted-text" style={{ margin: '0.3rem 0 0', fontSize: '0.74rem' }}>
+                    {pickLocalized(language, tDef.descriptionVi, tDef.descriptionEn)}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {strategyTab === 'formations' && (
+          <div className="grid-2">
+            {FORMATION_ORDER.map((fId) => {
+              const fDef = FORMATIONS[fId]
+              const fLv = state.formationLevels[fId] ?? 1
+              const cost = getFormationUpgradeCost(fLv)
+              const slots = getFormationSlotCount(fLv)
+              return (
+                <div key={fId} className="section-card" style={{ marginBottom: 0 }}>
+                  <div className="row-between">
+                    <div>
+                      <strong>{pickLocalized(language, fDef.nameVi, fDef.nameEn)}</strong>
+                      <div className="muted-text" style={{ fontSize: '0.73rem' }}>
+                        {shCopy.formationProgress(
+                          fLv,
+                          level,
+                          slots,
+                          getFormationBonusPct(fId, fLv),
+                          pickLocalized(language, fDef.bonusStatLabelVi, fDef.bonusStatLabelEn),
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="game-btn is-gold is-compact"
+                      disabled={fLv >= level || state.merit < cost}
+                      onClick={() => onDispatch({ type: 'UPGRADE_FORMATION', formationId: fId })}
+                    >
+                      {fLv >= level
+                        ? shCopy.atCapShort
+                        : shCopy.upgradeMeritBtn(cost.toLocaleString(locale))}
+                    </button>
+                  </div>
+                  <p className="muted-text" style={{ margin: '0.3rem 0 0', fontSize: '0.73rem' }}>
+                    {shCopy.formationUnlockHint}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
-
-      {strategyTab === 'tech' && (
-        <div className="grid-2">
-          {TECH_ORDER.map((tId) => {
-            const tDef = TECHS[tId]
-            const tLv = state.techLevels[tId] ?? 1
-            const cost = getTechUpgradeCost(tLv)
-            return (
-              <div key={tId} className="section-card" style={{ marginBottom: 0 }}>
-                <div className="row-between">
-                  <div>
-                    <strong>{tDef.nameVi}</strong>
-                    <div className="muted-text" style={{ fontSize: '0.73rem' }}>
-                      Lv.{tLv}/{level} · +{(tLv - 1) * tDef.bonusPerLevel} chỉ số
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="game-btn is-gold is-compact"
-                    disabled={tLv >= level || state.merit < cost}
-                    onClick={() => onDispatch({ type: 'UPGRADE_TECH', techId: tId })}
-                  >
-                    {tLv >= level ? 'Đạt trần' : `Nâng (${cost} C.Công)`}
-                  </button>
-                </div>
-                <p className="muted-text" style={{ margin: '0.3rem 0 0', fontSize: '0.74rem' }}>
-                  {tDef.descriptionVi}
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {strategyTab === 'formations' && (
-        <div className="grid-2">
-          {FORMATION_ORDER.map((fId) => {
-            const fDef = FORMATIONS[fId]
-            const fLv = state.formationLevels[fId] ?? 1
-            const cost = getFormationUpgradeCost(fLv)
-            const slots = getFormationSlotCount(fLv)
-            return (
-              <div key={fId} className="section-card" style={{ marginBottom: 0 }}>
-                <div className="row-between">
-                  <div>
-                    <strong>
-                      {fDef.nameVi} <small className="muted-text">({fDef.nameEn})</small>
-                    </strong>
-                    <div className="muted-text" style={{ fontSize: '0.73rem' }}>
-                      Lv.{fLv}/{level} · {slots} vị trí · +{getFormationBonusPct(fId, fLv)}%{' '}
-                      {fDef.bonusStatLabelVi}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="game-btn is-gold is-compact"
-                    disabled={fLv >= level || state.merit < cost}
-                    onClick={() => onDispatch({ type: 'UPGRADE_FORMATION', formationId: fId })}
-                  >
-                    {fLv >= level ? 'Đạt trần' : `Nâng (${cost} C.Công)`}
-                  </button>
-                </div>
-                <p className="muted-text" style={{ margin: '0.3rem 0 0', fontSize: '0.73rem' }}>
-                  Lv.3 mở 4 tướng · Lv.5 mở tối đa 5 tướng ra trận.
-                </p>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
+    )
+  }
 
   const renderMarket = () => {
     const seasonInfo = SEASONS[state.season]
     const maxGrain = getMaxGrain(level)
     const space = Math.max(0, maxGrain - state.grain)
+    const mkCopy = copy.buildingModal.market
 
     return (
       <div>
@@ -843,11 +937,16 @@ export function BuildingModal({
           <div className="row-between">
             <div>
               <h3 className="section-heading">
-                Giá Lương Thảo Mùa {seasonInfo.nameVi} ({seasonInfo.nameEn})
+                {mkCopy.grainPriceTitle(
+                  pickLocalized(language, seasonInfo.nameVi, seasonInfo.nameEn),
+                )}
               </h3>
               <p className="muted-text" style={{ margin: 0 }}>
-                Giá hiện tại: <strong>{state.marketGrainPrice} Bạc / 1 Lúa</strong> · Kho chứa:{' '}
-                {state.grain.toLocaleString()} / {maxGrain.toLocaleString()} Lúa.
+                <strong>{mkCopy.grainPriceUnit(state.marketGrainPrice)}</strong> ·{' '}
+                {mkCopy.grainStorageSummary(
+                  state.grain.toLocaleString(locale),
+                  maxGrain.toLocaleString(locale),
+                )}
               </p>
             </div>
             <button
@@ -855,15 +954,15 @@ export function BuildingModal({
               className="game-btn"
               onClick={() => onDispatch({ type: 'ADVANCE_SEASON' })}
             >
-              Sang Mùa (Đổi Giá & Thu Hoạch)
+              {mkCopy.advanceSeasonBtn}
             </button>
           </div>
         </div>
 
         <div className="grid-2">
           <div className="section-card" style={{ marginBottom: 0 }}>
-            <h3 className="section-heading">Mua Lúa · Buy Grain</h3>
-            <p className="muted-text">Mua vào khi mùa Hạ / Thu giá rẻ để tích trữ chiêu binh.</p>
+            <h3 className="section-heading">{mkCopy.buyTitle}</h3>
+            <p className="muted-text">{mkCopy.buyDesc}</p>
             <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
               {[100, 300, 600].map((amt) => {
                 const actual = Math.min(amt, space)
@@ -878,7 +977,7 @@ export function BuildingModal({
                       onDispatch({ type: 'TRADE_GRAIN', direction: 'buy', amount: amt })
                     }
                   >
-                    +{actual} Lúa (-{cost} Bạc)
+                    {mkCopy.buyBtn(actual, cost.toLocaleString(locale))}
                   </button>
                 )
               })}
@@ -886,8 +985,8 @@ export function BuildingModal({
           </div>
 
           <div className="section-card" style={{ marginBottom: 0 }}>
-            <h3 className="section-heading">Bán Lúa · Sell Grain</h3>
-            <p className="muted-text">Bán ra vào mùa Đông / Xuân giá cao để thu thêm Bạc.</p>
+            <h3 className="section-heading">{mkCopy.sellTitle}</h3>
+            <p className="muted-text">{mkCopy.sellDesc}</p>
             <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
               {[100, 300, 600].map((amt) => {
                 const actual = Math.min(amt, state.grain)
@@ -902,7 +1001,7 @@ export function BuildingModal({
                       onDispatch({ type: 'TRADE_GRAIN', direction: 'sell', amount: amt })
                     }
                   >
-                    -{actual} Lúa (+{gain} Bạc)
+                    {mkCopy.sellBtn(actual, gain.toLocaleString(locale))}
                   </button>
                 )
               })}
@@ -913,22 +1012,26 @@ export function BuildingModal({
     )
   }
 
+  const capLabel = formatLevel(language, cap)
+  const nextLvLabel = formatLevel(language, level + 1)
+
   return (
     <ModalDialog
       open
-      kicker={`${def.categoryVi} · ${def.categoryEn}`}
-      title={`${def.nameVi} (${def.nameEn}) — Lv.${level}`}
-      subtitle={def.descriptionVi}
+      kicker={pickLocalized(language, def.categoryVi, def.categoryEn)}
+      title={`${pickLocalized(language, def.nameVi, def.nameEn)} — ${formatLevel(language, level)}`}
+      subtitle={pickLocalized(language, def.descriptionVi, def.descriptionEn)}
+      language={language}
       onClose={onClose}
     >
       <div className="section-card">
         <div className="row-between">
           <div>
-            <strong>Nâng Cấp Kiến Trúc · Upgrade Structure</strong>
+            <strong>{copy.buildingModal.upgradeHeader}</strong>
             <div className="muted-text" style={{ fontSize: '0.76rem' }}>
               {openBuilding === 'main-hall'
-                ? `Giới hạn hiện tại: Lv.${cap} (đánh thắng Boss Phó Bản để mở thêm)`
-                : `Giới hạn theo Thành Chính hiện tại: Lv.${cap}`}
+                ? copy.buildingModal.mainHallCapHint(capLabel)
+                : copy.buildingModal.subCapHint(capLabel)}
             </div>
           </div>
           <button
@@ -938,7 +1041,9 @@ export function BuildingModal({
             disabled={!canUpgrade}
             onClick={() => onDispatch({ type: 'UPGRADE_BUILDING', buildingId: openBuilding })}
           >
-            {level >= cap ? `Đạt trần Lv.${cap}` : `Nâng lên Lv.${level + 1} (-${upgradeCost} Bạc)`}
+            {level >= cap
+              ? copy.buildingModal.capReachedBtn(capLabel)
+              : copy.buildingModal.upgradeToBtn(nextLvLabel, upgradeCost.toLocaleString(locale))}
           </button>
         </div>
       </div>

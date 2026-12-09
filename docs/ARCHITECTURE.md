@@ -1,6 +1,6 @@
 # Architecture Overview
 
-NgoaLongWeb3D is structured as a pure TypeScript strategy/combat core (`src/game/`) decoupled from a React Three Fiber 3D renderer (`src/scene/`) and a bilingual Vietnamese/English HUD (`src/components/`).
+NgoaLongWeb3D is structured as a pure TypeScript strategy/combat core (`src/game/`) decoupled from a React Three Fiber 3D renderer (`src/scene/`) and a monolingual Vietnamese (default) / English HUD (`src/components/`, configurable in Settings).
 
 ## High-Level Data Flow
 
@@ -25,16 +25,17 @@ flowchart LR
 ### Entry & Styling
 
 - [`src/main.tsx`](../src/main.tsx) — React 19 `<StrictMode>` root mount.
-- [`src/App.tsx`](../src/App.tsx) — Top-level state (`gameReducer`, `settings`), audio unlock & scene switching, `dispatchWithFeedback` (SFX, upgrade burst pulses, toasts), and two-phase battle playback (`cutscene` → `impact`, `computePlaybackUnits`, click/`Space` interrupt).
+- [`src/App.tsx`](../src/App.tsx) — Top-level state (`gameReducer`, `settings`), `<html lang>` / `<title>` synchronization, audio unlock & scene switching, `dispatchWithFeedback` (SFX, upgrade burst pulses, toasts), and two-phase battle playback (`cutscene` → `impact`, `computePlaybackUnits`, click/`Space` interrupt).
 - [`src/index.css`](../src/index.css) — Jade/bronze/crimson design system, responsive HUD/modal styles, native slider (`--attr-min`/`--attr-max`/`--control-value` with `@supports` fallback) and 44px checkbox rows, floating toasts, and all 3 cut-scene overlay styles + `prefers-reduced-motion`.
 
 ### Pure Domain Layer (`src/game/`)
 
 - [`src/game/types.ts`](../src/game/types.ts) — Core types for seasons, buildings, generals, equipment, formations, technologies, campaigns, battle events/results, and `GameAction` unions.
 - [`src/game/data.ts`](../src/game/data.ts) — Static registries (`SEASONS`, `BUILDINGS`, `TROOP_CLASSES`, `TROOP_COUNTER_MATRIX`, `GENERALS`, `EQUIPMENT_TEMPLATES`, `FORMATIONS`, `TECHS`, `CAMPAIGN_MAPS`) and progression/cost formulas (`getMainHallCap`, `getBuildingUpgradeCost`, `getTaxYield`, `getFormationSlotCount`).
+- [`src/game/i18n.ts`](../src/game/i18n.ts) — Pure UI copy dictionaries (`UI_COPY`, `SUPPORTED_LANGUAGES`, `pickLocalized`, `formatLevel`, `getCopy`) powering strictly monolingual Vietnamese (`vi`, default) and English (`en`) modes across HUD, modals, toasts, and 3D labels.
 - [`src/game/combatEngine.ts`](../src/game/combatEngine.ts) — Seeded PRNG (`createSeededRng`), general stat calculation (`computeGeneralStats`), unit builder (`buildPlayerCombatUnits`), and deterministic turn-based battle resolver (`simulateBattle`).
 - [`src/game/gameState.ts`](../src/game/gameState.ts) — Initial starter state (`createInitialState`), `localStorage` persistence (`loadGameState`, `saveGameState`), pure `gameReducer`, and stage battle runner (`resolveStageBattle`).
-- [`src/game/settings.ts`](../src/game/settings.ts) — `GraphicsQuality` (`high` | `medium` | `low`), `CutsceneMode` (`all` | `allies-boss` | `off`), `GRAPHICS_PRESETS`, and `loadSettings` / `saveSettings`.
+- [`src/game/settings.ts`](../src/game/settings.ts) — `Language` (`vi` | `en`), `GraphicsQuality` (`high` | `medium` | `low`), `CutsceneMode` (`all` | `allies-boss` | `off`), `GRAPHICS_PRESETS`, and `loadSettings` / `saveSettings`.
 - [`src/game/audio.ts`](../src/game/audio.ts) — Zero-asset procedural Web Audio engine (`soundEngine`): water hush noise, pentatonic guzheng Citadel notes, Battle war-drum pulses, attack/crit/cut-scene/UI/victory SFX.
 
 ### 3D Scene Layer (`src/scene/`)

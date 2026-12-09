@@ -378,6 +378,7 @@ export function simulateBattle(
           actorMoraleAfter: actor.morale,
           outcomes: [],
           logTextVi: `Lượt ${round}: ${actor.nameVi} bị Choáng, bỏ qua lượt!`,
+          logTextEn: `Round ${round}: ${actor.nameEn} is Stunned and skips their turn!`,
         })
         if (actor.atkUpTurns > 0) actor.atkUpTurns -= 1
         if (actor.defDownTurns > 0) actor.defDownTurns -= 1
@@ -497,6 +498,10 @@ export function simulateBattle(
           actor.skill.target === 'all-allies'
             ? `hồi ${totalHeal} lính & +${actor.skill.moraleDeltaAllies ?? 0} Sĩ Khí toàn quân!`
             : `gây ${totalDamage} sát thương (${targets.length} mục tiêu)!`
+        const summaryEn =
+          actor.skill.target === 'all-allies'
+            ? `heals ${totalHeal} troops & +${actor.skill.moraleDeltaAllies ?? 0} Morale to all allies!`
+            : `deals ${totalDamage} DMG (${targets.length} target${targets.length === 1 ? '' : 's'})!`
 
         events.push({
           round,
@@ -509,6 +514,7 @@ export function simulateBattle(
           actorMoraleAfter: actor.morale,
           outcomes,
           logTextVi: `Lượt ${round}: ${actor.nameVi} tung [${actor.skill.nameVi}] ${summary}`,
+          logTextEn: `Round ${round}: ${actor.nameEn} casts [${actor.skill.nameEn}] — ${summaryEn}`,
         })
       } else {
         const target = findPrimaryTarget(actor, foes)
@@ -540,6 +546,7 @@ export function simulateBattle(
               },
             ],
             logTextVi: `Lượt ${round}: ${actor.nameVi} đánh ${target.nameVi} gây ${hit.damage}${hit.isCrit ? ' (BẠO KÍCH!)' : ''}`,
+            logTextEn: `Round ${round}: ${actor.nameEn} strikes ${target.nameEn} for ${hit.damage}${hit.isCrit ? ' (CRIT!)' : ''}`,
           })
         }
       }

@@ -421,7 +421,7 @@ async function run() {
     console.log('[DEMO] Upgraded Main Keep:', upgraded)
     await waitPaint(1)
 
-    await clickSelector('dialog[open] button[aria-label*="Close dialog"]')
+    await clickSelector('dialog[open] button[data-dialog-close="true"]')
     await waitPaint(2)
     markers.upgradeBurstSec = nowSec()
     await sleep(1600)
@@ -444,7 +444,7 @@ async function run() {
     markers.formationOpenSec = nowSec()
     await sleep(1100)
 
-    await clickSelector('dialog[open] button[aria-label*="Close dialog"]')
+    await clickSelector('dialog[open] button[data-dialog-close="true"]')
     await waitPaint(1)
 
     await clickSelector('#open-campaign-btn')

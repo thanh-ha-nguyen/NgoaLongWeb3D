@@ -6,7 +6,7 @@ import { BackSide, Vector3 } from 'three'
 import type { Group, Mesh } from 'three'
 import { getBuildingUpgradeCost } from '../game/data.ts'
 import { GRAPHICS_PRESETS } from '../game/settings.ts'
-import type { GraphicsQuality } from '../game/settings.ts'
+import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { BuildingId, Season } from '../game/types.ts'
 import { CitadelAmbience } from './CitadelAmbience.tsx'
 import type { UpgradePulse } from './CitadelAmbience.tsx'
@@ -37,6 +37,7 @@ import {
 interface CitadelSceneProps {
   season: Season
   graphics: GraphicsQuality
+  language?: Language
   buildings: Record<BuildingId, number>
   selectedBuilding: BuildingId | null
   focusBuilding: BuildingId | null
@@ -153,6 +154,7 @@ function AnimatedWaterfall({
 export function CitadelScene({
   season,
   graphics,
+  language = 'vi',
   buildings,
   selectedBuilding,
   focusBuilding,
@@ -462,6 +464,7 @@ export function CitadelScene({
         canUpgrade={canUpgradeBuilding('main-hall')}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('main-hall')}
+        language={language}
         onSelect={onSelectBuilding}
       />
       <StrategyHallBuilding
@@ -471,6 +474,7 @@ export function CitadelScene({
         canUpgrade={canUpgradeBuilding('strategy-hall')}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('strategy-hall')}
+        language={language}
         onSelect={onSelectBuilding}
       />
       <TrainingGroundBuilding
@@ -480,6 +484,7 @@ export function CitadelScene({
         canUpgrade={canUpgradeBuilding('training-ground')}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('training-ground')}
+        language={language}
         onSelect={onSelectBuilding}
       />
       <BarracksBuilding
@@ -489,6 +494,7 @@ export function CitadelScene({
         canUpgrade={canUpgradeBuilding('barracks')}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('barracks')}
+        language={language}
         onSelect={onSelectBuilding}
       />
       <ArmoryBuilding
@@ -498,6 +504,7 @@ export function CitadelScene({
         canUpgrade={canUpgradeBuilding('armory')}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('armory')}
+        language={language}
         onSelect={onSelectBuilding}
       />
       <MarketBuilding
@@ -507,6 +514,7 @@ export function CitadelScene({
         canUpgrade={canUpgradeBuilding('market')}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('market')}
+        language={language}
         onSelect={onSelectBuilding}
       />
 

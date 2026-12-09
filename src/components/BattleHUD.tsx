@@ -1,5 +1,6 @@
 import { ALL_STAGES, EQUIPMENT_TEMPLATES, GENERALS } from '../game/data.ts'
-import type { CutsceneMode } from '../game/settings.ts'
+import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
+import type { CutsceneMode, Language } from '../game/settings.ts'
 import type { BattleEvent, BattleResult, CombatUnitSnapshot } from '../game/types.ts'
 
 interface BattleHUDProps {
@@ -10,6 +11,7 @@ interface BattleHUDProps {
   cutsceneMode: CutsceneMode
   cutsceneActive: boolean
   isFinished: boolean
+  language: Language
   onToggleSpeed: () => void
   onCycleCutsceneMode: () => void
   onSkip: () => void
@@ -25,12 +27,15 @@ export function BattleHUD({
   cutsceneMode,
   cutsceneActive,
   isFinished,
+  language,
   onToggleSpeed,
   onCycleCutsceneMode,
   onSkip,
   onReturnToCitadel,
   onOpenCampaignAfter,
 }: BattleHUDProps) {
+  const copy = getCopy(language)
+  const locale = language === 'vi' ? 'vi-VN' : 'en-US'
   const stage = ALL_STAGES[result.stageId]
 
   const playerUnits = liveUnits.filter((u) => u.side === 'player')
@@ -54,17 +59,25 @@ export function BattleHUD({
     ? GENERALS[result.rewards.unlockedGeneralId]
     : undefined
 
+  const stageTitle = stage
+    ? pickLocalized(language, stage.nameVi, stage.nameEn)
+    : copy.battle.enemyFallbackLabel
+
+  const currentActor = currentEvent
+    ? liveUnits.find((u) => u.uid === currentEvent.actorUid)
+    : undefined
+
   return (
     <div className="hud-layer">
       {/* Classic Golden VS Top Banner */}
-      <header className="battle-vs-banner" aria-label="Tiến trình trận chiến">
+      <header className="battle-vs-banner" aria-label={copy.battle.bannerAria}>
         <div>
           <div className="row-between" style={{ marginBottom: '0.28rem' }}>
             <strong style={{ color: '#ff9c92', fontSize: '0.88rem' }}>
-              Quân Ta · Allied Forces
+              {copy.battle.alliesLabel}
             </strong>
             <span className="muted-text" style={{ fontSize: '0.76rem' }}>
-              {playerCur.toLocaleString()} / {playerMax.toLocaleString()}
+              {playerCur.toLocaleString(locale)} / {playerMax.toLocaleString(locale)}
             </span>
           </div>
           <progress className="army-progress" value={playerCur} max={playerMax} />
@@ -73,17 +86,19 @@ export function BattleHUD({
         <div className="vs-emblem">
           <div>VS</div>
           <div className="vs-round">
-            {isFinished ? 'Kết Thúc' : currentEvent ? `Lượt ${currentEvent.round}` : 'Khai Chiến'}
+            {isFinished
+              ? copy.battle.finishedLabel
+              : currentEvent
+                ? copy.battle.roundLabel(currentEvent.round)
+                : copy.battle.startLabel}
           </div>
         </div>
 
         <div>
           <div className="row-between" style={{ marginBottom: '0.28rem' }}>
-            <strong style={{ color: '#8ac0ff', fontSize: '0.88rem' }}>
-              {stage?.nameVi ?? 'Địch Quân'}
-            </strong>
+            <strong style={{ color: '#8ac0ff', fontSize: '0.88rem' }}>{stageTitle}</strong>
             <span className="muted-text" style={{ fontSize: '0.76rem' }}>
-              {enemyCur.toLocaleString()} / {enemyMax.toLocaleString()}
+              {enemyCur.toLocaleString(locale)} / {enemyMax.toLocaleString(locale)}
             </span>
           </div>
           <progress className="army-progress is-enemy" value={enemyCur} max={enemyMax} />
@@ -93,16 +108,21 @@ export function BattleHUD({
       {/* Skill Banner Announcement */}
       {!isFinished && !cutsceneActive && currentEvent?.kind === 'skill' && (
         <div className="battle-skill-toast" role="status" aria-live="polite">
-          ⚡ {liveUnits.find((u) => u.uid === currentEvent.actorUid)?.nameVi} —{' '}
-          {currentEvent.skillNameVi} ({currentEvent.skillNameEn})
+          ⚡ {currentActor ? pickLocalized(language, currentActor.nameVi, currentActor.nameEn) : ''}{' '}
+          —{' '}
+          {pickLocalized(language, currentEvent.skillNameVi ?? '', currentEvent.skillNameEn ?? '')}
         </div>
       )}
 
       {/* Victory / Defeat Report Card */}
       {isFinished && (
-        <section className="battle-report-overlay" aria-label="Chiến báo kết quả" role="region">
+        <section
+          className="battle-report-overlay"
+          aria-label={copy.battle.reportAria}
+          role="region"
+        >
           <p className="dialog-kicker" style={{ textAlign: 'center' }}>
-            Chiến Báo Phó Bản · Battle Report
+            {copy.battle.reportKicker}
           </p>
           <h2
             className="dialog-title"
@@ -113,35 +133,41 @@ export function BattleHUD({
               marginBottom: '0.35rem',
             }}
           >
-            {result.victory ? 'CHIẾN THẮNG! · VICTORY' : 'THẤT BẠI · DEFEAT'}
+            {result.victory ? copy.battle.victoryHeading : copy.battle.defeatHeading}
           </h2>
           <p className="muted-text" style={{ textAlign: 'center', margin: '0 0 0.9rem' }}>
-            Ải {stage?.nameVi} · Tổng {result.roundsPlayed} lượt giao chiến
+            {copy.battle.stageRoundsSummary(stageTitle, result.roundsPlayed)}
           </p>
 
           <div className="section-card">
-            <h3 className="section-heading">Chiến Lợi Phẩm · Rewards</h3>
+            <h3 className="section-heading">{copy.battle.rewardsTitle}</h3>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
               <span className="badge-pill">
-                +{(result.rewards.silver + result.rewards.firstClearBonus).toLocaleString()} Bạc
+                {copy.battle.rewardSilver(
+                  (result.rewards.silver + result.rewards.firstClearBonus).toLocaleString(locale),
+                )}
               </span>
               <span className="badge-pill">
-                +{result.rewards.merit.toLocaleString()} Chiến Công
+                {copy.battle.rewardMerit(result.rewards.merit.toLocaleString(locale))}
               </span>
-              <span className="badge-pill">+{result.rewards.exp} EXP / Tướng</span>
+              <span className="badge-pill">{copy.battle.rewardExp(result.rewards.exp)}</span>
               {droppedItem && (
                 <span className="badge-pill" style={{ color: 'var(--gold-bright)' }}>
-                  🎁 Rơi đồ: {droppedItem.nameVi}
+                  {copy.battle.droppedItem(
+                    pickLocalized(language, droppedItem.nameVi, droppedItem.nameEn),
+                  )}
                 </span>
               )}
               {unlockedGen && (
                 <span className="badge-pill" style={{ color: '#7ee8a3' }}>
-                  ★ Mở chiêu mộ: {unlockedGen.nameVi}
+                  {copy.battle.unlockedGeneral(
+                    pickLocalized(language, unlockedGen.nameVi, unlockedGen.nameEn),
+                  )}
                 </span>
               )}
               {result.rewards.newMainHallCap && (
                 <span className="badge-pill" style={{ color: '#7ee8a3' }}>
-                  🏰 Mở giới hạn Thành Chính Lv.{result.rewards.newMainHallCap}!
+                  {copy.battle.unlockedCap(formatLevel(language, result.rewards.newMainHallCap))}
                 </span>
               )}
             </div>
@@ -154,7 +180,7 @@ export function BattleHUD({
               className="game-btn is-primary"
               onClick={onReturnToCitadel}
             >
-              Về Thành Chính · Citadel
+              {copy.battle.returnCitadelBtn}
             </button>
             <button
               id="battle-next-campaign-btn"
@@ -162,16 +188,18 @@ export function BattleHUD({
               className="game-btn is-gold"
               onClick={onOpenCampaignAfter}
             >
-              Phó Bản Tiếp Theo · Campaign
+              {copy.battle.nextCampaignBtn}
             </button>
           </div>
         </section>
       )}
 
       {/* Bottom Playback Controls & Log */}
-      <footer className="battle-bottom-bar" aria-label="Điều khiển trận đấu">
+      <footer className="battle-bottom-bar" aria-label={copy.battle.controlsAria}>
         <div className="battle-log-box" aria-live="polite">
-          {currentEvent ? currentEvent.logTextVi : 'Đội hình sẵn sàng khai chiến...'}
+          {currentEvent
+            ? pickLocalized(language, currentEvent.logTextVi, currentEvent.logTextEn)
+            : copy.battle.waitingLog}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
           {!isFinished && (
@@ -182,12 +210,7 @@ export function BattleHUD({
                 className="game-btn"
                 onClick={onCycleCutsceneMode}
               >
-                Cắt cảnh:{' '}
-                {cutsceneMode === 'all'
-                  ? 'Tất cả'
-                  : cutsceneMode === 'allies-boss'
-                    ? 'Phe ta/Boss'
-                    : 'Tắt'}
+                {copy.battle.cutsceneBtn(copy.settings.cutsceneOptions[cutsceneMode].label)}
               </button>
               <button
                 id="battle-speed-btn"
@@ -195,7 +218,7 @@ export function BattleHUD({
                 className="game-btn"
                 onClick={onToggleSpeed}
               >
-                Tốc độ: {speed}×
+                {copy.battle.speedBtn(speed)}
               </button>
               <button
                 id="battle-skip-btn"
@@ -203,13 +226,13 @@ export function BattleHUD({
                 className="game-btn is-gold"
                 onClick={onSkip}
               >
-                Bỏ Qua · Skip
+                {copy.battle.skipBtn}
               </button>
             </>
           )}
           {isFinished && (
             <button type="button" className="game-btn" onClick={onReturnToCitadel}>
-              Về Thành Chính
+              {copy.battle.returnCitadelBtn}
             </button>
           )}
         </div>

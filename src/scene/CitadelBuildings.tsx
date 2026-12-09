@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import type { Group, Mesh } from 'three'
 import { BUILDINGS, getBuildingTier } from '../game/data.ts'
+import { pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type { BuildingId } from '../game/types.ts'
 import { BUILDING_POSITIONS } from './citadelLayout.ts'
 import { getProceduralTextures } from './textures.ts'
@@ -15,6 +17,7 @@ export interface InteractiveBuildingProps {
   canUpgrade: boolean
   useTextures?: boolean
   upgradeSeq?: number
+  language?: Language
   onSelect: (id: BuildingId) => void
 }
 
@@ -96,12 +99,14 @@ function BuildingTag({
   selected,
   canUpgrade,
   height,
+  language,
 }: {
   id: BuildingId
   level: number
   selected: boolean
   canUpgrade: boolean
   height: number
+  language: Language
 }) {
   const def = BUILDINGS[id]
 
@@ -111,17 +116,27 @@ function BuildingTag({
     canvas.height = 112
     const ctx = canvas.getContext('2d')
     if (ctx) {
-      const font = '600 32px "Be Vietnam Pro", system-ui, sans-serif'
-      ctx.font = font
-      const nameText = def.nameVi
-      const lvText = `Lv.${level}`
+      const nameText = pickLocalized(language, def.nameVi, def.nameEn)
+      const lvText = language === 'vi' ? `Cấp ${level}` : `Lv.${level}`
       const upText = canUpgrade ? '▲' : ''
       const gap = 12
 
-      const nameW = ctx.measureText(nameText).width
-      const lvW = ctx.measureText(lvText).width
-      const upW = canUpgrade ? ctx.measureText(upText).width + gap : 0
-      const contentW = nameW + gap + lvW + upW
+      let font = '600 32px "Be Vietnam Pro", system-ui, sans-serif'
+      ctx.font = font
+      let nameW = ctx.measureText(nameText).width
+      let lvW = ctx.measureText(lvText).width
+      let upW = canUpgrade ? ctx.measureText(upText).width + gap : 0
+      let contentW = nameW + gap + lvW + upW
+
+      if (contentW + 56 > 496) {
+        font = '600 26px "Be Vietnam Pro", system-ui, sans-serif'
+        ctx.font = font
+        nameW = ctx.measureText(nameText).width
+        lvW = ctx.measureText(lvText).width
+        upW = canUpgrade ? ctx.measureText(upText).width + gap : 0
+        contentW = nameW + gap + lvW + upW
+      }
+
       const pillW = Math.min(496, contentW + 56)
       const pillH = 74
       const pillX = (canvas.width - pillW) / 2
@@ -159,7 +174,7 @@ function BuildingTag({
     tex.colorSpace = SRGBColorSpace
     tex.needsUpdate = true
     return tex
-  }, [def.nameVi, level, selected, canUpgrade])
+  }, [def.nameEn, def.nameVi, language, level, selected, canUpgrade])
 
   useEffect(() => {
     return () => {
@@ -268,6 +283,7 @@ export function MainHallBuilding({
   canUpgrade,
   useTextures = true,
   upgradeSeq = 0,
+  language = 'vi',
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
@@ -403,6 +419,7 @@ export function MainHallBuilding({
         selected={selected}
         canUpgrade={canUpgrade}
         height={4.15}
+        language={language}
       />
     </group>
   )
@@ -415,6 +432,7 @@ export function StrategyHallBuilding({
   canUpgrade,
   useTextures = true,
   upgradeSeq = 0,
+  language = 'vi',
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
@@ -530,6 +548,7 @@ export function StrategyHallBuilding({
         selected={selected}
         canUpgrade={canUpgrade}
         height={3.45}
+        language={language}
       />
     </group>
   )
@@ -542,6 +561,7 @@ export function TrainingGroundBuilding({
   canUpgrade,
   useTextures = true,
   upgradeSeq = 0,
+  language = 'vi',
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
@@ -686,6 +706,7 @@ export function TrainingGroundBuilding({
         selected={selected}
         canUpgrade={canUpgrade}
         height={3.05}
+        language={language}
       />
     </group>
   )
@@ -698,6 +719,7 @@ export function BarracksBuilding({
   canUpgrade,
   useTextures = true,
   upgradeSeq = 0,
+  language = 'vi',
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
@@ -790,6 +812,7 @@ export function BarracksBuilding({
         selected={selected}
         canUpgrade={canUpgrade}
         height={2.35}
+        language={language}
       />
     </group>
   )
@@ -802,6 +825,7 @@ export function ArmoryBuilding({
   canUpgrade,
   useTextures = true,
   upgradeSeq = 0,
+  language = 'vi',
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
@@ -927,6 +951,7 @@ export function ArmoryBuilding({
         selected={selected}
         canUpgrade={canUpgrade}
         height={2.55}
+        language={language}
       />
     </group>
   )
@@ -939,6 +964,7 @@ export function MarketBuilding({
   canUpgrade,
   useTextures = true,
   upgradeSeq = 0,
+  language = 'vi',
   onSelect,
 }: InteractiveBuildingProps) {
   const [hovered, setHovered] = useState(false)
@@ -1072,6 +1098,7 @@ export function MarketBuilding({
         selected={selected}
         canUpgrade={canUpgrade}
         height={2.45}
+        language={language}
       />
     </group>
   )

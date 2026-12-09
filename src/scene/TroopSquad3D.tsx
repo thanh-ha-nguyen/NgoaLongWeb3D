@@ -2,6 +2,8 @@ import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import type { Group, Mesh } from 'three'
+import { getCopy, pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type { CombatUnitSnapshot, TroopClass } from '../game/types.ts'
 
 export interface ActivePopup {
@@ -17,6 +19,7 @@ interface TroopSquad3DProps {
   isHit: boolean
   showPlate?: boolean
   popup?: ActivePopup
+  language?: Language
 }
 
 function ChibiSoldier({
@@ -193,7 +196,9 @@ export function TroopSquad3D({
   isHit,
   showPlate = true,
   popup,
+  language = 'vi',
 }: TroopSquad3DProps) {
+  const copy = getCopy(language)
   const squadRef = useRef<Group>(null)
   const auraRef = useRef<Mesh>(null)
   const flagRef = useRef<Mesh>(null)
@@ -342,7 +347,7 @@ export function TroopSquad3D({
           >
             {popup && <div className={`battle-popup is-${popup.tone}`}>{popup.text}</div>}
             <div className="unit-plate-name">
-              {unit.nameVi}
+              {pickLocalized(language, unit.nameVi, unit.nameEn)}
               {unit.isBoss ? ' ★' : ''}
             </div>
             <div className="unit-plate-bars">
@@ -361,13 +366,21 @@ export function TroopSquad3D({
             </div>
             <div className="unit-plate-meta">
               <span>{unit.troops}</span>
-              <span>SK {unit.morale}</span>
+              <span>
+                {copy.battle.moraleShort} {unit.morale}
+              </span>
             </div>
             {(unit.stunTurns > 0 || unit.defDownTurns > 0 || unit.atkUpTurns > 0) && isAlive && (
               <div className="unit-status-row">
-                {unit.stunTurns > 0 && <span className="status-tag is-stun">Choáng</span>}
-                {unit.defDownTurns > 0 && <span className="status-tag is-debuff">-Giáp</span>}
-                {unit.atkUpTurns > 0 && <span className="status-tag is-buff">+Công</span>}
+                {unit.stunTurns > 0 && (
+                  <span className="status-tag is-stun">{copy.battle.stunnedTag}</span>
+                )}
+                {unit.defDownTurns > 0 && (
+                  <span className="status-tag is-debuff">{copy.battle.defDownTag}</span>
+                )}
+                {unit.atkUpTurns > 0 && (
+                  <span className="status-tag is-buff">{copy.battle.atkUpTag}</span>
+                )}
               </div>
             )}
           </div>

@@ -1,8 +1,11 @@
+export type Language = 'vi' | 'en'
+
 export type GraphicsQuality = 'high' | 'medium' | 'low'
 
 export type CutsceneMode = 'all' | 'allies-boss' | 'off'
 
 export interface GameSettings {
+  language: Language
   graphics: GraphicsQuality
   cutsceneMode: CutsceneMode
   sfxEnabled: boolean
@@ -16,6 +19,7 @@ export interface GraphicsPreset {
   labelVi: string
   labelEn: string
   descriptionVi: string
+  descriptionEn: string
   shadowMapSize: number
   dpr: [number, number]
   useProceduralTextures: boolean
@@ -31,6 +35,7 @@ export interface GraphicsPreset {
 export const SETTINGS_STORAGE_KEY = 'ngoalong-web3d-settings-v1'
 
 export const DEFAULT_SETTINGS: GameSettings = {
+  language: 'vi',
   graphics: 'high',
   cutsceneMode: 'all',
   sfxEnabled: true,
@@ -42,10 +47,12 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
   high: {
     id: 'high',
-    labelVi: 'Cao (High)',
+    labelVi: 'Cao',
     labelEn: 'High',
     descriptionVi:
       'Đầy đủ thế giới sống động: lính tuần tra, khói lò xưởng, mây trôi, đèn lồng, hạt theo mùa, chất liệu 3D & bóng 2048px.',
+    descriptionEn:
+      'Full living world: patrolling guards, forge chimney smoke, drifting clouds, warm lanterns, seasonal particles, 3D textures & 2048px shadows.',
     shadowMapSize: 2048,
     dpr: [1, 2],
     useProceduralTextures: true,
@@ -59,10 +66,12 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
   },
   medium: {
     id: 'medium',
-    labelVi: 'Trung Bình (Medium)',
+    labelVi: 'Trung Bình',
     labelEn: 'Medium',
     descriptionVi:
       'Cân bằng mượt mà: chất liệu 3D, mây trôi, đèn lồng, cây đung đưa và hạt thời tiết vừa phải.',
+    descriptionEn:
+      'Smooth balance: 3D textures, drifting clouds, warm lanterns, swaying foliage & moderate seasonal particles.',
     shadowMapSize: 1024,
     dpr: [1, 1.5],
     useProceduralTextures: true,
@@ -76,10 +85,12 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
   },
   low: {
     id: 'low',
-    labelVi: 'Thấp (Low)',
+    labelVi: 'Thấp',
     labelEn: 'Low',
     descriptionVi:
       'Tối ưu hiệu năng nhẹ nhất: giảm hạt thời tiết, tắt mây/lính tuần tra và giảm độ phân giải bóng.',
+    descriptionEn:
+      'Lightest performance preset: reduced weather particles, clouds/guards disabled, and lower shadow resolution.',
     shadowMapSize: 512,
     dpr: [1, 1],
     useProceduralTextures: false,
@@ -101,6 +112,10 @@ export function loadSettings(): GameSettings {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY)
     if (!raw) return { ...DEFAULT_SETTINGS }
     const parsed = JSON.parse(raw) as Partial<GameSettings>
+    const language: Language =
+      parsed.language === 'vi' || parsed.language === 'en'
+        ? parsed.language
+        : DEFAULT_SETTINGS.language
     const graphics: GraphicsQuality =
       parsed.graphics === 'high' || parsed.graphics === 'medium' || parsed.graphics === 'low'
         ? parsed.graphics
@@ -117,6 +132,7 @@ export function loadSettings(): GameSettings {
         : DEFAULT_SETTINGS.masterVolume
 
     return {
+      language,
       graphics,
       cutsceneMode,
       sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,

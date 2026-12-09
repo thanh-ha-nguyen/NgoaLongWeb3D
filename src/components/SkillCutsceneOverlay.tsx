@@ -1,22 +1,29 @@
 import { TROOP_CLASSES } from '../game/data.ts'
+import { getCopy, pickLocalized } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 import type { ActiveCutsceneState } from '../scene/skillCutscenes.ts'
 
 interface SkillCutsceneOverlayProps {
   cutscene: ActiveCutsceneState | null
+  language: Language
   onInterrupt: () => void
 }
 
-export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOverlayProps) {
+export function SkillCutsceneOverlay({
+  cutscene,
+  language,
+  onInterrupt,
+}: SkillCutsceneOverlayProps) {
   if (!cutscene) return null
 
+  const copy = getCopy(language)
   const { style, actor, event } = cutscene
   const troopMeta = TROOP_CLASSES[actor.troopClass]
-  const channelLabel =
-    event.channel === 'strategy'
-      ? 'MƯU CÔNG · STRATEGY'
-      : event.channel === 'tactic'
-        ? 'CHIẾN PHÁP · TACTIC'
-        : 'VẬT CÔNG · PHYSICAL'
+  const channelLabel = copy.cutscene.channelLabels[event.channel]
+  const actorName = pickLocalized(language, actor.nameVi, actor.nameEn)
+  const skillName = pickLocalized(language, event.skillNameVi ?? '', event.skillNameEn ?? '')
+  const troopName = pickLocalized(language, troopMeta.nameVi, troopMeta.nameEn)
+  const sideLabel = actor.side === 'player' ? copy.cutscene.sideAlly : copy.cutscene.sideEnemy
 
   const themeClass = `channel-${event.channel} side-${actor.side}`
 
@@ -26,7 +33,7 @@ export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOve
         className={`cutscene-root is-minimal ${themeClass}`}
         role="button"
         tabIndex={0}
-        aria-label={`Kỹ năng ${event.skillNameVi}. Bấm để bỏ qua`}
+        aria-label={copy.cutscene.skillAria(skillName)}
         onClick={onInterrupt}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') onInterrupt()
@@ -36,16 +43,15 @@ export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOve
         <div className="cutscene-letterbox is-bottom is-thin" />
         <div className="cutscene-scroll-banner">
           <div className="cutscene-crest-badge" style={{ borderColor: troopMeta.badgeColor }}>
-            {troopMeta.nameVi}
+            {troopName}
           </div>
           <div>
             <div className="cutscene-kicker">
-              {actor.nameVi} · {channelLabel}
+              {actorName} · {channelLabel}
             </div>
-            <div className="cutscene-skill-title">{event.skillNameVi}</div>
-            <div className="cutscene-skill-sub">{event.skillNameEn}</div>
+            <div className="cutscene-skill-title">{skillName}</div>
           </div>
-          <span className="cutscene-skip-hint">Space / Click</span>
+          <span className="cutscene-skip-hint">{copy.cutscene.skipHintShort}</span>
         </div>
       </div>
     )
@@ -57,7 +63,7 @@ export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOve
         className={`cutscene-root is-slash ${themeClass}`}
         role="button"
         tabIndex={0}
-        aria-label={`Kỹ năng ${event.skillNameVi}. Bấm để bỏ qua`}
+        aria-label={copy.cutscene.skillAria(skillName)}
         onClick={onInterrupt}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') onInterrupt()
@@ -67,17 +73,15 @@ export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOve
         <div className="cutscene-slash-ribbon">
           <div className="cutscene-slash-inner">
             <div className="cutscene-crest-badge" style={{ borderColor: troopMeta.badgeColor }}>
-              {actor.side === 'player' ? 'PHE TA' : 'ĐỊCH'} · {troopMeta.nameVi}
+              {sideLabel} · {troopName}
             </div>
             <h2 className="cutscene-slash-hero">
-              {actor.nameVi} — <span className="cutscene-slash-skill">{event.skillNameVi}</span>
+              {actorName} — <span className="cutscene-slash-skill">{skillName}</span>
             </h2>
-            <p className="cutscene-skill-sub">
-              {event.skillNameEn} · {channelLabel}
-            </p>
+            <p className="cutscene-skill-sub">{channelLabel}</p>
           </div>
         </div>
-        <span className="cutscene-floating-hint">Space / Click để bỏ qua</span>
+        <span className="cutscene-floating-hint">{copy.cutscene.skipHintFull}</span>
       </div>
     )
   }
@@ -88,7 +92,7 @@ export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOve
       className={`cutscene-root is-imperial ${themeClass}`}
       role="button"
       tabIndex={0}
-      aria-label={`Kỹ năng ${event.skillNameVi}. Bấm để bỏ qua`}
+      aria-label={copy.cutscene.skillAria(skillName)}
       onClick={onInterrupt}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') onInterrupt()
@@ -100,16 +104,14 @@ export function SkillCutsceneOverlay({ cutscene, onInterrupt }: SkillCutsceneOve
 
       <div className="cutscene-imperial-card">
         <div className="cutscene-seal-ring" aria-hidden="true">
-          <span>SĨ KHÍ 100</span>
+          <span>{copy.cutscene.sealMorale100}</span>
         </div>
         <div className="cutscene-kicker">
-          {actor.nameVi} ({actor.nameEn}) · {troopMeta.nameVi}
+          {actorName} · {troopName}
         </div>
-        <h2 className="cutscene-imperial-title">{event.skillNameVi}</h2>
-        <p className="cutscene-imperial-sub">
-          {event.skillNameEn} · {channelLabel}
-        </p>
-        <span className="cutscene-skip-hint">Space / Click để bỏ qua</span>
+        <h2 className="cutscene-imperial-title">{skillName}</h2>
+        <p className="cutscene-imperial-sub">{channelLabel}</p>
+        <span className="cutscene-skip-hint">{copy.cutscene.skipHintFull}</span>
       </div>
     </div>
   )

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { getCopy } from '../game/i18n.ts'
+import type { Language } from '../game/settings.ts'
 
 interface ModalDialogProps {
   open: boolean
@@ -7,6 +9,7 @@ interface ModalDialogProps {
   kicker?: string
   subtitle?: string
   compact?: boolean
+  language?: Language
   onClose: () => void
   children: ReactNode
 }
@@ -17,9 +20,11 @@ export function ModalDialog({
   kicker,
   subtitle,
   compact = false,
+  language = 'vi',
   onClose,
   children,
 }: ModalDialogProps) {
+  const copy = getCopy(language)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -93,10 +98,11 @@ export function ModalDialog({
         <button
           type="button"
           className="game-btn is-compact"
-          aria-label="Đóng cửa sổ · Close dialog"
+          data-dialog-close="true"
+          aria-label={copy.common.closeDialogAria}
           onClick={onClose}
         >
-          ✕ Đóng
+          ✕ {copy.common.close}
         </button>
       </header>
       <div className="dialog-body modal-scroll">{children}</div>

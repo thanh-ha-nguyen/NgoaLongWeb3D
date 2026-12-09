@@ -8,11 +8,11 @@ description: Core architectural rules, coding guardrails, UI standards, git/medi
 
 - **Reference Inspiration**: Built from the gameplay and aesthetic identity of _Ngọa Long VNG_ (`https://idngoalong.zing.vn/`).
 - **2D-to-3D Visual Continuity**: New 3D buildings, palettes, seasonal ambience, terrain landmarks, and the forest battle clearing must remain immediately recognizable to players of the original 2D game (layered cobalt/ochre roofs, crimson lacquer walls, central octagonal pavilion, twin waterfalls, diagonal isometric Citadel layout, and 3×3 formation battle arena).
-- **Bilingual UI**: Primary labels and combat logs are in **Vietnamese**, paired with concise **English** subtitles or tooltips (e.g., `Thành Chính · Main Keep`).
+- **Monolingual Configurable UI**: All menus, 3D building tags, unit plates, and combat logs render strictly in one selected language (`vi` Vietnamese default, or `en` English), configurable in Settings (`SettingsModal`) via pure dictionaries in `src/game/i18n.ts`. Avoid dual-language `Vi · En` or `(English)` pairings.
 
 ## 2. Module Boundaries & Pure-Logic Constraints
 
-- **`src/game/` (Pure Domain Logic)**: Game state reducer, combat engine, campaign/unit data, settings persistence, and procedural Web Audio synthesizer. Keep data/logic files (`data.ts`, `combatEngine.ts`, `gameState.ts`, `settings.ts`, `types.ts`) runnable directly in Node (`node --test tests/game.test.ts`) with no unconditional `window`/`document` side effects on module import.
+- **`src/game/` (Pure Domain Logic)**: Game state reducer, combat engine, campaign/unit data, settings persistence, pure `i18n.ts` dictionaries, and procedural Web Audio synthesizer. Keep data/logic files (`data.ts`, `combatEngine.ts`, `gameState.ts`, `i18n.ts`, `settings.ts`, `types.ts`) runnable directly in Node (`node --test tests/game.test.ts`) with no unconditional `window`/`document` side effects on module import.
 - **`src/scene/` (React Three Fiber / Three.js)**: 3D Citadel, procedural `CanvasTexture` generators, ambient weather/life, 3×3 squad meshes, channel VFX, and hero cut-scene camera directors. Keep `src/scene/skillCutscenes.ts` pure TypeScript so Node unit tests can import it directly.
 - **`src/components/` (HUD & Native Dialogs)**: Overlay HUD, resource bar, native `<dialog>` modals, and cut-scene banners.
 - **Explicit `.ts` Extensions**: Relative imports across TypeScript modules use explicit `.ts` / `.tsx` suffixes (`allowImportingTsExtensions: true`) so Node 22 native TypeScript test execution and Vite/tsc agree cleanly.

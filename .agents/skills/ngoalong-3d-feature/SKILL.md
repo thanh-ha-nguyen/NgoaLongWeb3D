@@ -11,7 +11,8 @@ Use this workflow when implementing gameplay systems, 3D visuals, audio, or HUD 
 
 1. **Preserve 2D-to-3D Recognizability**: Match the architecture, color palette, and battle clearing layout of _Ngọa Long VNG_ (`https://idngoalong.zing.vn/`) as documented in [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md).
 2. **Consult Modern Web Guidance First**: For any HTML/CSS/DOM modal, form control, range slider, checkbox, focus, or motion styling task, call `lookup_skill("modern-web-guidance")` before authoring CSS/JSX.
-3. **Keep Domain Code Node-Clean**: Modules under `src/game/` and `src/scene/skillCutscenes.ts` must stay importable directly by `node --test tests/game.test.ts` (explicit `.ts` extensions, no `enum`, no `window`/`document` side effects at import time).
+3. **Keep Domain Code Node-Clean**: Modules under `src/game/` (including `src/game/i18n.ts`) and `src/scene/skillCutscenes.ts` must stay importable directly by `node --test tests/game.test.ts` (explicit `.ts` extensions, no `enum`, no `window`/`document` side effects at import time).
+4. **Monolingual UI Localization**: Route all UI copy, 3D building sprites, battle plates, and notifications through `src/game/i18n.ts` (`getCopy`, `pickLocalized`, `formatLevel`) using the persisted `Language` setting (`vi` default, or `en`). Never render dual-language `Vi · En` or `(English)` text.
 
 ## 2. Implementation Patterns
 

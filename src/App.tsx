@@ -18,6 +18,7 @@ import {
   getMainHallCap,
 } from './game/data.ts'
 import { gameReducer, loadGameState, resolveStageBattle, saveGameState } from './game/gameState.ts'
+import { formatLevel, getCopy, pickLocalized } from './game/i18n.ts'
 import { GRAPHICS_PRESETS, loadSettings, saveSettings } from './game/settings.ts'
 import type { CutsceneMode, GameSettings } from './game/settings.ts'
 import type {
@@ -80,6 +81,7 @@ const NEXT_SEASON_MAP = {
 export default function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, loadGameState)
   const [settings, setSettings] = useState<GameSettings>(loadSettings)
+  const copy = getCopy(settings.language)
 
   const [openBuilding, setOpenBuilding] = useState<BuildingId | null>(null)
   const [buildingTab, setBuildingTab] = useState<string | undefined>(undefined)
@@ -93,6 +95,14 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const toastIdRef = useRef(1)
 
+  const pushToast = useCallback((text: string, tone: ToastTone = 'info') => {
+    const id = toastIdRef.current++
+    setToasts((prev) => [...prev.slice(-5), { id, text, tone }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id))
+    }, 2400)
+  }, [])
+
   const [activeBattle, setActiveBattle] = useState<BattleResult | null>(null)
   const [eventIndex, setEventIndex] = useState(-1)
   const [battlePhase, setBattlePhase] = useState<'idle' | 'cutscene' | 'impact'>('idle')
@@ -104,14 +114,6 @@ export default function App() {
   const appliedBattleRef = useRef<BattleResult | null>(null)
   const lastCutsceneStyleRef = useRef<CutsceneStyleId | null>(null)
 
-  const pushToast = useCallback((text: string, tone: ToastTone = 'info') => {
-    const id = toastIdRef.current++
-    setToasts((prev) => [...prev.slice(-5), { id, text, tone }])
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id))
-    }, 2400)
-  }, [])
-
   useEffect(() => {
     saveGameState(state)
   }, [state])
@@ -120,6 +122,11 @@ export default function App() {
     saveSettings(settings)
     soundEngine.applySettings(settings)
   }, [settings])
+
+  useEffect(() => {
+    document.documentElement.lang = settings.language
+    document.title = getCopy(settings.language).documentTitle
+  }, [settings.language])
 
   useEffect(() => {
     soundEngine.setScene(activeBattle ? 'battle' : 'citadel')
@@ -149,6 +156,7 @@ export default function App() {
   const dispatchWithFeedback = useCallback(
     (action: GameAction) => {
       soundEngine.unlock()
+      const langCopy = getCopy(settings.language)
 
       if (action.type === 'UPGRADE_BUILDING') {
         const lv = state.buildings[action.buildingId]
@@ -160,32 +168,45 @@ export default function App() {
             buildingId: action.buildingId,
             seq: (prev?.seq ?? 0) + 1,
           }))
-          pushToast(`🏯 ${BUILDINGS[action.buildingId].nameVi} thăng cấp Lv.${lv + 1}!`, 'gold')
+          const bDef = BUILDINGS[action.buildingId]
+          pushToast(
+            langCopy.toasts.upgradeSuccess(
+              pickLocalized(settings.language, bDef.nameVi, bDef.nameEn),
+              formatLevel(settings.language, lv + 1),
+            ),
+            'gold',
+          )
         } else {
           soundEngine.playUiClick()
         }
       } else if (action.type === 'COLLECT_TAX') {
         if (state.orders > 0) {
           soundEngine.playCoin()
-          pushToast('💰 Thu thuế ngân khố thành công!', 'gold')
+          pushToast(langCopy.toasts.collectTaxSuccess, 'gold')
         } else {
           soundEngine.playUiClick()
-          pushToast('Đã hết Quân Lệnh để thu thuế!', 'crimson')
+          pushToast(langCopy.toasts.collectTaxNoOrders, 'crimson')
         }
       } else if (action.type === 'ADVANCE_SEASON') {
         soundEngine.playSeasonShift()
         const nextSeason = NEXT_SEASON_MAP[state.season]
-        pushToast(`🍃 Đã sang mùa ${SEASONS[nextSeason].nameVi}!`, 'green')
+        const sDef = SEASONS[nextSeason]
+        pushToast(
+          langCopy.toasts.seasonAdvanced(
+            pickLocalized(settings.language, sDef.nameVi, sDef.nameEn),
+          ),
+          'green',
+        )
       } else if (action.type === 'ENHANCE_EQUIPMENT') {
         soundEngine.playUpgrade()
-        pushToast('⚒ Cường hóa trang bị thành công!', 'gold')
+        pushToast(langCopy.toasts.enhanceSuccess, 'gold')
       } else if (
         action.type === 'BUY_EQUIPMENT' ||
         action.type === 'SELL_EQUIPMENT' ||
         action.type === 'TRADE_GRAIN'
       ) {
         soundEngine.playCoin()
-        pushToast('🪙 Giao dịch hoàn tất!', 'gold')
+        pushToast(langCopy.toasts.tradeSuccess, 'gold')
       } else if (
         action.type === 'RECRUIT_GENERAL' ||
         action.type === 'TRAIN_GENERAL' ||
@@ -194,14 +215,22 @@ export default function App() {
         action.type === 'REPLENISH_ALL_GENERALS'
       ) {
         soundEngine.playUiClick()
-        pushToast('⚔ Quân vụ đã được điều chỉnh!', 'info')
+        pushToast(langCopy.toasts.militaryUpdated, 'info')
       } else {
         soundEngine.playUiClick()
       }
 
       dispatch(action)
     },
-    [mainHallCap, pushToast, state.buildings, state.orders, state.season, state.silver],
+    [
+      mainHallCap,
+      pushToast,
+      settings.language,
+      state.buildings,
+      state.orders,
+      state.season,
+      state.silver,
+    ],
   )
 
   const isBattleFinished = activeBattle !== null && eventIndex >= activeBattle.events.length
@@ -423,6 +452,7 @@ export default function App() {
               currentEvent={currentBattleEvent}
               showPlates={!isBattleFinished}
               graphics={settings.graphics}
+              language={settings.language}
               activeCutscene={activeCutscene}
               impactShakeSeq={impactShakeSeq}
               impactIntensity={impactIntensity}
@@ -431,6 +461,7 @@ export default function App() {
             <CitadelScene
               season={state.season}
               graphics={settings.graphics}
+              language={settings.language}
               buildings={state.buildings}
               selectedBuilding={openBuilding}
               focusBuilding={openBuilding}
@@ -455,6 +486,7 @@ export default function App() {
             cutsceneMode={settings.cutsceneMode}
             cutsceneActive={activeCutscene !== null}
             isFinished={isBattleFinished}
+            language={settings.language}
             onToggleSpeed={() => {
               soundEngine.playUiClick()
               setBattleSpeed((s) => (s === 1 ? 2 : 1))
@@ -464,12 +496,17 @@ export default function App() {
             onReturnToCitadel={handleReturnToCitadel}
             onOpenCampaignAfter={handleOpenCampaignAfterBattle}
           />
-          <SkillCutsceneOverlay cutscene={activeCutscene} onInterrupt={handleInterruptCutscene} />
+          <SkillCutsceneOverlay
+            cutscene={activeCutscene}
+            language={settings.language}
+            onInterrupt={handleInterruptCutscene}
+          />
         </>
       ) : (
         <div className="hud-layer">
           <TopResourceBar
             state={state}
+            language={settings.language}
             muted={settings.muted}
             onDispatch={dispatchWithFeedback}
             onOpenBuilding={handleOpenBuilding}
@@ -497,16 +534,17 @@ export default function App() {
             }}
           />
 
-          <section className="bottom-bar" aria-label="Công trình và nhật ký thành trì">
+          <section className="bottom-bar" aria-label={copy.citadel.bottomAria}>
             <article className="activity-card" aria-live="polite">
-              <p className="activity-title">Chiến Báo & Nội Chính</p>
+              <p className="activity-title">{copy.citadel.activityTitle}</p>
               <p className="activity-line">
-                {latestActivity?.textVi ?? 'Chào mừng Chúa Công đến với Thành Chính 3D!'}
+                {latestActivity
+                  ? pickLocalized(settings.language, latestActivity.textVi, latestActivity.textEn)
+                  : copy.citadel.activityWelcome}
               </p>
-              {latestActivity?.textEn && <p className="activity-sub">{latestActivity.textEn}</p>}
             </article>
 
-            <div className="building-dock" aria-label="Lối tắt 6 công trình trong thành">
+            <div className="building-dock" aria-label={copy.citadel.dockLabel}>
               {BUILDING_ORDER.map((bId) => {
                 const bDef = BUILDINGS[bId]
                 const lv = state.buildings[bId]
@@ -520,9 +558,11 @@ export default function App() {
                     className="game-btn dock-btn"
                     onClick={() => handleOpenBuilding(bId)}
                   >
-                    <span>{bDef.nameVi}</span>
-                    <span className="dock-lv">Lv.{lv}</span>
-                    {upgradeable && <span className="upgrade-dot" title="Có thể nâng cấp" />}
+                    <span>{pickLocalized(settings.language, bDef.nameVi, bDef.nameEn)}</span>
+                    <span className="dock-lv">{formatLevel(settings.language, lv)}</span>
+                    {upgradeable && (
+                      <span className="upgrade-dot" title={copy.citadel.upgradeAvailableTag} />
+                    )}
                   </button>
                 )
               })}
@@ -537,31 +577,33 @@ export default function App() {
                   setAutoRotate((prev) => !prev)
                 }}
               >
-                {autoRotate ? 'Xoay: Bật' : 'Xoay: Tắt'}
+                {autoRotate ? copy.citadel.autoRotateOn : copy.citadel.autoRotateOff}
               </button>
               <button
                 id="reset-camera-btn"
                 type="button"
                 className="game-btn is-compact"
+                title={copy.citadel.resetCameraTip}
                 onClick={() => {
                   soundEngine.playUiClick()
                   setOpenBuilding(null)
                   setResetTrigger((prev) => prev + 1)
                 }}
               >
-                Góc Gốc
+                {copy.citadel.resetCameraBtn}
               </button>
             </div>
           </section>
         </div>
       )}
 
-      <FloatingToasts toasts={toasts} />
+      <FloatingToasts toasts={toasts} language={settings.language} />
 
       <BuildingModal
         openBuilding={openBuilding}
         activeTab={buildingTab}
         state={state}
+        language={settings.language}
         onDispatch={dispatchWithFeedback}
         onSelectBuilding={handleOpenBuilding}
         onSelectTab={setBuildingTab}
@@ -571,6 +613,7 @@ export default function App() {
       <CampaignModal
         open={campaignOpen}
         state={state}
+        language={settings.language}
         onDispatch={dispatchWithFeedback}
         onStartBattle={handleStartBattle}
         onOpenFormation={() => handleOpenBuilding('training-ground', 'formation')}
@@ -580,21 +623,27 @@ export default function App() {
       <SettingsModal
         open={settingsOpen}
         settings={settings}
-        onChange={setSettings}
+        onChange={(next) => {
+          if (next.language !== settings.language) {
+            pushToast(getCopy(next.language).toasts.languageSwitched, 'info')
+          }
+          setSettings(next)
+        }}
         onClose={() => setSettingsOpen(false)}
       />
 
       <ModalDialog
         open={resetConfirmOpen}
         compact
-        kicker="Xác Nhận · Confirm"
-        title="Chơi Lại Từ Đầu?"
-        subtitle="Tiến trình thành trì và phó bản đã lưu trên trình duyệt sẽ được đặt lại về Năm 184 Xuân."
+        kicker={copy.resetDialog.kicker}
+        title={copy.resetDialog.title}
+        subtitle={copy.resetDialog.subtitle}
+        language={settings.language}
         onClose={() => setResetConfirmOpen(false)}
       >
         <div className="row-between" style={{ justifyContent: 'flex-end', gap: '0.5rem' }}>
           <button type="button" className="game-btn" onClick={() => setResetConfirmOpen(false)}>
-            Hủy · Cancel
+            {copy.resetDialog.cancelBtn}
           </button>
           <button
             id="confirm-reset-save-btn"
@@ -606,10 +655,10 @@ export default function App() {
               setResetConfirmOpen(false)
               setOpenBuilding(null)
               setCampaignOpen(false)
-              pushToast('🔄 Đã đặt lại tiến trình thành trì!', 'info')
+              pushToast(copy.toasts.saveReset, 'info')
             }}
           >
-            Đặt Lại · Reset
+            {copy.resetDialog.confirmBtn}
           </button>
         </div>
       </ModalDialog>

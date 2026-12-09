@@ -268,7 +268,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         activityLog: pushLog(
           state.activityLog,
-          `Nâng cấp ${buildingDef.nameVi} lên Lv.${nextLevel} (-${cost} Bạc).`,
+          `Nâng cấp ${buildingDef.nameVi} lên Cấp ${nextLevel} (-${cost} Bạc).`,
           `Upgraded ${buildingDef.nameEn} to Lv.${nextLevel} (-${cost} Silver).`,
           'success',
         ),
@@ -429,7 +429,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           },
           activityLog: pushLog(
             state.activityLog,
-            `Huấn luyện ${template.nameVi} (+${expGain} EXP → Lv.${updated.level}).`,
+            `Huấn luyện ${template.nameVi} (+${expGain} kinh nghiệm → Cấp ${updated.level}).`,
             `Trained ${template.nameEn} (+${expGain} EXP → Lv.${updated.level}).`,
             'success',
           ),
@@ -456,7 +456,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         activityLog: pushLog(
           state.activityLog,
-          `Huấn luyện ${template.nameVi} (+${expGain} EXP → Lv.${updated.level}).`,
+          `Huấn luyện ${template.nameVi} (+${expGain} kinh nghiệm → Cấp ${updated.level}).`,
           `Trained ${template.nameEn} (+${expGain} EXP → Lv.${updated.level}).`,
           'success',
         ),
@@ -492,7 +492,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         activityLog: pushLog(
           state.activityLog,
-          `Chiêu mộ thành công ${template.nameVi} (Lv.${startLevel})!`,
+          `Chiêu mộ thành công ${template.nameVi} (Cấp ${startLevel})!`,
           `Recruited ${template.nameEn} (Lv.${startLevel})!`,
           'success',
         ),
@@ -652,7 +652,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         activityLog: pushLog(
           state.activityLog,
-          `Thăng cấp [${def.nameVi}] lên Lv.${nextLevel} (${getFormationSlotCount(nextLevel)} vị trí).`,
+          `Thăng cấp [${def.nameVi}] lên Cấp ${nextLevel} (${getFormationSlotCount(nextLevel)} vị trí).`,
           `Upgraded [${def.nameEn}] to Lv.${nextLevel} (${getFormationSlotCount(nextLevel)} slots).`,
           'success',
         ),
@@ -715,7 +715,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         },
         activityLog: pushLog(
           state.activityLog,
-          `Nghiên cứu ${TECHS[techId].nameVi} lên Lv.${nextLevel}.`,
+          `Nghiên cứu ${TECHS[techId].nameVi} lên Cấp ${nextLevel}.`,
           `Researched ${TECHS[techId].nameEn} to Lv.${nextLevel}.`,
           'success',
         ),
@@ -815,7 +815,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           ? [...state.clearedStageIds, result.stageId]
           : state.clearedStageIds
 
-      const stageName = ALL_STAGES[result.stageId]?.nameVi ?? result.stageId
+      const stageNameVi = ALL_STAGES[result.stageId]?.nameVi ?? result.stageId
+      const stageNameEn = ALL_STAGES[result.stageId]?.nameEn ?? result.stageId
       const totalSilver = result.rewards.silver + result.rewards.firstClearBonus
 
       return {
@@ -831,11 +832,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         activityLog: pushLog(
           state.activityLog,
           result.victory
-            ? `Chiến thắng [${stageName}]! +${totalSilver} Bạc, +${result.rewards.merit} Chiến Công.`
-            : `Thất bại tại [${stageName}]. Hãy bổ sung binh lực và cường hóa trang bị!`,
+            ? `Chiến thắng [${stageNameVi}]! +${totalSilver} Bạc, +${result.rewards.merit} Chiến Công.`
+            : `Thất bại tại [${stageNameVi}]. Hãy bổ sung binh lực và cường hóa trang bị!`,
           result.victory
-            ? `Victory at [${stageName}]! +${totalSilver} Silver, +${result.rewards.merit} Merit.`
-            : `Defeated at [${stageName}]. Replenish troops and upgrade gear!`,
+            ? `Victory at [${stageNameEn}]! +${totalSilver} Silver, +${result.rewards.merit} Merit.`
+            : `Defeated at [${stageNameEn}]. Replenish troops and upgrade gear!`,
           result.victory ? 'success' : 'warning',
         ),
       }
