@@ -291,6 +291,17 @@ export interface UiCopy {
     stunnedTag: string
     defDownTag: string
     atkUpTag: string
+    muteBtn: string
+    muteTip: string
+    unmuteTip: string
+    detailedLogTitle: string
+    showLogBtn: (count: number) => string
+    hideLogBtn: (count: number) => string
+    emptyLogText: string
+    eventSkillTag: string
+    eventCritTag: string
+    eventStunTag: string
+    eventRoundLabel: (round: number) => string
   }
   cutscene: {
     channelLabels: Record<DamageChannel, string>
@@ -600,6 +611,17 @@ export const UI_COPY: Record<Language, UiCopy> = {
       stunnedTag: 'Choáng',
       defDownTag: '-Giáp',
       atkUpTag: '+Công',
+      muteBtn: 'Tắt tiếng',
+      muteTip: 'Tắt âm thanh',
+      unmuteTip: 'Bật lại âm thanh',
+      detailedLogTitle: 'Chiến Báo Chi Tiết',
+      showLogBtn: (count) => `Xem chiến báo (${count} diễn biến)`,
+      hideLogBtn: (count) => `Ẩn chiến báo (${count} diễn biến)`,
+      emptyLogText: 'Chưa có diễn biến chiến đấu nào được ghi nhận.',
+      eventSkillTag: 'Tuyệt Kỹ',
+      eventCritTag: 'Bạo Kích',
+      eventStunTag: 'Choáng',
+      eventRoundLabel: (round) => `Lượt ${round}`,
     },
     cutscene: {
       channelLabels: {
@@ -912,6 +934,17 @@ export const UI_COPY: Record<Language, UiCopy> = {
       stunnedTag: 'Stun',
       defDownTag: '-DEF',
       atkUpTag: '+ATK',
+      muteBtn: 'Mute',
+      muteTip: 'Mute audio',
+      unmuteTip: 'Unmute audio',
+      detailedLogTitle: 'Detailed Battle Log',
+      showLogBtn: (count) => `Show Battle Log (${count} ${count === 1 ? 'event' : 'events'})`,
+      hideLogBtn: (count) => `Hide Battle Log (${count} ${count === 1 ? 'event' : 'events'})`,
+      emptyLogText: 'No battle events recorded.',
+      eventSkillTag: 'Skill',
+      eventCritTag: 'Crit',
+      eventStunTag: 'Stun',
+      eventRoundLabel: (round) => `Round ${round}`,
     },
     cutscene: {
       channelLabels: {

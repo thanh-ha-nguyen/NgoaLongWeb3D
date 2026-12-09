@@ -125,6 +125,7 @@ export interface CampaignEnemyUnit {
   id: string
   nameVi: string
   nameEn: string
+  faction?: FactionId
   level: number
   troopClass: TroopClass
   slot: GridSlot
@@ -179,6 +180,7 @@ export interface CombatUnitSnapshot {
   uid: string
   generalId: string
   side: 'player' | 'enemy'
+  faction?: FactionId
   nameVi: string
   nameEn: string
   level: number

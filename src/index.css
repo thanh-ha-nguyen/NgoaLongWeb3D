@@ -767,16 +767,236 @@ progress.army-progress::-moz-progress-bar {
   color: var(--text-primary);
 }
 
+.battle-controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .battle-report-overlay {
   pointer-events: auto;
   align-self: center;
   margin: auto 0;
-  width: min(500px, 92vw);
+  width: min(560px, 92vw);
+  max-height: calc(100dvh - 10.5rem);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(20, 30, 28, 0.96);
   border: 1px solid var(--gold);
   border-radius: 12px;
-  padding: 1.2rem 1.35rem;
+  padding: 1.05rem 1.25rem;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+}
+
+.battle-log-report-card {
+  margin-bottom: 0.85rem;
+}
+
+.battle-log-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 32px;
+}
+
+.disclosure-chevron {
+  display: inline-block;
+  line-height: 1;
+  rotate: -90deg;
+}
+
+.battle-log-toggle-btn[aria-expanded='true'] .disclosure-chevron {
+  rotate: 0deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure-chevron {
+    transition: rotate 0.2s ease;
+  }
+}
+
+.battle-log-drawer {
+  --log-surface: rgba(12, 18, 17, 0.92);
+  margin-top: 0.65rem;
+  max-height: clamp(120px, 24dvh, 200px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container-type: scroll-state;
+  background: var(--log-surface);
+  border: 1px solid var(--bronze-border);
+  border-radius: 8px;
+  padding: 0.48rem 0.62rem;
+}
+
+.battle-log-drawer:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.battle-log-drawer::before,
+.battle-log-drawer::after {
+  content: '';
+  display: block;
+  position: sticky;
+  block-size: 0.65rem;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.battle-log-drawer::before {
+  inset-block-start: 0;
+  margin-block-end: -0.65rem;
+  background: radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.45), transparent);
+}
+
+.battle-log-drawer::after {
+  inset-block-end: 0;
+  margin-block-start: -0.65rem;
+  background: radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.45), transparent);
+}
+
+@container scroll-state(scrollable: block-start) {
+  .battle-log-drawer::before {
+    opacity: 1;
+  }
+}
+
+@container scroll-state(scrollable: block-end) {
+  .battle-log-drawer::after {
+    opacity: 1;
+  }
+}
+
+@supports not (container-type: scroll-state) {
+  .battle-log-drawer::before,
+  .battle-log-drawer::after {
+    animation: battle-log-shadow linear both;
+    animation-timeline: scroll();
+  }
+
+  .battle-log-drawer::before {
+    animation-range: 0 1.5rem;
+  }
+
+  .battle-log-drawer::after {
+    animation-direction: reverse;
+    animation-range: calc(100% - 1.5rem) 100%;
+  }
+}
+
+@supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
+  .battle-log-drawer {
+    background:
+      linear-gradient(var(--log-surface) 30%, transparent) top / 100% 1.8rem no-repeat local,
+      linear-gradient(transparent, var(--log-surface) 70%) bottom / 100% 1.8rem no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.45), transparent) top / 100% 0.65rem
+        no-repeat,
+      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.45), transparent) bottom / 100%
+        0.65rem no-repeat,
+      var(--log-surface);
+  }
+}
+
+@keyframes battle-log-shadow {
+  to {
+    opacity: 1;
+  }
+}
+
+.battle-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.battle-log-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.42rem 0.58rem;
+  border-radius: 6px;
+  background: rgba(24, 36, 33, 0.8);
+  border: 1px solid rgba(216, 174, 92, 0.16);
+  border-inline-start: 3px solid rgba(216, 174, 92, 0.45);
+}
+
+.battle-log-entry.is-ally {
+  border-inline-start-color: #44d18c;
+}
+
+.battle-log-entry.is-enemy {
+  border-inline-start-color: #5b9dff;
+}
+
+.battle-log-entry.is-skill {
+  background: rgba(54, 42, 20, 0.62);
+  border-color: rgba(244, 214, 140, 0.34);
+}
+
+.battle-log-entry.is-crit {
+  box-shadow: inset 0 0 0 1px rgba(242, 179, 76, 0.25);
+}
+
+.battle-log-entry.is-stun {
+  background: rgba(58, 28, 22, 0.68);
+  border-color: rgba(240, 123, 112, 0.38);
+}
+
+.battle-log-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.battle-log-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.battle-log-tag.is-round {
+  background: rgba(15, 22, 21, 0.85);
+  color: var(--text-muted);
+}
+
+.battle-log-tag.is-skill {
+  background: rgba(140, 98, 24, 0.85);
+  border-color: rgba(244, 214, 140, 0.65);
+  color: #fff6dc;
+}
+
+.battle-log-tag.is-crit {
+  background: rgba(176, 82, 16, 0.88);
+  border-color: rgba(255, 198, 102, 0.72);
+  color: #fff6e0;
+}
+
+.battle-log-tag.is-stun {
+  background: rgba(146, 42, 34, 0.88);
+  border-color: rgba(245, 142, 130, 0.72);
+  color: #ffecea;
+}
+
+.battle-log-entry-text {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--text-primary);
 }
 
 /* Floating Resource & Action Toasts */
@@ -959,7 +1179,7 @@ progress.army-progress::-moz-progress-bar {
   outline-offset: 2px;
 }
 
-/* Hero Skill Cinematic Cut-scene Overlay (3 rotating styles) */
+/* Hero Skill Cinematic Cut-scene Overlay (3 rotating styles + 4 Three Kingdoms faction themes) */
 .cutscene-root {
   position: fixed;
   inset: 0;
@@ -973,6 +1193,15 @@ progress.army-progress::-moz-progress-bar {
   overflow: hidden;
   --cutscene-accent: #f4d68c;
   --cutscene-glow: rgba(244, 214, 140, 0.38);
+  --faction-accent: #f2b34c;
+  --faction-glow: rgba(242, 179, 76, 0.42);
+  --faction-badge-bg: rgba(48, 33, 12, 0.92);
+  --faction-seal-border: #f7cf86;
+}
+
+.cutscene-root:focus-visible {
+  outline: 3px solid var(--gold-bright);
+  outline-offset: -4px;
 }
 
 .cutscene-root.channel-tactic {
@@ -983,6 +1212,34 @@ progress.army-progress::-moz-progress-bar {
 .cutscene-root.channel-strategy {
   --cutscene-accent: #5fe6dc;
   --cutscene-glow: rgba(66, 214, 200, 0.42);
+}
+
+.cutscene-root.faction-shu {
+  --faction-accent: #44d18c;
+  --faction-glow: rgba(68, 209, 140, 0.42);
+  --faction-badge-bg: rgba(14, 46, 33, 0.92);
+  --faction-seal-border: #7ce8b4;
+}
+
+.cutscene-root.faction-wei {
+  --faction-accent: #5b9dff;
+  --faction-glow: rgba(91, 157, 255, 0.42);
+  --faction-badge-bg: rgba(15, 34, 66, 0.92);
+  --faction-seal-border: #8cbaff;
+}
+
+.cutscene-root.faction-wu {
+  --faction-accent: #ff6a4d;
+  --faction-glow: rgba(255, 106, 77, 0.42);
+  --faction-badge-bg: rgba(56, 19, 15, 0.92);
+  --faction-seal-border: #ff9680;
+}
+
+.cutscene-root.faction-qun {
+  --faction-accent: #f2b34c;
+  --faction-glow: rgba(242, 179, 76, 0.42);
+  --faction-badge-bg: rgba(48, 33, 12, 0.92);
+  --faction-seal-border: #f7cf86;
 }
 
 .cutscene-vignette {
@@ -1004,13 +1261,13 @@ progress.army-progress::-moz-progress-bar {
 
 .cutscene-letterbox.is-top {
   top: 0;
-  border-bottom: 1px solid var(--cutscene-accent);
+  border-bottom: 1.5px solid var(--faction-accent);
   animation: cutscene-top-bar 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .cutscene-letterbox.is-bottom {
   bottom: 0;
-  border-top: 1px solid var(--cutscene-accent);
+  border-top: 1.5px solid var(--faction-accent);
   animation: cutscene-bottom-bar 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -1021,19 +1278,157 @@ progress.army-progress::-moz-progress-bar {
 .cutscene-imperial-card {
   position: relative;
   z-index: 2;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.25rem;
-  padding: 1rem 2.2rem;
+  gap: 0.3rem;
+  padding: 1.05rem 2.3rem;
   border-radius: 14px;
-  background: linear-gradient(155deg, rgba(16, 24, 23, 0.92), rgba(38, 22, 18, 0.88));
-  border: 1.5px solid var(--cutscene-accent);
+  background: linear-gradient(
+    155deg,
+    rgba(16, 24, 23, 0.94),
+    var(--faction-badge-bg) 58%,
+    rgba(28, 18, 16, 0.92)
+  );
+  border: 1.5px solid var(--faction-seal-border);
   box-shadow:
     0 20px 54px rgba(0, 0, 0, 0.78),
-    0 0 36px var(--cutscene-glow);
+    0 0 36px var(--faction-glow),
+    0 0 18px var(--cutscene-glow);
   animation: cutscene-card-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-root.is-boss .cutscene-imperial-card {
+  border: 2px solid #f6d57a;
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.84),
+    0 0 42px var(--faction-glow),
+    0 0 26px rgba(246, 213, 122, 0.45);
+}
+
+.cutscene-crest-row,
+.cutscene-crest-cluster {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.cutscene-crest-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.24rem 0.68rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--faction-seal-border);
+  background: var(--faction-badge-bg);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f7f4eb;
+  white-space: nowrap;
+  box-shadow: 0 0 14px var(--faction-glow);
+  animation: cutscene-crest-stamp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-root.variant-imperial-seal .cutscene-crest-badge {
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 0 14px var(--faction-glow);
+}
+
+.cutscene-root.variant-banner-crest .cutscene-crest-badge {
+  border-radius: 9px 3px 9px 3px;
+}
+
+.cutscene-root.variant-ink-brush .cutscene-crest-badge {
+  border-radius: 999px;
+  border-style: double;
+  border-width: 3px;
+}
+
+.cutscene-crest-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--faction-accent);
+  flex: none;
+}
+
+.cutscene-troop-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.62rem;
+  border-radius: 7px;
+  border: 1.5px solid var(--cutscene-accent);
+  background: rgba(15, 22, 21, 0.9);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.cutscene-boss-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.64rem;
+  border-radius: 999px;
+  border: 1.5px solid #f6d57a;
+  background: linear-gradient(135deg, rgba(132, 32, 24, 0.94), rgba(84, 56, 16, 0.94));
+  color: #fff6d6;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(246, 213, 122, 0.36);
+  animation: cutscene-crest-stamp 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-boss-crown {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: #f6d57a;
+  flex: none;
+}
+
+.cutscene-calligraphy-motif {
+  position: absolute;
+  inset-inline-end: 0.6rem;
+  top: 50%;
+  width: 5.5rem;
+  height: 5.5rem;
+  color: var(--faction-accent);
+  opacity: 0.18;
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: cutscene-seal-flourish 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cutscene-root.is-imperial .cutscene-calligraphy-motif {
+  inset-inline-end: 0.9rem;
+  width: 6.4rem;
+  height: 6.4rem;
+}
+
+.cutscene-root.is-minimal .cutscene-calligraphy-motif {
+  inset-inline-end: 0.75rem;
+  width: 4.1rem;
+  height: 4.1rem;
+  opacity: 0.16;
+}
+
+.cutscene-root.is-slash .cutscene-calligraphy-motif {
+  inset-inline-end: 4.5rem;
+  width: 6.2rem;
+  height: 6.2rem;
+  opacity: 0.2;
 }
 
 .cutscene-seal-ring {
@@ -1048,6 +1443,8 @@ progress.army-progress::-moz-progress-bar {
 }
 
 .cutscene-kicker {
+  position: relative;
+  z-index: 2;
   font-size: 0.76rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1056,6 +1453,8 @@ progress.army-progress::-moz-progress-bar {
 }
 
 .cutscene-imperial-title {
+  position: relative;
+  z-index: 2;
   margin: 0.08rem 0 0;
   font-family: var(--font-serif);
   font-size: clamp(1.35rem, 3vw, 2rem);
@@ -1066,6 +1465,8 @@ progress.army-progress::-moz-progress-bar {
 
 .cutscene-imperial-sub,
 .cutscene-skill-sub {
+  position: relative;
+  z-index: 2;
   margin: 0;
   font-size: 0.78rem;
   color: var(--text-primary);
@@ -1074,6 +1475,8 @@ progress.army-progress::-moz-progress-bar {
 
 .cutscene-skip-hint,
 .cutscene-floating-hint {
+  position: relative;
+  z-index: 2;
   margin-top: 0.35rem;
   font-size: 0.68rem;
   letter-spacing: 0.06em;
@@ -1097,33 +1500,35 @@ progress.army-progress::-moz-progress-bar {
 .cutscene-scroll-banner {
   position: relative;
   z-index: 2;
+  overflow: hidden;
   align-self: flex-end;
   margin-bottom: clamp(5rem, 12vh, 7.5rem);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.95rem;
+  gap: 0.85rem;
   padding: 0.75rem 1.35rem;
   border-radius: 12px;
-  background: rgba(14, 22, 21, 0.9);
-  border: 1.5px solid var(--cutscene-accent);
+  background: linear-gradient(110deg, rgba(14, 22, 21, 0.94), var(--faction-badge-bg));
+  border: 1.5px solid var(--faction-seal-border);
+  border-inline-start: 4px solid var(--faction-accent);
   box-shadow:
     0 16px 42px rgba(0, 0, 0, 0.72),
-    0 0 26px var(--cutscene-glow);
+    0 0 26px var(--faction-glow);
   animation: cutscene-card-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.cutscene-crest-badge {
-  padding: 0.26rem 0.7rem;
-  border-radius: 8px;
-  border: 1.5px solid var(--cutscene-accent);
-  background: rgba(24, 34, 32, 0.92);
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  white-space: nowrap;
+.cutscene-root.is-boss .cutscene-scroll-banner {
+  border-color: #f6d57a;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.78),
+    0 0 30px var(--faction-glow),
+    0 0 18px rgba(246, 213, 122, 0.4);
 }
 
 .cutscene-skill-title {
+  position: relative;
+  z-index: 2;
   font-family: var(--font-serif);
   font-size: 1.22rem;
   font-weight: 800;
@@ -1134,6 +1539,7 @@ progress.army-progress::-moz-progress-bar {
 .cutscene-slash-ribbon {
   position: relative;
   z-index: 2;
+  overflow: hidden;
   width: min(760px, 92vw);
   transform: skewX(-12deg);
   padding: 1rem 2rem;
@@ -1141,22 +1547,34 @@ progress.army-progress::-moz-progress-bar {
     90deg,
     transparent 0%,
     rgba(20, 26, 25, 0.94) 14%,
-    rgba(46, 20, 18, 0.94) 86%,
+    var(--faction-badge-bg) 52%,
+    rgba(24, 20, 18, 0.94) 86%,
     transparent 100%
   );
-  border-top: 2px solid var(--cutscene-accent);
+  border-top: 2px solid var(--faction-accent);
   border-bottom: 2px solid var(--cutscene-accent);
-  box-shadow: 0 0 42px var(--cutscene-glow);
+  box-shadow:
+    0 0 42px var(--faction-glow),
+    0 0 24px var(--cutscene-glow);
   animation: cutscene-slash-sweep 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.cutscene-root.is-boss .cutscene-slash-ribbon {
+  border-top-color: #f6d57a;
+  box-shadow:
+    0 0 46px var(--faction-glow),
+    0 0 28px rgba(246, 213, 122, 0.42);
+}
+
 .cutscene-slash-inner {
+  position: relative;
+  z-index: 2;
   transform: skewX(12deg);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.3rem;
+  gap: 0.32rem;
 }
 
 .cutscene-slash-hero {
@@ -1200,6 +1618,28 @@ progress.army-progress::-moz-progress-bar {
   }
 }
 
+@keyframes cutscene-crest-stamp {
+  from {
+    opacity: 0.72;
+    transform: scale(1.16) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cutscene-seal-flourish {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.84) rotate(-8deg);
+  }
+  to {
+    opacity: 0.18;
+    transform: translateY(-50%) scale(1) rotate(0deg);
+  }
+}
+
 @keyframes cutscene-slash-sweep {
   from {
     opacity: 0.85;
@@ -1211,13 +1651,36 @@ progress.army-progress::-moz-progress-bar {
   }
 }
 
+@media (forced-colors: active) {
+  .cutscene-imperial-card,
+  .cutscene-scroll-banner,
+  .cutscene-slash-ribbon,
+  .cutscene-crest-badge,
+  .cutscene-troop-chip,
+  .cutscene-boss-badge,
+  .battle-log-entry,
+  .battle-log-tag {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+
+  .cutscene-root.is-boss .cutscene-boss-badge {
+    border-color: Highlight;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .floating-toast,
   .cutscene-letterbox.is-top,
   .cutscene-letterbox.is-bottom,
   .cutscene-imperial-card,
   .cutscene-scroll-banner,
-  .cutscene-slash-ribbon {
+  .cutscene-slash-ribbon,
+  .cutscene-crest-badge,
+  .cutscene-boss-badge,
+  .cutscene-calligraphy-motif {
     animation: none;
   }
 }

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { soundEngine } from '../game/audio.ts'
 import { ALL_STAGES, EQUIPMENT_TEMPLATES, GENERALS } from '../game/data.ts'
 import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
 import type { CutsceneMode, Language } from '../game/settings.ts'
@@ -12,6 +14,8 @@ interface BattleHUDProps {
   cutsceneActive: boolean
   isFinished: boolean
   language: Language
+  muted: boolean
+  onToggleMute: () => void
   onToggleSpeed: () => void
   onCycleCutsceneMode: () => void
   onSkip: () => void
@@ -28,12 +32,15 @@ export function BattleHUD({
   cutsceneActive,
   isFinished,
   language,
+  muted,
+  onToggleMute,
   onToggleSpeed,
   onCycleCutsceneMode,
   onSkip,
   onReturnToCitadel,
   onOpenCampaignAfter,
 }: BattleHUDProps) {
+  const [battleLogOpen, setBattleLogOpen] = useState(false)
   const copy = getCopy(language)
   const locale = language === 'vi' ? 'vi-VN' : 'en-US'
   const stage = ALL_STAGES[result.stageId]
@@ -173,6 +180,101 @@ export function BattleHUD({
             </div>
           </div>
 
+          <div className="section-card battle-log-report-card">
+            <div className="row-between" style={{ gap: '0.5rem' }}>
+              <h3 id="battle-log-heading" className="section-heading" style={{ margin: 0 }}>
+                {copy.battle.detailedLogTitle}
+              </h3>
+              <button
+                id="battle-log-toggle-btn"
+                type="button"
+                className="game-btn is-compact battle-log-toggle-btn"
+                aria-expanded={battleLogOpen}
+                aria-controls="battle-log-drawer"
+                onClick={() => {
+                  soundEngine.playUiClick()
+                  setBattleLogOpen((prev) => !prev)
+                }}
+              >
+                <span className="disclosure-chevron" aria-hidden="true">
+                  ▾
+                </span>
+                <span>
+                  {battleLogOpen
+                    ? copy.battle.hideLogBtn(result.events.length)
+                    : copy.battle.showLogBtn(result.events.length)}
+                </span>
+              </button>
+            </div>
+
+            {battleLogOpen && (
+              <div
+                id="battle-log-drawer"
+                className="battle-log-drawer modal-scroll"
+                role="region"
+                aria-labelledby="battle-log-heading"
+                tabIndex={0}
+              >
+                {result.events.length === 0 ? (
+                  <p className="muted-text" style={{ margin: 0 }}>
+                    {copy.battle.emptyLogText}
+                  </p>
+                ) : (
+                  <ol className="battle-log-list" role="list">
+                    {result.events.map((ev, idx) => {
+                      const isSkill = ev.kind === 'skill'
+                      const isCrit = ev.outcomes.some((o) => o.isCrit)
+                      const isStun =
+                        ev.kind === 'stunned' || ev.outcomes.some((o) => o.statusApplied === 'stun')
+                      const entryClass = [
+                        'battle-log-entry',
+                        ev.actorSide === 'player' ? 'is-ally' : 'is-enemy',
+                        isSkill ? 'is-skill' : '',
+                        isCrit ? 'is-crit' : '',
+                        isStun ? 'is-stun' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')
+
+                      return (
+                        <li
+                          key={`${ev.round}-${ev.actorUid}-${idx}`}
+                          className={entryClass}
+                          data-side={ev.actorSide}
+                          data-kind={ev.kind}
+                        >
+                          <div className="battle-log-entry-meta">
+                            <span className="battle-log-tag is-round">
+                              {copy.battle.eventRoundLabel(ev.round)}
+                            </span>
+                            {isSkill && (
+                              <span className="battle-log-tag is-skill">
+                                {copy.battle.eventSkillTag}
+                              </span>
+                            )}
+                            {isCrit && (
+                              <span className="battle-log-tag is-crit">
+                                {copy.battle.eventCritTag}
+                              </span>
+                            )}
+                            {isStun && (
+                              <span className="battle-log-tag is-stun">
+                                {copy.battle.eventStunTag}
+                              </span>
+                            )}
+                          </div>
+                          <p className="battle-log-entry-text">
+                            {pickLocalized(language, ev.logTextVi, ev.logTextEn)}
+                          </p>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="row-between" style={{ gap: '0.6rem', justifyContent: 'center' }}>
             <button
               id="battle-return-citadel-btn"
@@ -201,7 +303,17 @@ export function BattleHUD({
             ? pickLocalized(language, currentEvent.logTextVi, currentEvent.logTextEn)
             : copy.battle.waitingLog}
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+        <div className="battle-controls-group">
+          <button
+            id="battle-mute-btn"
+            type="button"
+            className="game-btn"
+            aria-pressed={muted}
+            title={muted ? copy.battle.unmuteTip : copy.battle.muteTip}
+            onClick={onToggleMute}
+          >
+            <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span> {copy.battle.muteBtn}
+          </button>
           {!isFinished && (
             <>
               <button
