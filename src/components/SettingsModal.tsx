@@ -7,6 +7,7 @@ import {
   type GameSettings,
   type GraphicsQuality,
 } from '../game/settings.ts'
+import { getLodProfile } from '../scene/lod.ts'
 import { SKILL_CUTSCENE_STYLES } from '../scene/skillCutscenes.ts'
 import { ModalDialog } from './ModalDialog.tsx'
 
@@ -23,6 +24,7 @@ const CUTSCENE_ORDER: CutsceneMode[] = ['all', 'allies-boss', 'off']
 export function SettingsModal({ open, settings, onChange, onClose }: SettingsModalProps) {
   const copy = getCopy(settings.language)
   const activePreset = GRAPHICS_PRESETS[settings.graphics]
+  const activeLod = getLodProfile(settings.graphics)
   const activeCutsceneMeta = copy.settings.cutsceneOptions[settings.cutsceneMode]
 
   const volumeStyle = {
@@ -127,6 +129,9 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
           </span>
           <span className="badge-pill">
             {copy.settings.citadelLifeBadge(activePreset.showPatrolGuards)}
+          </span>
+          <span className="badge-pill" data-testid="settings-lod-badge">
+            {copy.settings.lodBadge(activeLod.textureSize, activeLod.maxFlankerSoldiers)}
           </span>
         </div>
       </section>

@@ -83,6 +83,7 @@ export interface UiCopy {
     particlesBadge: (count: number) => string
     texturesBadge: (enabled: boolean) => string
     citadelLifeBadge: (full: boolean) => string
+    lodBadge: (textureSize: 0 | 128 | 256, maxFlankerSoldiers: number) => string
     cutsceneSectionTitle: string
     cutsceneSectionBadge: string
     cutsceneGroupAria: string
@@ -381,6 +382,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
       particlesBadge: (count) => `Hạt thời tiết: ${count}`,
       texturesBadge: (enabled) => `Chất liệu 3D: ${enabled ? 'Bật' : 'Đơn sắc'}`,
       citadelLifeBadge: (full) => `Sinh hoạt thành: ${full ? 'Đầy đủ' : 'Nhẹ'}`,
+      lodBadge: (textureSize, maxFlankerSoldiers) =>
+        textureSize > 0
+          ? `Chi tiết 3D: ${textureSize}px, 1+${maxFlankerSoldiers} quân/ô`
+          : `Chi tiết 3D: Tối giản, 1+${maxFlankerSoldiers} quân/ô`,
       cutsceneSectionTitle: 'Cắt Cảnh Tuyệt Kỹ',
       cutsceneSectionBadge: '3 Phong Cách Xoay Vòng',
       cutsceneGroupAria: 'Chế độ cắt cảnh tuyệt kỹ',
@@ -689,6 +694,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
       particlesBadge: (count) => `Weather particles: ${count}`,
       texturesBadge: (enabled) => `3D textures: ${enabled ? 'On' : 'Flat'}`,
       citadelLifeBadge: (full) => `Citadel life: ${full ? 'Full' : 'Light'}`,
+      lodBadge: (textureSize, maxFlankerSoldiers) =>
+        textureSize > 0
+          ? `3D LOD: ${textureSize}px, 1+${maxFlankerSoldiers} squad`
+          : `3D LOD: Low-poly, 1+${maxFlankerSoldiers} squad`,
       cutsceneSectionTitle: 'Hero Skill Cut-scenes',
       cutsceneSectionBadge: '3 Rotating Styles',
       cutsceneGroupAria: 'Choose hero skill cut-scene mode',

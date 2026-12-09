@@ -3,15 +3,17 @@ import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import type { Group, Mesh } from 'three'
 import { getCopy, pickLocalized } from '../game/i18n.ts'
-import type { Language } from '../game/settings.ts'
+import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { CombatUnitSnapshot, TroopClass } from '../game/types.ts'
+import { computeLodFlankerCount, getLodProfile } from './lod.ts'
+import type { LodProfile } from './lod.ts'
 
 export interface ActivePopup {
   text: string
   tone: 'damage' | 'crit' | 'heal' | 'status'
 }
 
-interface TroopSquad3DProps {
+export interface TroopSquad3DProps {
   unit: CombatUnitSnapshot
   position: [number, number, number]
   isActor: boolean
@@ -19,6 +21,7 @@ interface TroopSquad3DProps {
   isHit: boolean
   showPlate?: boolean
   popup?: ActivePopup
+  graphics?: GraphicsQuality
   language?: Language
 }
 
@@ -28,63 +31,83 @@ function ChibiSoldier({
   scale,
   isCommander,
   factionColor,
+  lod,
 }: {
   troopClass: TroopClass
   pos: [number, number, number]
   scale: number
   isCommander: boolean
   factionColor: string
+  lod: LodProfile
 }) {
+  const primaryShadow = isCommander || lod.castShadowsOnProps
+  const detailShadow = lod.castShadowsOnProps
+
   if (troopClass === 'cavalry') {
     return (
       <group position={pos} scale={[scale, scale, scale]}>
         {/* Chestnut warhorse */}
-        <mesh castShadow position={[0, 0.28, 0]}>
+        <mesh castShadow={primaryShadow} position={[0, 0.28, 0]}>
           <boxGeometry args={[0.38, 0.2, 0.16]} />
           <meshStandardMaterial color="#7d4728" roughness={0.82} />
         </mesh>
-        <mesh castShadow position={[0.16, 0.39, 0]} rotation={[0, 0, -0.35]}>
+        <mesh castShadow={primaryShadow} position={[0.16, 0.39, 0]} rotation={[0, 0, -0.35]}>
           <boxGeometry args={[0.14, 0.2, 0.12]} />
           <meshStandardMaterial color="#7d4728" roughness={0.82} />
         </mesh>
-        {/* Horse legs */}
-        {[
-          [-0.12, 0.12, -0.05],
-          [-0.12, 0.12, 0.05],
-          [0.12, 0.12, -0.05],
-          [0.12, 0.12, 0.05],
-        ].map(([lx, ly, lz], i) => (
-          <mesh key={i} castShadow position={[lx, ly, lz]}>
-            <boxGeometry args={[0.05, 0.22, 0.05]} />
-            <meshStandardMaterial color="#5c331b" roughness={0.85} />
-          </mesh>
-        ))}
+        {/* Horse legs (4 individual legs on High/Medium, 2 consolidated blocks on Low) */}
+        {lod.showSoldierAccents
+          ? [
+              [-0.12, 0.12, -0.05],
+              [-0.12, 0.12, 0.05],
+              [0.12, 0.12, -0.05],
+              [0.12, 0.12, 0.05],
+            ].map(([lx, ly, lz], i) => (
+              <mesh key={i} castShadow={detailShadow} position={[lx, ly, lz]}>
+                <boxGeometry args={[0.05, 0.22, 0.05]} />
+                <meshStandardMaterial color="#5c331b" roughness={0.85} />
+              </mesh>
+            ))
+          : [
+              [-0.12, 0.12, 0],
+              [0.12, 0.12, 0],
+            ].map(([lx, ly, lz], i) => (
+              <mesh key={i} position={[lx, ly, lz]}>
+                <boxGeometry args={[0.055, 0.22, 0.14]} />
+                <meshStandardMaterial color="#5c331b" roughness={0.85} />
+              </mesh>
+            ))}
         {/* Saddle blanket */}
-        <mesh position={[0, 0.36, 0]}>
-          <boxGeometry args={[0.18, 0.08, 0.18]} />
-          <meshStandardMaterial color={factionColor} roughness={0.75} />
-        </mesh>
+        {lod.showSoldierAccents && (
+          <mesh position={[0, 0.36, 0]}>
+            <boxGeometry args={[0.18, 0.08, 0.18]} />
+            <meshStandardMaterial color={factionColor} roughness={0.75} />
+          </mesh>
+        )}
         {/* Bronze-gold armored rider */}
-        <mesh castShadow position={[0, 0.52, 0]}>
-          <cylinderGeometry args={[0.08, 0.1, 0.24, 8]} />
+        <mesh castShadow={primaryShadow} position={[0, 0.52, 0]}>
+          <cylinderGeometry args={[0.08, 0.1, 0.24, lod.cylinderSegments]} />
           <meshStandardMaterial color="#b98234" roughness={0.55} metalness={0.25} />
         </mesh>
-        <mesh castShadow position={[0, 0.69, 0]}>
-          <sphereGeometry args={[0.08, 10, 10]} />
+        <mesh castShadow={primaryShadow} position={[0, 0.69, 0]}>
+          <sphereGeometry args={[0.08, lod.sphereSegments, lod.sphereSegments]} />
           <meshStandardMaterial color="#ecc9a8" roughness={0.75} />
         </mesh>
-        <mesh castShadow position={[0, 0.74, 0]}>
-          <coneGeometry args={[0.09, 0.1, 8]} />
+        <mesh castShadow={detailShadow} position={[0, 0.74, 0]}>
+          <coneGeometry args={[0.09, 0.1, lod.cylinderSegments]} />
           <meshStandardMaterial color="#d49a3a" metalness={0.45} roughness={0.4} />
         </mesh>
         {/* Raised sabre */}
-        <mesh castShadow position={[0.16, 0.72, 0.09]} rotation={[0, 0, -0.4]}>
+        <mesh castShadow={detailShadow} position={[0.16, 0.72, 0.09]} rotation={[0, 0, -0.4]}>
           <boxGeometry args={[0.035, 0.34, 0.025]} />
           <meshStandardMaterial color="#dce4eb" metalness={0.7} roughness={0.28} />
         </mesh>
       </group>
     )
   }
+
+  const thinSegments = Math.max(4, Math.floor(lod.cylinderSegments * 0.55))
+  const bowTubularSegments = Math.max(4, Math.floor(lod.sphereSegments * 0.5))
 
   const bodyColor =
     troopClass === 'infantry'
@@ -101,29 +124,31 @@ function ChibiSoldier({
   return (
     <group position={pos} scale={[scale, scale, scale]}>
       {/* Torso */}
-      <mesh castShadow position={[0, 0.24, 0]}>
-        <cylinderGeometry args={[0.095, 0.125, 0.34, 8]} />
+      <mesh castShadow={primaryShadow} position={[0, 0.24, 0]}>
+        <cylinderGeometry args={[0.095, 0.125, 0.34, lod.cylinderSegments]} />
         <meshStandardMaterial color={bodyColor} roughness={0.72} />
       </mesh>
       {/* Sash / armor trim */}
-      <mesh position={[0, 0.24, 0]}>
-        <cylinderGeometry args={[0.11, 0.115, 0.1, 8]} />
-        <meshStandardMaterial color={trimColor} roughness={0.7} />
-      </mesh>
+      {lod.showSoldierAccents && (
+        <mesh position={[0, 0.24, 0]}>
+          <cylinderGeometry args={[0.11, 0.115, 0.1, lod.cylinderSegments]} />
+          <meshStandardMaterial color={trimColor} roughness={0.7} />
+        </mesh>
+      )}
       {/* Head */}
-      <mesh castShadow position={[0, 0.47, 0]}>
-        <sphereGeometry args={[0.088, 10, 10]} />
+      <mesh castShadow={primaryShadow} position={[0, 0.47, 0]}>
+        <sphereGeometry args={[0.088, lod.sphereSegments, lod.sphereSegments]} />
         <meshStandardMaterial color="#ecc9a8" roughness={0.75} />
       </mesh>
       {/* Helmet / Hat */}
       {troopClass === 'strategist' ? (
-        <mesh castShadow position={[0, 0.55, 0]}>
+        <mesh castShadow={detailShadow} position={[0, 0.55, 0]}>
           <boxGeometry args={[0.18, 0.08, 0.14]} />
           <meshStandardMaterial color="#232a32" roughness={0.75} />
         </mesh>
       ) : (
-        <mesh castShadow position={[0, 0.53, 0]}>
-          <coneGeometry args={[0.1, 0.11, 8]} />
+        <mesh castShadow={detailShadow} position={[0, 0.53, 0]}>
+          <coneGeometry args={[0.1, 0.11, lod.cylinderSegments]} />
           <meshStandardMaterial
             color={troopClass === 'archer' ? '#2f633a' : '#737f8c'}
             metalness={troopClass === 'archer' ? 0.1 : 0.4}
@@ -131,7 +156,7 @@ function ChibiSoldier({
           />
         </mesh>
       )}
-      {isCommander && troopClass !== 'strategist' && (
+      {isCommander && troopClass !== 'strategist' && lod.showSoldierAccents && (
         <mesh position={[-0.04, 0.62, 0]} rotation={[0, 0, 0.4]}>
           <boxGeometry args={[0.03, 0.12, 0.03]} />
           <meshStandardMaterial color={factionColor} roughness={0.7} />
@@ -141,12 +166,16 @@ function ChibiSoldier({
       {/* Class-specific weapon silhouette */}
       {troopClass === 'infantry' && (
         <>
-          <mesh castShadow position={[0.14, 0.34, 0.06]} rotation={[0, 0, -0.45]}>
+          <mesh castShadow={detailShadow} position={[0.14, 0.34, 0.06]} rotation={[0, 0, -0.45]}>
             <boxGeometry args={[0.04, 0.28, 0.03]} />
             <meshStandardMaterial color="#d8e0e8" metalness={0.65} roughness={0.3} />
           </mesh>
-          <mesh castShadow position={[0.08, 0.24, -0.11]} rotation={[0, Math.PI / 2, 0]}>
-            <cylinderGeometry args={[0.11, 0.11, 0.04, 12]} />
+          <mesh
+            castShadow={detailShadow}
+            position={[0.08, 0.24, -0.11]}
+            rotation={[0, Math.PI / 2, 0]}
+          >
+            <cylinderGeometry args={[0.11, 0.11, 0.04, lod.cylinderSegments]} />
             <meshStandardMaterial color="#a63127" roughness={0.68} />
           </mesh>
         </>
@@ -154,8 +183,8 @@ function ChibiSoldier({
 
       {troopClass === 'spearman' && (
         <group position={[0.12, 0.38, 0.06]} rotation={[0, 0, -0.55]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.016, 0.016, 0.58, 6]} />
+          <mesh castShadow={detailShadow}>
+            <cylinderGeometry args={[0.016, 0.016, 0.58, thinSegments]} />
             <meshStandardMaterial color="#6e4a29" roughness={0.85} />
           </mesh>
           <mesh position={[0, 0.32, 0]}>
@@ -167,20 +196,28 @@ function ChibiSoldier({
 
       {troopClass === 'archer' && (
         <>
-          <mesh castShadow position={[0.12, 0.28, 0.04]} rotation={[0, 0, Math.PI / 2]}>
-            <torusGeometry args={[0.13, 0.016, 6, 12, Math.PI]} />
+          <mesh
+            castShadow={detailShadow}
+            position={[0.12, 0.28, 0.04]}
+            rotation={[0, 0, Math.PI / 2]}
+          >
+            <torusGeometry
+              args={[0.13, 0.016, bowTubularSegments, lod.cylinderSegments, Math.PI]}
+            />
             <meshStandardMaterial color="#7d4f28" roughness={0.8} />
           </mesh>
-          <mesh position={[-0.1, 0.3, 0]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.18, 6]} />
-            <meshStandardMaterial color="#694322" roughness={0.85} />
-          </mesh>
+          {lod.showSoldierAccents && (
+            <mesh position={[-0.1, 0.3, 0]}>
+              <cylinderGeometry args={[0.03, 0.03, 0.18, thinSegments]} />
+              <meshStandardMaterial color="#694322" roughness={0.85} />
+            </mesh>
+          )}
         </>
       )}
 
       {troopClass === 'strategist' && (
-        <mesh castShadow position={[0.13, 0.32, 0.08]} rotation={[0.2, 0, -0.4]}>
-          <coneGeometry args={[0.1, 0.14, 5]} />
+        <mesh castShadow={detailShadow} position={[0.13, 0.32, 0.08]} rotation={[0.2, 0, -0.4]}>
+          <coneGeometry args={[0.1, 0.14, thinSegments]} />
           <meshStandardMaterial color="#f5f7fa" roughness={0.5} />
         </mesh>
       )}
@@ -196,15 +233,18 @@ export function TroopSquad3D({
   isHit,
   showPlate = true,
   popup,
+  graphics = 'high',
   language = 'vi',
 }: TroopSquad3DProps) {
   const copy = getCopy(language)
+  const lod = getLodProfile(graphics)
   const squadRef = useRef<Group>(null)
   const auraRef = useRef<Mesh>(null)
   const flagRef = useRef<Mesh>(null)
   const isAlive = unit.troops > 0
   const facingDir = unit.side === 'player' ? 1 : -1
   const factionColor = unit.side === 'player' ? '#b82b24' : '#2a68b3'
+  const poleSegments = Math.max(4, Math.floor(lod.cylinderSegments * 0.55))
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
@@ -235,7 +275,7 @@ export function TroopSquad3D({
   })
 
   const troopRatio = Math.max(0, unit.troops / Math.max(1, unit.maxTroops))
-  const flankerCount = isAlive ? Math.max(0, Math.ceil(troopRatio * 4)) : 0
+  const flankerCount = computeLodFlankerCount(troopRatio, isAlive, graphics)
   const flankerOffsets: Array<[number, number, number]> = [
     [-0.36, 0, -0.34],
     [-0.36, 0, 0.34],
@@ -277,7 +317,7 @@ export function TroopSquad3D({
       {/* Active turn golden ring */}
       {isActor && isAlive && (
         <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.62, 0.72, 28]} />
+          <ringGeometry args={[0.62, 0.72, lod.ringSegments]} />
           <meshBasicMaterial color="#f0c45d" />
         </mesh>
       )}
@@ -286,11 +326,11 @@ export function TroopSquad3D({
       {isSkillCasting && isAlive && (
         <group>
           <mesh position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.5, 0.85, 32]} />
+            <ringGeometry args={[0.5, 0.85, lod.ringSegments]} />
             <meshBasicMaterial color={skillAuraColor} transparent opacity={0.78} />
           </mesh>
           <mesh ref={auraRef} position={[0, 1.05, 0]}>
-            <cylinderGeometry args={[0.56, 0.76, 2.05, 16, 1, true]} />
+            <cylinderGeometry args={[0.56, 0.76, 2.05, lod.cylinderSegments, 1, true]} />
             <meshBasicMaterial color={skillAuraColor} transparent opacity={0.44} />
           </mesh>
         </group>
@@ -299,17 +339,19 @@ export function TroopSquad3D({
       {/* Animated Squad Miniature Group */}
       {isAlive && (
         <group ref={squadRef} rotation={[0, unit.side === 'player' ? 0 : Math.PI, 0]}>
-          {/* Faction Pennant Flag */}
-          <group position={[-0.45, 0.08, -0.45]}>
-            <mesh castShadow position={[0, 0.55, 0]}>
-              <cylinderGeometry args={[0.02, 0.024, 1.1, 6]} />
-              <meshStandardMaterial color="#593c23" roughness={0.85} />
-            </mesh>
-            <mesh ref={flagRef} castShadow position={[0.14, 0.92, 0]}>
-              <boxGeometry args={[0.26, 0.22, 0.02]} />
-              <meshStandardMaterial color={factionColor} roughness={0.75} />
-            </mesh>
-          </group>
+          {/* Faction Pennant Flag (High LOD) */}
+          {lod.showBuildingFineProps && (
+            <group position={[-0.45, 0.08, -0.45]}>
+              <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.55, 0]}>
+                <cylinderGeometry args={[0.02, 0.024, 1.1, poleSegments]} />
+                <meshStandardMaterial color="#593c23" roughness={0.85} />
+              </mesh>
+              <mesh ref={flagRef} castShadow={lod.castShadowsOnProps} position={[0.14, 0.92, 0]}>
+                <boxGeometry args={[0.26, 0.22, 0.02]} />
+                <meshStandardMaterial color={factionColor} roughness={0.75} />
+              </mesh>
+            </group>
+          )}
 
           {/* Lead Commander */}
           <ChibiSoldier
@@ -318,6 +360,7 @@ export function TroopSquad3D({
             scale={unit.isBoss ? 1.38 : 1.14}
             isCommander
             factionColor={factionColor}
+            lod={lod}
           />
 
           {/* Flanker Soldiers */}
@@ -329,6 +372,7 @@ export function TroopSquad3D({
               scale={0.86}
               isCommander={false}
               factionColor={factionColor}
+              lod={lod}
             />
           ))}
         </group>

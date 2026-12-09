@@ -1,5 +1,7 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three'
+import type { GraphicsQuality } from '../game/settings.ts'
 import type { Season } from '../game/types.ts'
+import { getLodProfile } from './lod.ts'
 
 export interface ProceduralTextureSet {
   cobaltRoof: CanvasTexture
@@ -11,7 +13,7 @@ export interface ProceduralTextureSet {
   meadowNoise: CanvasTexture
 }
 
-let cachedTextures: ProceduralTextureSet | null = null
+const cachedTexturesByQuality = new Map<GraphicsQuality, ProceduralTextureSet>()
 const cachedSkyTextures = new Map<string, CanvasTexture>()
 
 function makeCanvasTexture(
@@ -44,60 +46,113 @@ function drawTilePattern(
   base: string,
   ribLight: string,
   ribDark: string,
+  ridgeHighlight: string,
 ): void {
+  const isHigh = w >= 256
+  const scale = w / 128
   ctx.fillStyle = base
   ctx.fillRect(0, 0, w, h)
   const cols = 8
   const rows = 8
   const colW = w / cols
   const rowH = h / rows
+  const seamH = Math.round(3 * scale)
 
   for (let y = 0; y < rows; y++) {
+    const rowY = y * rowH
     ctx.fillStyle = ribDark
-    ctx.fillRect(0, y * rowH, w, 3)
+    ctx.fillRect(0, rowY, w, seamH)
+
+    if (isHigh) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+      ctx.fillRect(0, rowY + seamH, w, 2)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.06)'
+      ctx.fillRect(0, rowY + rowH - 2, w, 2)
+    }
+
     for (let x = 0; x < cols; x++) {
+      const ribX = x * colW + 2 * scale
+      const ribY = rowY + seamH
+      const ribW = 4 * scale
+      const ribH = rowH - 4 * scale
       ctx.fillStyle = ribLight
-      ctx.fillRect(x * colW + 2, y * rowH + 3, 4, rowH - 4)
+      ctx.fillRect(ribX, ribY, ribW, ribH)
+
+      if (isHigh) {
+        ctx.fillStyle = ridgeHighlight
+        ctx.fillRect(ribX + 2, ribY + 2, 3, Math.max(2, ribH - 4))
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.06)'
+        ctx.fillRect(ribX + ribW, ribY, 2, ribH)
+      }
     }
   }
 }
 
-export function getProceduralTextures(): ProceduralTextureSet | null {
+export function getProceduralTextures(
+  quality: GraphicsQuality = 'high',
+): ProceduralTextureSet | null {
   if (typeof document === 'undefined') return null
-  if (cachedTextures) return cachedTextures
+  const lod = getLodProfile(quality)
+  if (lod.textureSize === 0) return null
+
+  const cached = cachedTexturesByQuality.get(quality)
+  if (cached) return cached
+
+  const size = lod.textureSize
+  const isHigh = size >= 256
+  const scale = size / 128
 
   const cobaltRoof = makeCanvasTexture(
-    128,
-    128,
-    (ctx, w, h) => drawTilePattern(ctx, w, h, '#ffffff', '#e6effa', '#adc4e0'),
+    size,
+    size,
+    (ctx, w, h) => drawTilePattern(ctx, w, h, '#ffffff', '#e6effa', '#adc4e0', '#ffffff'),
     2,
     2,
   )
 
   const ochreRoof = makeCanvasTexture(
-    128,
-    128,
-    (ctx, w, h) => drawTilePattern(ctx, w, h, '#ffffff', '#f5ead2', '#cfb78c'),
+    size,
+    size,
+    (ctx, w, h) => drawTilePattern(ctx, w, h, '#ffffff', '#f5ead2', '#cfb78c', '#fffaf0'),
     2,
     2,
   )
 
   const stoneMasonry = makeCanvasTexture(
-    128,
-    128,
+    size,
+    size,
     (ctx, w, h) => {
       ctx.fillStyle = '#f2efe9'
       ctx.fillRect(0, 0, w, h)
       const rows = 4
       const rowH = h / rows
+      const mortarW = Math.round(3 * scale)
       for (let r = 0; r < rows; r++) {
         const y = r * rowH
-        ctx.fillStyle = '#d3cdc2'
-        ctx.fillRect(0, y, w, 3)
         const offset = (r % 2) * (w / 4)
+
+        if (isHigh) {
+          for (let c = 0; c < 2; c++) {
+            const bx = (c * (w / 2) + offset) % w
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#f6f3ee' : '#ebe6dc'
+            ctx.fillRect(bx + mortarW, y + mortarW, w / 2 - mortarW * 2, rowH - mortarW * 2)
+            ctx.fillStyle = '#fcfbf8'
+            ctx.fillRect(bx + mortarW, y + mortarW, w / 2 - mortarW * 2, 2)
+            ctx.fillRect(bx + mortarW, y + mortarW, 2, rowH - mortarW * 2)
+          }
+          for (let g = 0; g < 14; g++) {
+            const gx = ((r * 73 + g * 43) % (w - 8)) + 4
+            const gy = y + ((g * 29) % Math.max(4, Math.floor(rowH - 8))) + 4
+            ctx.fillStyle = 'rgba(176, 168, 155, 0.28)'
+            ctx.fillRect(gx, gy, 3, 2)
+          }
+        }
+
+        ctx.fillStyle = isHigh ? '#c8c0b3' : '#d3cdc2'
+        ctx.fillRect(0, y, w, mortarW)
         for (let c = 0; c < 3; c++) {
           const x = (c * (w / 2) + offset) % w
-          ctx.fillRect(x, y, 3, rowH)
+          ctx.fillRect(x, y, mortarW, rowH)
         }
       }
     },
@@ -106,32 +161,72 @@ export function getProceduralTextures(): ProceduralTextureSet | null {
   )
 
   const crimsonWood = makeCanvasTexture(
-    128,
-    128,
+    size,
+    size,
     (ctx, w, h) => {
       ctx.fillStyle = '#f4ecea'
       ctx.fillRect(0, 0, w, h)
-      for (let x = 0; x < w; x += 16) {
-        ctx.fillStyle = x % 32 === 0 ? '#dcc4be' : '#eadad6'
-        ctx.fillRect(x, 0, 3, h)
+      const step = 16 * scale
+      const seamW = Math.round(3 * scale)
+
+      if (isHigh) {
+        for (let gx = 4; gx < w; gx += 7) {
+          ctx.fillStyle = gx % 2 === 0 ? 'rgba(206, 178, 172, 0.3)' : 'rgba(255, 250, 248, 0.35)'
+          ctx.fillRect(gx, 12, 2, h - 24)
+        }
       }
+
+      for (let x = 0; x < w; x += step) {
+        ctx.fillStyle = x % (step * 2) === 0 ? '#dcc4be' : '#eadad6'
+        ctx.fillRect(x, 0, seamW, h)
+        if (isHigh && x % (step * 2) === 0) {
+          ctx.fillStyle = '#fdf9f8'
+          ctx.fillRect(x + seamW, 0, 2, h)
+        }
+      }
+
+      const trimH = Math.round(6 * scale)
       ctx.fillStyle = '#d6bab4'
-      ctx.fillRect(0, 0, w, 6)
-      ctx.fillRect(0, h - 6, w, 6)
+      ctx.fillRect(0, 0, w, trimH)
+      ctx.fillRect(0, h - trimH, w, trimH)
+      if (isHigh) {
+        ctx.fillStyle = '#ebdfd3'
+        ctx.fillRect(0, trimH, w, 2)
+        ctx.fillRect(0, h - trimH - 2, w, 2)
+      }
     },
     2,
     1,
   )
 
   const timberPlank = makeCanvasTexture(
-    128,
-    128,
+    size,
+    size,
     (ctx, w, h) => {
       ctx.fillStyle = '#f0e7db'
       ctx.fillRect(0, 0, w, h)
-      for (let y = 0; y < h; y += 24) {
+      const stepY = 24 * scale
+      const seamH = Math.round(3 * scale)
+
+      if (isHigh) {
+        for (let gy = 5; gy < h; gy += 6) {
+          ctx.fillStyle = gy % 12 === 5 ? 'rgba(186, 163, 134, 0.25)' : 'rgba(252, 248, 241, 0.35)'
+          ctx.fillRect(0, gy, w, 2)
+        }
+      }
+
+      let rowIdx = 0
+      for (let y = 0; y < h; y += stepY) {
         ctx.fillStyle = '#cbb79f'
-        ctx.fillRect(0, y, w, 3)
+        ctx.fillRect(0, y, w, seamH)
+        if (isHigh) {
+          ctx.fillStyle = '#faf5ed'
+          ctx.fillRect(0, y + seamH, w, 2)
+          const buttX = ((rowIdx * 97 + 44) % (w - 16)) + 8
+          ctx.fillStyle = '#d4c1aa'
+          ctx.fillRect(buttX, y, 2, stepY)
+        }
+        rowIdx += 1
       }
     },
     2,
@@ -139,19 +234,42 @@ export function getProceduralTextures(): ProceduralTextureSet | null {
   )
 
   const waterRipple = makeCanvasTexture(
-    128,
-    128,
+    size,
+    size,
     (ctx, w, h) => {
       ctx.fillStyle = '#e6fafd'
       ctx.fillRect(0, 0, w, h)
+      const waveCount = 4
+      const stepY = h / waveCount
+
       ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = 3
-      for (let y = 14; y < h; y += 28) {
+      ctx.lineWidth = Math.round(3 * scale)
+      for (let i = 0; i < waveCount; i++) {
+        const y = stepY * 0.5 + i * stepY
         ctx.beginPath()
         ctx.moveTo(0, y)
-        ctx.quadraticCurveTo(w * 0.25, y - 6, w * 0.5, y)
-        ctx.quadraticCurveTo(w * 0.75, y + 6, w, y)
+        ctx.quadraticCurveTo(w * 0.25, y - 6 * scale, w * 0.5, y)
+        ctx.quadraticCurveTo(w * 0.75, y + 6 * scale, w, y)
         ctx.stroke()
+      }
+
+      if (isHigh) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)'
+        ctx.lineWidth = 2
+        for (let i = 0; i < waveCount; i++) {
+          const y = i * stepY + 6
+          ctx.beginPath()
+          ctx.moveTo(0, y)
+          ctx.quadraticCurveTo(w * 0.25, y + 7, w * 0.5, y)
+          ctx.quadraticCurveTo(w * 0.75, y - 7, w, y)
+          ctx.stroke()
+        }
+        for (let s = 0; s < 24; s++) {
+          const sx = (s * 59) % w
+          const sy = (s * 83) % h
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'
+          ctx.fillRect(sx, sy, 4, 2)
+        }
       }
     },
     2,
@@ -159,23 +277,36 @@ export function getProceduralTextures(): ProceduralTextureSet | null {
   )
 
   const meadowNoise = makeCanvasTexture(
-    128,
-    128,
+    size,
+    size,
     (ctx, w, h) => {
       ctx.fillStyle = '#f6f8f3'
       ctx.fillRect(0, 0, w, h)
-      for (let i = 0; i < 160; i++) {
+      const dotCount = isHigh ? 460 : 160
+      for (let i = 0; i < dotCount; i++) {
         const x = (i * 53) % w
         const y = (i * 97) % h
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(205,215,195,0.45)'
-        ctx.fillRect(x, y, 4, 4)
+        if (isHigh) {
+          ctx.fillStyle =
+            i % 3 === 0
+              ? 'rgba(255, 255, 255, 0.48)'
+              : i % 3 === 1
+                ? 'rgba(202, 214, 190, 0.48)'
+                : 'rgba(222, 232, 210, 0.42)'
+          const bw = i % 4 === 0 ? 2 : 4
+          const bh = i % 4 === 0 ? 6 : 4
+          ctx.fillRect(x, y, bw, bh)
+        } else {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(205,215,195,0.45)'
+          ctx.fillRect(x, y, 4, 4)
+        }
       }
     },
     6,
     6,
   )
 
-  cachedTextures = {
+  const textureSet: ProceduralTextureSet = {
     cobaltRoof,
     ochreRoof,
     stoneMasonry,
@@ -184,7 +315,8 @@ export function getProceduralTextures(): ProceduralTextureSet | null {
     waterRipple,
     meadowNoise,
   }
-  return cachedTextures
+  cachedTexturesByQuality.set(quality, textureSet)
+  return textureSet
 }
 
 const SKY_STOPS: Record<Season | 'battle', [string, string, string]> = {
@@ -221,8 +353,9 @@ export function getSeasonSkyTexture(key: Season | 'battle'): CanvasTexture | nul
 }
 
 export function advanceWaterTextureOffset(deltaY: number, deltaX = 0): void {
-  if (!cachedTextures) return
-  const nextX = (cachedTextures.waterRipple.offset.x + deltaX) % 1
-  const nextY = (cachedTextures.waterRipple.offset.y + deltaY) % 1
-  cachedTextures.waterRipple.offset.set(nextX, nextY)
+  for (const texSet of cachedTexturesByQuality.values()) {
+    const nextX = (texSet.waterRipple.offset.x + deltaX) % 1
+    const nextY = (texSet.waterRipple.offset.y + deltaY) % 1
+    texSet.waterRipple.offset.set(nextX, nextY)
+  }
 }
