@@ -250,6 +250,7 @@ export function BattleArenaScene({
   const { camera } = useThree()
   const waterfallRef = useRef<Mesh>(null)
   const cutsceneStartRef = useRef<number | null>(null)
+  const recoveringCutsceneCamRef = useRef(false)
   const shakeRemainingRef = useRef(0)
   const lastShakeSeqRef = useRef(impactShakeSeq)
 
@@ -277,7 +278,12 @@ export function BattleArenaScene({
   }, [camera])
 
   useEffect(() => {
-    cutsceneStartRef.current = activeCutscene ? -1 : null
+    if (activeCutscene) {
+      cutsceneStartRef.current = -1
+      recoveringCutsceneCamRef.current = true
+    } else {
+      cutsceneStartRef.current = null
+    }
   }, [activeCutscene])
 
   useEffect(() => {
@@ -343,11 +349,24 @@ export function BattleArenaScene({
         const lerpStep = Math.min(1, delta * 6.5)
         camera.position.lerp(desiredCamVec, lerpStep)
         controlsRef.current.target.lerp(desiredTargetVec, lerpStep)
-        controlsRef.current.update()
+        camera.lookAt(controlsRef.current.target)
       } else {
         const lerpStep = Math.min(1, delta * 5.8)
         camera.position.lerp(defaultCamVec, lerpStep)
         controlsRef.current.target.lerp(defaultTargetVec, lerpStep)
+
+        if (recoveringCutsceneCamRef.current) {
+          camera.lookAt(controlsRef.current.target)
+          if (
+            camera.position.distanceTo(defaultCamVec) < 0.35 &&
+            controlsRef.current.target.distanceTo(defaultTargetVec) < 0.15
+          ) {
+            recoveringCutsceneCamRef.current = false
+            controlsRef.current.update()
+          }
+        } else {
+          controlsRef.current.update()
+        }
 
         if (shakeRemainingRef.current > 0) {
           shakeRemainingRef.current = Math.max(0, shakeRemainingRef.current - delta)
@@ -356,7 +375,6 @@ export function BattleArenaScene({
           shakeOffsetVec.set(Math.sin(t * 62) * mag, Math.cos(t * 51) * mag * 0.7, 0)
           camera.position.add(shakeOffsetVec)
         }
-        controlsRef.current.update()
       }
     }
   })
@@ -620,7 +638,6 @@ export function BattleArenaScene({
       <OrbitControls
         ref={controlsRef}
         makeDefault
-        target={DEFAULT_BATTLE_TARGET}
         enablePan={false}
         enabled={!activeCutscene}
         minDistance={8.5}

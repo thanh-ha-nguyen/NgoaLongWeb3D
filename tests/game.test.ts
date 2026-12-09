@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { simulateBattle } from '../src/game/combatEngine.ts'
 import {
+  buildEnemyCombatUnits,
+  buildPlayerCombatUnits,
+  simulateBattle,
+} from '../src/game/combatEngine.ts'
+import {
+  ALL_STAGES,
   CAMPAIGN_MAPS,
   GENERALS,
   TROOP_COUNTER_MATRIX,
@@ -17,10 +22,17 @@ import {
   pickLocalized,
 } from '../src/game/i18n.ts'
 import { DEFAULT_SETTINGS, GRAPHICS_PRESETS } from '../src/game/settings.ts'
-import type { BattleEvent, CombatUnitSnapshot } from '../src/game/types.ts'
+import type {
+  BattleEvent,
+  CampaignStageDef,
+  CombatUnitSnapshot,
+  FactionId,
+} from '../src/game/types.ts'
 import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
+  FACTION_CUTSCENE_THEMES,
   SKILL_CUTSCENE_STYLES,
+  buildHeroCutsceneEmblem,
   pickNextCutsceneStyle,
   shouldPlayCutscene,
 } from '../src/scene/skillCutscenes.ts'
@@ -386,4 +398,212 @@ test('settings lodBadge returns distinct strictly monolingual strings for vi and
       assert.ok(enBadge.includes(String(lod.textureSize)))
     }
   }
+})
+
+test('buildPlayerCombatUnits propagates template faction onto CombatUnitSnapshot', () => {
+  const initial = createInitialState()
+  const starterUnits = buildPlayerCombatUnits(initial)
+  assert.equal(starterUnits.length, 3)
+  for (const unit of starterUnits) {
+    assert.equal(unit.faction, 'shu')
+  }
+
+  // Recruit a Wei officer (Trương Liêu) and Qun officer (Lữ Bố) and deploy them
+  const deployedState = {
+    ...initial,
+    generals: {
+      ...initial.generals,
+      'truong-lieu': {
+        id: 'truong-lieu',
+        level: 26,
+        exp: 0,
+        currentTroops: 1200,
+        equipment: {},
+      },
+      'lu-bo': {
+        id: 'lu-bo',
+        level: 28,
+        exp: 0,
+        currentTroops: 1500,
+        equipment: {},
+      },
+    },
+    formationAssignments: {
+      ...initial.formationAssignments,
+      [initial.activeFormationId]: {
+        0: 'quan-binh',
+        3: 'truong-lieu',
+        7: 'lu-bo',
+      },
+    },
+  }
+
+  const mixedUnits = buildPlayerCombatUnits(deployedState)
+  const byId = new Map(mixedUnits.map((u) => [u.generalId, u]))
+  assert.equal(byId.get('quan-binh')?.faction, 'shu')
+  assert.equal(byId.get('truong-lieu')?.faction, 'wei')
+  assert.equal(byId.get('lu-bo')?.faction, 'qun')
+})
+
+test('buildEnemyCombatUnits propagates stage factions including Wei for Zhang Liao in hl-3 and fallbacks', () => {
+  const kd1Units = buildEnemyCombatUnits(ALL_STAGES['kd-1'])
+  assert.ok(kd1Units.length > 0)
+  for (const unit of kd1Units) {
+    assert.equal(unit.faction, 'qun')
+  }
+
+  const hl3Units = buildEnemyCombatUnits(ALL_STAGES['hl-3'])
+  const hl3ById = new Map(hl3Units.map((u) => [u.generalId, u]))
+  assert.equal(hl3ById.get('hl-3-a')?.faction, 'qun')
+  assert.equal(hl3ById.get('hl-3-b')?.faction, 'wei')
+  assert.equal(hl3ById.get('hl-3-c')?.faction, 'qun')
+  assert.equal(hl3ById.get('hl-3-d')?.faction, 'qun')
+
+  // Synthetic stage omitting explicit faction uses hl-3-b -> wei and default -> qun
+  const syntheticStage: CampaignStageDef = {
+    ...ALL_STAGES['kd-1'],
+    id: 'synthetic-faction-test',
+    enemies: [
+      { ...ALL_STAGES['kd-1'].enemies[0], id: 'custom-enemy', faction: undefined },
+      { ...ALL_STAGES['hl-3'].enemies[1], id: 'hl-3-b', faction: undefined },
+      { ...ALL_STAGES['kd-1'].enemies[1], id: 'custom-wu', faction: 'wu' },
+    ],
+  }
+  const syntheticUnits = buildEnemyCombatUnits(syntheticStage)
+  const synById = new Map(syntheticUnits.map((u) => [u.generalId, u]))
+  assert.equal(synById.get('custom-enemy')?.faction, 'qun')
+  assert.equal(synById.get('hl-3-b')?.faction, 'wei')
+  assert.equal(synById.get('custom-wu')?.faction, 'wu')
+})
+
+test('FACTION_CUTSCENE_THEMES and buildHeroCutsceneEmblem produce expected crests, variants, boss flags, and monolingual labels', () => {
+  const expectedCrests: Record<FactionId, string> = {
+    shu: 'shu-jade',
+    wei: 'wei-cobalt',
+    wu: 'wu-crimson',
+    qun: 'qun-bronze',
+  }
+
+  for (const faction of ['shu', 'wei', 'wu', 'qun'] as const) {
+    const theme = FACTION_CUTSCENE_THEMES[faction]
+    assert.equal(theme.faction, faction)
+    assert.equal(theme.crestId, expectedCrests[faction])
+    assert.equal(theme.cssClass, `faction-${faction}`)
+    assert.ok(theme.accentColor.startsWith('#'))
+    assert.ok(theme.glowColor.length > 0)
+    assert.ok(theme.badgeBgColor.length > 0)
+    assert.ok(theme.sealBorderColor.startsWith('#'))
+    assert.ok(theme.factionLabelVi.trim().length > 0)
+    assert.ok(theme.factionLabelEn.trim().length > 0)
+    assert.ok(!theme.factionLabelVi.includes('·'))
+    assert.ok(!theme.factionLabelEn.includes('·'))
+
+    const emblem = buildHeroCutsceneEmblem({
+      faction,
+      troopClass: 'cavalry',
+      side: 'player',
+      isBoss: false,
+    })
+    assert.equal(emblem.crestId, expectedCrests[faction])
+    assert.equal(emblem.cssClass, `faction-${faction}`)
+    assert.equal(emblem.isBoss, false)
+    assert.equal(emblem.bossLabelVi, 'Thủ Lĩnh')
+    assert.equal(emblem.bossLabelEn, 'Boss')
+    assert.equal(emblem.calligraphyVariant, 'imperial-seal')
+  }
+
+  // Boss always receives imperial-seal; strategist receives ink-brush
+  const luBuBoss = buildHeroCutsceneEmblem({
+    generalId: 'lu-bo',
+    faction: 'qun',
+    troopClass: 'cavalry',
+    side: 'enemy',
+    isBoss: true,
+  })
+  assert.equal(luBuBoss.isBoss, true)
+  assert.equal(luBuBoss.calligraphyVariant, 'imperial-seal')
+  assert.equal(luBuBoss.crestId, 'qun-bronze')
+
+  const strategistEmblem = buildHeroCutsceneEmblem({
+    generalId: 'gian-ung',
+    troopClass: 'strategist',
+    side: 'player',
+  })
+  assert.equal(strategistEmblem.faction, 'shu')
+  assert.equal(strategistEmblem.crestId, 'shu-jade')
+  assert.equal(strategistEmblem.calligraphyVariant, 'ink-brush')
+
+  // Fallback cases without explicit faction
+  const weiFallback = buildHeroCutsceneEmblem({
+    generalId: 'hl-3-b',
+    troopClass: 'spearman',
+    side: 'enemy',
+  })
+  assert.equal(weiFallback.faction, 'wei')
+  assert.equal(weiFallback.crestId, 'wei-cobalt')
+
+  const playerFallback = buildHeroCutsceneEmblem({
+    troopClass: 'archer',
+    side: 'player',
+  })
+  assert.equal(playerFallback.faction, 'shu')
+  assert.equal(playerFallback.calligraphyVariant, 'ink-brush')
+
+  const enemyFallback = buildHeroCutsceneEmblem({
+    troopClass: 'infantry',
+    side: 'enemy',
+  })
+  assert.equal(enemyFallback.faction, 'qun')
+  assert.equal(enemyFallback.calligraphyVariant, 'banner-crest')
+})
+
+test('UI_COPY battle quick-mute and detailed battle log strings are strictly monolingual and non-empty', () => {
+  const viBattle = getCopy('vi').battle
+  const enBattle = getCopy('en').battle
+
+  const viStrings = [
+    viBattle.muteBtn,
+    viBattle.muteTip,
+    viBattle.unmuteTip,
+    viBattle.detailedLogTitle,
+    viBattle.showLogBtn(12),
+    viBattle.hideLogBtn(12),
+    viBattle.emptyLogText,
+    viBattle.eventSkillTag,
+    viBattle.eventCritTag,
+    viBattle.eventStunTag,
+    viBattle.eventRoundLabel(4),
+  ]
+
+  const enStrings = [
+    enBattle.muteBtn,
+    enBattle.muteTip,
+    enBattle.unmuteTip,
+    enBattle.detailedLogTitle,
+    enBattle.showLogBtn(12),
+    enBattle.hideLogBtn(12),
+    enBattle.emptyLogText,
+    enBattle.eventSkillTag,
+    enBattle.eventCritTag,
+    enBattle.eventStunTag,
+    enBattle.eventRoundLabel(4),
+  ]
+
+  for (let i = 0; i < viStrings.length; i++) {
+    assert.ok(viStrings[i].trim().length > 0)
+    assert.ok(enStrings[i].trim().length > 0)
+    assert.notEqual(viStrings[i], enStrings[i])
+    assert.ok(!viStrings[i].includes('·'))
+    assert.ok(!enStrings[i].includes('·'))
+  }
+
+  assert.ok(viBattle.showLogBtn(7).includes('7'))
+  assert.ok(viBattle.hideLogBtn(7).includes('7'))
+  assert.ok(enBattle.showLogBtn(7).includes('7'))
+  assert.ok(enBattle.hideLogBtn(7).includes('7'))
+  assert.ok(
+    enBattle.showLogBtn(1).includes('1 event') && !enBattle.showLogBtn(1).includes('events'),
+  )
+  assert.ok(viBattle.eventRoundLabel(3).includes('3'))
+  assert.ok(enBattle.eventRoundLabel(3).includes('3'))
 })

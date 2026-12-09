@@ -104,6 +104,7 @@ export default function App() {
   }, [])
 
   const [activeBattle, setActiveBattle] = useState<BattleResult | null>(null)
+  const [battleSessionSeq, setBattleSessionSeq] = useState(0)
   const [eventIndex, setEventIndex] = useState(-1)
   const [battlePhase, setBattlePhase] = useState<'idle' | 'cutscene' | 'impact'>('idle')
   const [cutsceneStyle, setCutsceneStyle] = useState<CutsceneStyleDef | null>(null)
@@ -386,6 +387,7 @@ export default function App() {
       setSettingsOpen(false)
       setOpenBuilding(null)
       setActiveBattle(result)
+      setBattleSessionSeq((prev) => prev + 1)
       setEventIndex(-1)
       setBattlePhase('idle')
       setCutsceneStyle(null)
@@ -426,6 +428,14 @@ export default function App() {
       const nextMode = CUTSCENE_MODE_CYCLE[(idx + 1) % CUTSCENE_MODE_CYCLE.length]
       return { ...prev, cutsceneMode: nextMode }
     })
+  }, [])
+
+  const handleToggleMute = useCallback(() => {
+    soundEngine.unlock()
+    setSettings((prev) => ({
+      ...prev,
+      muted: !prev.muted,
+    }))
   }, [])
 
   const displayedEventIndex = battlePhase === 'cutscene' ? eventIndex - 1 : eventIndex
@@ -479,6 +489,7 @@ export default function App() {
       {activeBattle ? (
         <>
           <BattleHUD
+            key={battleSessionSeq}
             result={activeBattle}
             liveUnits={liveBattleUnits}
             currentEvent={currentBattleEvent}
@@ -487,6 +498,8 @@ export default function App() {
             cutsceneActive={activeCutscene !== null}
             isFinished={isBattleFinished}
             language={settings.language}
+            muted={settings.muted}
+            onToggleMute={handleToggleMute}
             onToggleSpeed={() => {
               soundEngine.playUiClick()
               setBattleSpeed((s) => (s === 1 ? 2 : 1))
@@ -516,12 +529,7 @@ export default function App() {
               setSettingsOpen(false)
               setCampaignOpen(true)
             }}
-            onToggleMute={() =>
-              setSettings((prev) => ({
-                ...prev,
-                muted: !prev.muted,
-              }))
-            }
+            onToggleMute={handleToggleMute}
             onOpenSettings={() => {
               soundEngine.playUiClick()
               setOpenBuilding(null)

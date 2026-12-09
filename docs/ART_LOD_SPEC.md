@@ -98,6 +98,16 @@ Citadel structures decompose into three strict visual strata so even `low` prese
 | **Squad Rings & Skill Aura**          | `40`-seg turn/charge rings, `12`-seg skill aura cylinder                                                                                          | `24`-seg turn/charge rings, `8`-seg skill aura cylinder                                                                 | `12`-seg turn/charge rings, `6`-seg skill aura cylinder                                                               |
 | **`ChannelImpactVfx` & Forest Arena** | Beams/sky pillars, `24–40`-seg rings, `tactic` double shockwave ring, physical slash torus, `canopyDetail=1` dual-canopy `ForestTree`, ~50 spores | Beams/pillars, `24`-seg single impact ring, physical slash torus, `canopyDetail=0` dual-canopy `ForestTree`, ~25 spores | Beams/pillars, `12`-seg single impact ring, simplified slash, `canopyDetail=0` single-canopy `ForestTree`, ~10 spores |
 
+### Hero Skill Cut-Scenes & Faction Heraldry (`skillCutscenes.ts`, `SkillCutsceneOverlay.tsx`, `BattleArenaScene.tsx`)
+
+- **Three Kingdoms Faction Themes (`FACTION_CUTSCENE_THEMES`, `buildHeroCutsceneEmblem`)**:
+  - `shu` (`Thục` / `Shu`): Jade-Emerald (`#44d18c`, `shu-jade` octagonal jade crest)
+  - `wei` (`Ngụy` / `Wei`): Imperial Cobalt (`#5b9dff`, `wei-cobalt` pointed escutcheon crest)
+  - `wu` (`Ngô` / `Wu`): Crimson-Flame (`#ff6a4d`, `wu-crimson` tiger-flame crest)
+  - `qun` (`Quần` / `Warlords`): Amber-Bronze (`#f2b34c`, `qun-bronze` bronze tally crest)
+- **Calligraphy Variants & Boss Flourish**: Deterministic `calligraphyVariant` (`imperial-seal` | `banner-crest` | `ink-brush`) with vector SVG seal geometry (`aria-hidden="true"`), Imperial Crown Boss badge (`isBoss`), and `@media (prefers-reduced-motion: reduce)` / `@media (forced-colors: active)` support across all 3 rotating styles (`imperial-closeup`, `orbit-strike`, `calligraphy-slash`).
+- **3D Cut-Scene Camera Director**: `BattleArenaScene` drives `closeup`, `orbit-track`, and `steady-punch` camera lerps directly via `camera.lookAt` without `OrbitControls` distance/azimuth clamping during cut-scenes and smoothly recovers back to the tactical overview before re-enabling arena bounds.
+
 ---
 
 ## 5. Shadow Casting Rules
