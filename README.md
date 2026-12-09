@@ -2,14 +2,32 @@
 
 [![CI](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/ci.yml)
 
-A 3D Three Kingdoms strategy web game inspired by Ngọa Long VNG, built with Vite, React, TypeScript, and React Three Fiber (Three.js).
+A 3D Three Kingdoms strategy web game inspired by **Ngọa Long VNG** (`https://idngoalong.zing.vn/`), built with Vite, React 19, TypeScript 7, and React Three Fiber (Three.js).
+
+[![NgoaLongWeb3D v0.2.0 Demo](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/v0.2.0/ngoalong-web3d-v0.2.0-preview.gif?raw=true)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/releases/tag/v0.2.0)
+
+> **[v0.2.0 Pre-release](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/releases/tag/v0.2.0)** · **[Watch Full 1280×720 H.264 Showcase (`ngoalong-web3d-v0.2.0-demo.mp4`)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/v0.2.0/ngoalong-web3d-v0.2.0-demo.mp4)**
+
+## Gameplay & Features (`v0.2.0`)
+
+- **4-Season Living 3D Citadel**: Spring cherry blossoms, Summer pollen, Autumn maple leaves, and Winter snowfall with procedural surface textures (roof tiles, masonry, lacquer walls, meadow grass, water ripples), drifting sky clouds, lanterns, chimney smoke, patrolling guards, smooth focus camera glide, and construction upgrade bursts.
+- **6 Interactive Citadel Buildings**:
+  - **Thành Chính (Main Keep)**: Silver tax collection (`Trưng Thu`) and global level-cap hub (`Lv.10 → 20 → 30 → 40` via boss clears).
+  - **Thao Trường (Training Ground)**: Recruit & train generals, manage gear/troop replenishment, and configure 3×3 formations (`8` classic formations).
+  - **Doanh Trại (Barracks)**: Soldier reserves (`Lính Dự Bị`), seasonal militia claims, and squad replenishment.
+  - **Cửa Hiệu (Armory & Shop)**: Buy, enhance (`Cường Hóa`), equip (`6` slots), and sell rarity-tiered gear.
+  - **Phủ Sách Lược (Strategy Hall)**: Upgrade passive battle technologies (`Khoa Kỹ`) and formation tiers.
+  - **Chợ & Kho Lương (Market & Granary)**: Seasonal grain trading across fluctuating market prices.
+- **Turn-Based 3×3 Combat & Hero Skill Cut-scenes**: 5 countering troop classes (`Bộ > Thương > Kỵ > Bộ`, `Thương > Cung 1.5×`, `Quan Văn`), 3 damage channels (`Vật Công`, `Chiến Pháp`, `Mưu Công`) with channel-specific 3D VFX & damped camera shake, and 3 rotating Hero Skill Cut-scene styles at `Sĩ Khí ≥ 100` (`Imperial Close-up`, `Dynamic Orbit Strike`, `Calligraphy Slash`, interruptible via click/`Space`).
+- **Graphics Presets & Procedural Web Audio (`Cài Đặt`)**: Persisted `Cao / Trung Bình / Thấp` graphics quality tiers, configurable cut-scene modes (`All / Allies & Boss / Off`), and a zero-asset synthesized Web Audio SFX & ambience engine with master volume + independent mute controls.
 
 ## Tech Stack
 
-- **Runtime & Build**: Vite + React 19 + TypeScript
+- **Runtime & Build**: Vite 8 + React 19 + TypeScript 7 (`erasableSyntaxOnly`, `verbatimModuleSyntax`)
 - **3D Engine**: Three.js + `@react-three/fiber` + `@react-three/drei`
-- **Package Manager**: `pnpm`
-- **Code Quality**: Oxlint + Prettier + EditorConfig + Husky + lint-staged
+- **Audio & Storage**: Native Web Audio API synthesizer (`src/game/audio.ts`) + browser `localStorage`
+- **Package Manager & Testing**: `pnpm` + Node native test runner (`node --test tests/game.test.ts`)
+- **Code Quality**: Oxlint (`--deny-warnings`) + Prettier + EditorConfig + Husky + lint-staged
 - **Commits & Releases**: Conventional Commits (`commitlint`) + Semantic Versioning (`commit-and-tag-version`)
 
 ## Getting Started
@@ -22,38 +40,27 @@ pnpm dev
 ## Available Scripts
 
 - `pnpm dev` — Start the Vite development server
-- `pnpm build` — Run TypeScript project build and bundle production assets
-- `pnpm typecheck` — Type-check without emitting files
+- `pnpm build` — Run TypeScript build (`tsc -b`) and bundle production assets into `dist/`
+- `pnpm test` — Run unit tests (`node --test tests/game.test.ts`)
+- `pnpm typecheck` — Type-check without emitting files (`tsc -b --noEmit`)
 - `pnpm lint` — Lint the codebase with Oxlint (`--deny-warnings`)
 - `pnpm format` — Format all files with Prettier
 - `pnpm format:check` — Verify formatting without modifying files
-- `pnpm check` — Run typecheck, lint, and format checks together
+- `pnpm check` — Run `typecheck`, `lint`, and `format:check` together
 - `pnpm preview` — Preview the production build locally
-- `pnpm release` — Bump SemVer version, update `CHANGELOG.md`, and create a git tag
+- `pnpm release` — Bump SemVer version, update `CHANGELOG.md`, and create a git tag (under `0.x.y`, use `pnpm exec commit-and-tag-version --release-as X.Y.Z` for minor releases)
 - `pnpm release:dry` — Preview the next semantic version bump without writing changes
+- `pnpm release:first` — Bootstrap initial SemVer changelog/tag
 
-## Workflow Conventions
+## Workflow Conventions & Notes
 
-### Conventional Commits
+- **Quality Gate**: GitHub Actions CI (`.github/workflows/ci.yml`) runs `pnpm test`, `pnpm check`, and `pnpm build` on pushes/PRs to `main`, and `commitlint` on pull requests. Local `.husky/pre-commit` runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck`.
+- **SHA-256 Git Repository**: This repository uses SHA-256 Git objects (`GIT_DEFAULT_HASH: sha256` in CI; pass `--object-format=sha256` when initializing local worktrees/orphan branches).
+- **Release Media Hosting**: Recorded demo `.mp4` and `.gif` showcase assets live on the isolated [`release-media`](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/tree/release-media) orphan branch so `main` stays lightweight.
 
-All commit messages are validated by `commitlint` via the `.husky/commit-msg` hook (and in GitHub Actions CI on pull requests):
+## Documentation & Agent Workflows
 
-- `feat(scene): add barracks upgrade tier` → bumps **minor** (`0.X.0`)
-- `fix(camera): clamp orbit polar angle` → bumps **patch** (`0.0.X`)
-- `feat!: overhaul combat state schema` (or `BREAKING CHANGE:` footer) → bumps **major** (`X.0.0`)
-- `chore`, `docs`, `refactor`, `style`, `test`, `perf`, `build`, `ci`
-
-### Semantic Versioning & Releases
-
-The project starts at `0.1.0` following [SemVer 2.0.0](https://semver.org/). To cut a release:
-
-```bash
-pnpm release:dry   # Preview version bump and changelog
-pnpm release       # Bump package.json, update CHANGELOG.md, commit & tag
-git push --follow-tags origin main
-```
-
-### Code Styling Enforcement
-
-- `.husky/pre-commit` automatically runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck` before every commit.
-- `.editorconfig` and `.prettierrc` define consistent indentation, quotes, line endings, and formatting across editors.
+- **[Architecture Guide](./docs/ARCHITECTURE.md)** — Module breakdown, data flow, combat/progression invariants, and extension registries
+- **[Post-MVP Roadmap](./docs/ROADMAP.md)** — Shipped milestones (`v0.1.0`, `v0.2.0`) and planned `v0.3.0+` enhancements
+- **[Workspace Rules](./AGENTS.md)** — Always-on conventions for contributors and AI agents
+- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`) and demo recording/releasing (`ngoalong-release-and-demo`)

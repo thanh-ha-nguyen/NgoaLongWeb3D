@@ -1,0 +1,85 @@
+# Architecture Overview
+
+NgoaLongWeb3D is structured as a pure TypeScript strategy/combat core (`src/game/`) decoupled from a React Three Fiber 3D renderer (`src/scene/`) and a bilingual Vietnamese/English HUD (`src/components/`).
+
+## High-Level Data Flow
+
+```mermaid
+flowchart LR
+  User["Player Input (Canvas Click / HUD / Keyboard)"] --> App["App.tsx (State & Battle Director)"]
+  App --> Reducer["src/game/gameState.ts (gameReducer)"]
+  Reducer --> Data["src/game/data.ts & types.ts"]
+  Reducer --> Storage["localStorage (Save & Settings)"]
+  App --> Combat["src/game/combatEngine.ts (resolveStageBattle)"]
+  Combat --> App
+  App --> Audio["src/game/audio.ts (ProceduralSoundEngine)"]
+  App --> Citadel["src/scene/CitadelScene.tsx"]
+  App --> Arena["src/scene/BattleArenaScene.tsx"]
+  Citadel --> Textures["src/scene/textures.ts & CitadelAmbience.tsx"]
+  Arena --> Cutscenes["src/scene/skillCutscenes.ts & TroopSquad3D.tsx"]
+  App --> HUD["src/components/* (HUD & Native Dialogs)"]
+```
+
+## Repository Source Map
+
+### Entry & Styling
+
+- [`src/main.tsx`](../src/main.tsx) — React 19 `<StrictMode>` root mount.
+- [`src/App.tsx`](../src/App.tsx) — Top-level state (`gameReducer`, `settings`), audio unlock & scene switching, `dispatchWithFeedback` (SFX, upgrade burst pulses, toasts), and two-phase battle playback (`cutscene` → `impact`, `computePlaybackUnits`, click/`Space` interrupt).
+- [`src/index.css`](../src/index.css) — Jade/bronze/crimson design system, responsive HUD/modal styles, native slider (`--attr-min`/`--attr-max`/`--control-value` with `@supports` fallback) and 44px checkbox rows, floating toasts, and all 3 cut-scene overlay styles + `prefers-reduced-motion`.
+
+### Pure Domain Layer (`src/game/`)
+
+- [`src/game/types.ts`](../src/game/types.ts) — Core types for seasons, buildings, generals, equipment, formations, technologies, campaigns, battle events/results, and `GameAction` unions.
+- [`src/game/data.ts`](../src/game/data.ts) — Static registries (`SEASONS`, `BUILDINGS`, `TROOP_CLASSES`, `TROOP_COUNTER_MATRIX`, `GENERALS`, `EQUIPMENT_TEMPLATES`, `FORMATIONS`, `TECHS`, `CAMPAIGN_MAPS`) and progression/cost formulas (`getMainHallCap`, `getBuildingUpgradeCost`, `getTaxYield`, `getFormationSlotCount`).
+- [`src/game/combatEngine.ts`](../src/game/combatEngine.ts) — Seeded PRNG (`createSeededRng`), general stat calculation (`computeGeneralStats`), unit builder (`buildPlayerCombatUnits`), and deterministic turn-based battle resolver (`simulateBattle`).
+- [`src/game/gameState.ts`](../src/game/gameState.ts) — Initial starter state (`createInitialState`), `localStorage` persistence (`loadGameState`, `saveGameState`), pure `gameReducer`, and stage battle runner (`resolveStageBattle`).
+- [`src/game/settings.ts`](../src/game/settings.ts) — `GraphicsQuality` (`high` | `medium` | `low`), `CutsceneMode` (`all` | `allies-boss` | `off`), `GRAPHICS_PRESETS`, and `loadSettings` / `saveSettings`.
+- [`src/game/audio.ts`](../src/game/audio.ts) — Zero-asset procedural Web Audio engine (`soundEngine`): water hush noise, pentatonic guzheng Citadel notes, Battle war-drum pulses, attack/crit/cut-scene/UI/victory SFX.
+
+### 3D Scene Layer (`src/scene/`)
+
+- [`src/scene/citadelLayout.ts`](../src/scene/citadelLayout.ts) — 4-season color palettes (`SEASON_PALETTES`), `BUILDING_POSITIONS`, camera defaults (`DEFAULT_CITADEL_CAMERA`, `DEFAULT_CITADEL_TARGET`), and tree coordinates.
+- [`src/scene/textures.ts`](../src/scene/textures.ts) — Lazy procedural `CanvasTexture` generators (`cobaltRoof`, `ochreRoof`, `stoneMasonry`, `crimsonWood`, `timberPlank`, `waterRipple`, `meadowNoise`), `getSeasonSkyTexture`, and `advanceWaterTextureOffset`.
+- [`src/scene/CitadelBuildings.tsx`](../src/scene/CitadelBuildings.tsx) — 6 interactive structures (`MainHallBuilding`, `TrainingGroundBuilding`, `BarracksBuilding`, `ArmoryBuilding`, `StrategyHallBuilding`, `MarketBuilding`), HiDPI `<sprite>` `BuildingTag` pills, upgrade bounce animations, and 2D-faithful landmarks (`CentralOctagonalPavilion`, `CityGateWall`, `WorkshopLandmark`).
+- [`src/scene/CitadelAmbience.tsx`](../src/scene/CitadelAmbience.tsx) — `SeasonalParticles`, `DriftingClouds` (kept behind mountain ridge at `z <= -9.8`), `ImperialLanterns`, `ChimneySmoke`, `PatrollingGuards`, and `UpgradeBurstEffect`.
+- [`src/scene/CitadelScene.tsx`](../src/scene/CitadelScene.tsx) — 3D Citadel composition, directional shadow map (`512`/`1024`/`2048px`), seasonal sky dome, waterfall & moat UV scrolling, smooth focus glide (yields on `OrbitControls` `onStart`), and `<CitadelAmbience />`.
+- [`src/scene/skillCutscenes.ts`](../src/scene/skillCutscenes.ts) — Extensible `SKILL_CUTSCENE_STYLES` registry (`imperial-closeup`, `orbit-strike`, `calligraphy-slash`), `pickNextCutsceneStyle`, and `shouldPlayCutscene`.
+- [`src/scene/TroopSquad3D.tsx`](../src/scene/TroopSquad3D.tsx) — Mini 3D squad formations with troop-class meshes, waving flags, idle breathing, skill charge rings, and battle plates/damage popups.
+- [`src/scene/BattleArenaScene.tsx`](../src/scene/BattleArenaScene.tsx) — 3D Forest Battle clearing, misty waterfall cliff, floating forest spores, 3-mode cut-scene camera director, channel-specific `ChannelImpactVfx` (`physical` slash, `tactic` beam + double shockwave, `strategy` sky/heal pillars), and damped trauma camera shake.
+
+### HUD & Dialog Layer (`src/components/`)
+
+- [`src/components/ModalDialog.tsx`](../src/components/ModalDialog.tsx) — Accessible native `<dialog>` wrapper with `closedby="any"` + pointer backdrop fallback.
+- [`src/components/TopResourceBar.tsx`](../src/components/TopResourceBar.tsx) — Season ticker, resources (`Thành`, `Bạc`, `Lúa`, `Binh`, `Chiến Công`, `Quân Lệnh`, `Lực Chiến`), navigation shortcuts, mute toggle (`#toggle-mute-btn`), settings (`#open-settings-btn`), and reset save (`#reset-save-btn`).
+- [`src/components/BuildingModal.tsx`](../src/components/BuildingModal.tsx) — Per-building management views, upgrades, general training/recruitment, barracks replenishment, armory shop/enhancement, strategy tech, and grain market.
+- [`src/components/FormationEditor.tsx`](../src/components/FormationEditor.tsx) — 3×3 formation slot assignment (`Ngư Lân Trận`, etc.) and formation upgrade/activation controls.
+- [`src/components/CampaignModal.tsx`](../src/components/CampaignModal.tsx) — 3 Campaign maps (`Khúc Dương`, `Quảng Tông`, `Hổ Lao Quan`), pre-battle power comparison, and battle launcher (`#attack-stage-<id>`).
+- [`src/components/BattleHUD.tsx`](../src/components/BattleHUD.tsx) — Army HP bars, event log, cut-scene mode cycle (`#battle-cutscene-mode-btn`), speed (`1×`/`2×`), skip (`#battle-skip-btn`), and Victory/Defeat report overlay.
+- [`src/components/SkillCutsceneOverlay.tsx`](../src/components/SkillCutsceneOverlay.tsx) — 3 visual overlay modes matching `SKILL_CUTSCENE_STYLES` with click/`Space` interrupt.
+- [`src/components/SettingsModal.tsx`](../src/components/SettingsModal.tsx) — Graphics preset selector, cut-scene mode selector, and native range/checkbox audio controls.
+- [`src/components/FloatingToasts.tsx`](../src/components/FloatingToasts.tsx) — Non-blocking corner toast stack.
+
+### Automated Tests (`tests/`)
+
+- [`tests/game.test.ts`](../tests/game.test.ts) — 8 Node test cases covering troop counters, morale skills, Stage `kd-1` win vs `Lữ Bố` boss loss, reducer progression & caps, `GRAPHICS_PRESETS`, `pickNextCutsceneStyle`, and `shouldPlayCutscene`.
+
+## Core Invariants
+
+1. **Troop Counters**: `Bộ > Thương > Kỵ > Bộ` and `Thương > Cung (1.5×)`.
+2. **Morale & Skills**: Reaching `Sĩ Khí >= 100` triggers the general's signature skill, consumes `100` morale, and scales damage with excess morale.
+3. **Two-Phase Skill Playback**: When `shouldPlayCutscene(event, actor, mode)` is true, `App.tsx` enters `battlePhase = 'cutscene'` holding HP/troop bars at `eventIndex - 1` until duration elapses or user interrupts, then switches to `'impact'` to apply damage popups, `ChannelImpactVfx`, SFX, and trauma camera shake.
+4. **Progression Gating**: Non-Keep buildings and equipment enhancement cap at `Main Keep` level; clearing Campaign Map Bosses raises `Main Keep` cap (`Lv.10 → 20 → 30 → 40`).
+
+## Extension Guides
+
+- **Add a New Hero Skill Cut-scene Style**:
+  1. Append an entry to `SKILL_CUTSCENE_STYLES` in [`src/scene/skillCutscenes.ts`](../src/scene/skillCutscenes.ts).
+  2. Handle its `cameraMode` in [`BattleArenaScene.tsx`](../src/scene/BattleArenaScene.tsx) and `overlayMode` in [`SkillCutsceneOverlay.tsx`](../src/components/SkillCutsceneOverlay.tsx) + [`src/index.css`](../src/index.css).
+- **Add Campaigns, Generals, Gear, or Techs**: Add templates in [`src/game/data.ts`](../src/game/data.ts) and add matching unit assertions in [`tests/game.test.ts`](../tests/game.test.ts).
+- **Add a Graphics Preset Tier or Texture**: Extend `GraphicsQuality` / `GRAPHICS_PRESETS` in [`src/game/settings.ts`](../src/game/settings.ts) and surface material generators in [`src/scene/textures.ts`](../src/scene/textures.ts).
+
+## Known Constraints
+
+- **Bundle Size**: Production bundle currently emits a single ~1.35 MB JS chunk (`three` + R3F + app code); dynamic imports / `manualChunks` optimization is scheduled for `v0.3.0`.
+- **SHA-256 Git**: Remote and CI expect SHA-256 Git objects.

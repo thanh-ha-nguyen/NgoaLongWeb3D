@@ -1,0 +1,54 @@
+---
+description: Core architectural rules, coding guardrails, UI standards, git/media workflows, and skill pointers for NgoaLongWeb3D.
+---
+
+# NgoaLongWeb3D Workspace Rules
+
+## 1. Product Identity & 2D-to-3D Familiarity
+
+- **Reference Inspiration**: Built from the gameplay and aesthetic identity of _Ngọa Long VNG_ (`https://idngoalong.zing.vn/`).
+- **2D-to-3D Visual Continuity**: New 3D buildings, palettes, seasonal ambience, terrain landmarks, and the forest battle clearing must remain immediately recognizable to players of the original 2D game (layered cobalt/ochre roofs, crimson lacquer walls, central octagonal pavilion, twin waterfalls, diagonal isometric Citadel layout, and 3×3 formation battle arena).
+- **Bilingual UI**: Primary labels and combat logs are in **Vietnamese**, paired with concise **English** subtitles or tooltips (e.g., `Thành Chính · Main Keep`).
+
+## 2. Module Boundaries & Pure-Logic Constraints
+
+- **`src/game/` (Pure Domain Logic)**: Game state reducer, combat engine, campaign/unit data, settings persistence, and procedural Web Audio synthesizer. Keep data/logic files (`data.ts`, `combatEngine.ts`, `gameState.ts`, `settings.ts`, `types.ts`) runnable directly in Node (`node --test tests/game.test.ts`) with no unconditional `window`/`document` side effects on module import.
+- **`src/scene/` (React Three Fiber / Three.js)**: 3D Citadel, procedural `CanvasTexture` generators, ambient weather/life, 3×3 squad meshes, channel VFX, and hero cut-scene camera directors. Keep `src/scene/skillCutscenes.ts` pure TypeScript so Node unit tests can import it directly.
+- **`src/components/` (HUD & Native Dialogs)**: Overlay HUD, resource bar, native `<dialog>` modals, and cut-scene banners.
+- **Explicit `.ts` Extensions**: Relative imports across TypeScript modules use explicit `.ts` / `.tsx` suffixes (`allowImportingTsExtensions: true`) so Node 22 native TypeScript test execution and Vite/tsc agree cleanly.
+
+## 3. TypeScript 7, React 19, R3F & Oxlint Guardrails
+
+- **TypeScript Strictness (`tsconfig.app.json`)**: `erasableSyntaxOnly: true` (do **not** use TypeScript `enum` or parameter properties; use union types and `as const` objects), `verbatimModuleSyntax: true` (`import type` required for types), `noUnusedLocals: true`, `noUnusedParameters: true`.
+- **Oxlint (`oxlint --deny-warnings`)**: Zero warnings allowed.
+  - **`react(immutability)`**: Never mutate values returned from hooks (e.g., do not write `camera.position.x += ...`; use `camera.position.add(vec)` or frame state) and never mutate memoized/local texture objects inside `useFrame` directly (delegate UV updates to helpers like `advanceWaterTextureOffset` in `src/scene/textures.ts`).
+  - **`react/set-state-in-effect`**: Never call `setState` synchronously inside `useEffect` bodies; trigger state updates from event handlers or async callbacks (`window.setTimeout`).
+- **World-Space Labels (`StrictMode`)**: Prefer HiDPI Three.js `CanvasTexture` `<sprite>` pills (as in `BuildingTag` inside `src/scene/CitadelBuildings.tsx`) over Drei `<Html>` for persistent Citadel building labels so initial render stays reliable under React 19 `<StrictMode>`.
+- **Cloud Layering**: Keep drifting `CitadelAmbience` clouds behind the mountain backdrop (`z <= -9.8`) so they never pass between the camera and foreground buildings like `Chợ & Kho Lương`.
+
+## 4. UI & Modern Web Guidance Standards
+
+Follow **Modern Web Guidance** (`lookup_skill("modern-web-guidance")`) for HTML/CSS/DOM controls:
+
+- **Modals**: Use native `<dialog>` via `ModalDialog` (`closedby="any"` plus pointer backdrop fallback).
+- **Range Sliders (`.ng-range`)**: Keep `::-webkit-slider-*` and `::-moz-range-*` selectors in separate CSS rules (never group them in one selector block), sync `--attr-min`, `--attr-max`, and `--control-value` from React state, and keep `@supports not (opacity: progress(1, 0, 100))` fallback intact.
+- **Checkboxes (`.ng-checkbox-row`)**: Native `<input type="checkbox">` inside `<label>` wrappers with `min-block-size: 44px` hit targets and clear `:focus-visible` outlines.
+- **Motion Sensitivity**: Respect `@media (prefers-reduced-motion: reduce)` for CSS HUD/cut-scene animations.
+
+## 5. Git, Media Hosting & Verification Gate
+
+- **Git SHA-256 Object Format**: This repository uses `--object-format=sha256` (`.github/workflows/ci.yml` sets `GIT_DEFAULT_HASH: sha256`). Any temporary or orphan `git init` for this repo **must** pass `--object-format=sha256`.
+- **Clean `main` History**: Never commit temporary scratch scripts, captured frames, `.mp4` videos, or `.gif` files to `main`. Store published release demo media on the isolated `release-media` orphan branch under `vX.Y.Z/` (see `.agents/skills/ngoalong-release-and-demo/SKILL.md`).
+- **Commits & SemVer**: Follow Conventional Commits (`commitlint` enforced via Husky `.husky/commit-msg` and PR CI). While under `0.x.y`, use `pnpm exec commit-and-tag-version --release-as X.Y.Z` for intentional minor bumps.
+- **Mandatory Quality Gate**: Before committing or tagging, run and pass:
+  ```bash
+  pnpm format && pnpm test && pnpm check && pnpm build
+  ```
+  Verify `0` runtime/uncaught errors in a live browser when changing UI or 3D scenes.
+
+## 6. Workspace Skills
+
+Activate the project skills under `.agents/skills/` when relevant:
+
+- **[`ngoalong-3d-feature`](./.agents/skills/ngoalong-3d-feature/SKILL.md)**: Implementing/modifying 3D scenes, combat/economy logic, Web Audio, or HUD controls.
+- **[`ngoalong-release-and-demo`](./.agents/skills/ngoalong-release-and-demo/SKILL.md)**: Recording `1280×720` demo MP4 + highlight GIF, running the Visual Quality Gate, pushing to `release-media`, cutting SemVer tags, and publishing GitHub Releases.
