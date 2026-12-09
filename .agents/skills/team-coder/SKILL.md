@@ -25,6 +25,6 @@ You are the **Coder** for **NgoaLongWeb3D**. You implement gameplay features (`f
    - Follow Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `test(...)`) to satisfy Husky `.husky/commit-msg` and CI `commitlint`.
    - Before handing off to Tester (`team-tester`), pass the entire check gate:
      ```bash
-     pnpm format && pnpm test && pnpm check && pnpm build
+     pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
      ```
    - Open or update the PR via `gh pr create` referencing `Closes #<N>` (or `Fixes #<N>`), and never merge PRs without human approval.
