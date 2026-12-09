@@ -50,9 +50,9 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
     labelVi: 'Cao',
     labelEn: 'High',
     descriptionVi:
-      'Đầy đủ thế giới sống động: lính tuần tra, khói lò xưởng, mây trôi, đèn lồng, hạt theo mùa, chất liệu 3D & bóng 2048px.',
+      'Đầy đủ chi tiết 3D (chất liệu 256px, đội hình tối đa 5 lính/ô): lính tuần tra, khói lò xưởng, mây trôi, đèn lồng, hạt theo mùa & bóng 2048px.',
     descriptionEn:
-      'Full living world: patrolling guards, forge chimney smoke, drifting clouds, warm lanterns, seasonal particles, 3D textures & 2048px shadows.',
+      'Full 3D detail (256px textures, up to 5 soldiers per squad): patrolling guards, forge smoke, drifting clouds, warm lanterns, seasonal particles & 2048px shadows.',
     shadowMapSize: 2048,
     dpr: [1, 2],
     useProceduralTextures: true,
@@ -69,9 +69,9 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
     labelVi: 'Trung Bình',
     labelEn: 'Medium',
     descriptionVi:
-      'Cân bằng mượt mà: chất liệu 3D, mây trôi, đèn lồng, cây đung đưa và hạt thời tiết vừa phải.',
+      'Cân bằng mượt mà (chất liệu 128px, đội hình tối đa 3 lính/ô): kiến trúc 2 tầng, mây trôi, đèn lồng, cây đung đưa, hạt vừa phải & bóng 1024px.',
     descriptionEn:
-      'Smooth balance: 3D textures, drifting clouds, warm lanterns, swaying foliage & moderate seasonal particles.',
+      'Balanced 3D detail (128px textures, up to 3 soldiers per squad): 2-tier architecture, drifting clouds, warm lanterns, swaying foliage, moderate particles & 1024px shadows.',
     shadowMapSize: 1024,
     dpr: [1, 1.5],
     useProceduralTextures: true,
@@ -88,9 +88,9 @@ export const GRAPHICS_PRESETS: Record<GraphicsQuality, GraphicsPreset> = {
     labelVi: 'Thấp',
     labelEn: 'Low',
     descriptionVi:
-      'Tối ưu hiệu năng nhẹ nhất: giảm hạt thời tiết, tắt mây/lính tuần tra và giảm độ phân giải bóng.',
+      'Tối ưu hiệu năng nhẹ nhất (hình khối đơn sắc tối giản, tối đa 2 lính/ô): giảm hạt thời tiết, tắt mây/lính tuần tra & bóng 512px.',
     descriptionEn:
-      'Lightest performance preset: reduced weather particles, clouds/guards disabled, and lower shadow resolution.',
+      'Lightest performance preset (flat-shaded low-poly meshes, up to 2 soldiers per squad): reduced particles, clouds/guards disabled & 512px shadows.',
     shadowMapSize: 512,
     dpr: [1, 1],
     useProceduralTextures: false,

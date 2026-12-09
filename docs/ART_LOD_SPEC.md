@@ -1,0 +1,133 @@
+# 3D Multi-LOD Art & Resource Specification
+
+Canonical 3D resource budgets for **NgoaLongWeb3D** across **`high`** (`Cao`), **`medium`** (`Trung Bình`), and **`low`** (`Thấp`) display tiers, preserving immediate 2D-to-3D recognizability with _Ngọa Long VNG_.
+
+Single source of truth in code:
+
+- **Pure LOD Registry**: [`src/scene/lod.ts`](../src/scene/lod.ts) (`LOD_PROFILES`, `getLodProfile`, `computeLodFlankerCount`)
+- **Graphics Presets**: [`src/game/settings.ts`](../src/game/settings.ts) (`GRAPHICS_PRESETS`)
+- **Procedural Textures**: [`src/scene/textures.ts`](../src/scene/textures.ts) (`getProceduralTextures`, `advanceWaterTextureOffset`)
+
+---
+
+## 1. Procedural Texture Tiers (`src/scene/textures.ts`)
+
+All procedural surface textures (`cobaltRoof`, `ochreRoof`, `stoneMasonry`, `crimsonWood`, `timberPlank`, `waterRipple`, `meadowNoise`) multiply against base Three.js material colors so `low` flat-shaded geometry retains identical faction, roof, and seasonal hues.
+
+| Tier     | Settings Label | `textureSize` | Caching Strategy                                      | Surface Detail Budget                                                                                                                                                               |
+| :------- | :------------- | :------------ | :---------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `high`   | `Cao`          | `256×256`     | Cached per quality in `Map<GraphicsQuality, Set>`     | Glazed barrel-tile rib highlights & row bevels, dressed ashlar mortar bevels, vertical lacquer grain, wood plank joints, double water wave veins, rich multi-scale meadow stippling |
+| `medium` | `Trung Bình`   | `128×128`     | Cached independently in `Map<GraphicsQuality, Set>`   | Balanced crisp tile ribs, mortar grid, panel seams, plank lines, water waves, and meadow noise                                                                                      |
+| `low`    | `Thấp`         | `0` (`null`)  | Zero `CanvasTexture` allocation or GPU texture upload | Clean flat-shaded `meshStandardMaterial` colors matching _Ngọa Long_ seasonal and architectural palettes                                                                            |
+
+### Shared Texture Rules
+
+- **Water UV Animation**: `advanceWaterTextureOffset(deltaY, deltaX)` iterates over all cached `ProceduralTextureSet` entries in the cache `Map` so waterfalls, moats, and canals scroll cleanly without mutating hook values inside `useFrame` (`oxlint` `react(immutability)` compliant).
+- **Atmospheric Sky Dome**: `getSeasonSkyTexture(season | 'battle')` uses a lightweight `64×256` gradient cached per season across all tiers to preserve horizon atmosphere.
+- **`useTextures` Override**: Components respect `useTextures && lod.textureSize > 0`, ensuring explicit `useTextures={false}` overrides stay backward-compatible.
+
+---
+
+## 2. Geometry Segment & Detail Budgets (`src/scene/lod.ts`)
+
+| `LodProfile` Field      | `high` (`Cao`) | `medium` (`Trung Bình`) | `low` (`Thấp`) | Primary Mesh Consumers                                                                              |
+| :---------------------- | :------------- | :---------------------- | :------------- | :-------------------------------------------------------------------------------------------------- |
+| `textureSize`           | `256`          | `128`                   | `0`            | `getProceduralTextures(graphics)` (`cobaltRoof`, `ochreRoof`, `stoneMasonry`, `waterRipple`, etc.)  |
+| `cylinderSegments`      | `12`           | `8`                     | `6`            | Building colonnades, war drum, umbrella canopies, smokestacks, soldier torsos/shields, aura pillars |
+| `sphereSegments`        | `12`           | `8`                     | `6`            | Roof golden finials, urn orbs, grain sacks, soldier heads, imperial lanterns, guard heads           |
+| `ringSegments`          | `40`           | `24`                    | `12`           | Citadel `SelectionRing`, active-turn ring, skill charge ring, `ChannelImpactVfx` shockwaves         |
+| `canopyDetail`          | `1`            | `0`                     | `0`            | `SeasonalTree` (`CitadelScene.tsx`) and `ForestTree` (`BattleArenaScene.tsx`) dodecahedrons         |
+| `maxFlankerSoldiers`    | `4`            | `2`                     | `1`            | `TroopSquad3D` flanking soldiers per 3×3 formation slot                                             |
+| `showBuildingTrims`     | `true`         | `true`                  | `false`        | Eave skirts, ridge beams, tier-2 upper roofs, colonnades, war drum, bridge rails, wall medallions   |
+| `showBuildingFineProps` | `true`         | `false`                 | `false`        | `RedBanner` flags, golden finials/spires, urn pillars, grain sacks, squad pennants, mist puffs      |
+| `showSoldierAccents`    | `true`         | `true`                  | `false`        | Armor sashes, commander plumes, cavalry saddle blankets, 4 individual horse legs, archer quivers    |
+| `showSecondaryCanopy`   | `true`         | `true`                  | `false`        | Secondary lateral canopy cluster on `SeasonalTree` and `ForestTree`                                 |
+| `castShadowsOnProps`    | `true`         | `false`                 | `false`        | Secondary trims, umbrellas, banners, smokestacks, flanker soldiers, soldier weapons & limbs         |
+
+### Derived Segment Rules
+
+- **Thin Poles, Spear Shafts & Fans**: `Math.max(4, Math.floor(lod.cylinderSegments * 0.55))` → `6` (`high`), `4` (`medium`), `4` (`low`).
+- **Octagonal Landmark Core (`Đình Bát Giác`)**: The pavilion body, upper octagon, and Tier 1/2 roofs remain fixed at `8` segments across all tiers so `Đình Bát Giác` never loses its octagonal identity; only the circular island plinth scales (`16` High / `12` Medium / `8` Low).
+- **Circular Plaza Medallion (`Phủ Sách Lược`)**: `Math.max(10, Math.round(lod.ringSegments * 0.6))` → `24` (`high`), `14` (`medium`), omitted on `low` (`showBuildingTrims === false`).
+
+---
+
+## 3. Citadel Architecture & Landmark Tiers (`CitadelBuildings.tsx`, `CitadelScene.tsx`)
+
+Citadel structures decompose into three strict visual strata so even `low` preserves every silhouette from the 2D isometric Citadel:
+
+1. **Primary Structural Hull** (always visible, `castShadow={true}`): Stone plinths, core crimson/timber walls, primary cobalt/ochre sloped roof cone, iconic building footprints, and HiDPI `512×112` `<sprite>` `BuildingTag` pills.
+2. **Architectural Trims & Tier-2 Roofs** (`lod.showBuildingTrims`): `CobaltHipRoof` cream eave skirts & ridge beams, Tier-2 upper stories/roofs, colonnade columns, war drum, umbrella rim bands, bridge railings, retaining wall medallions.
+3. **Fine Ornaments & Animated Props** (`lod.showBuildingFineProps`): Golden spire/sphere finials, waving `RedBanner` poles, `Phủ Sách Lược` flanking urn pillars, `Chợ & Kho Lương` grain sacks, waterfall mist puffs.
+
+| Structure / Landmark                             | `high` (`Cao`)                                                                                                      | `medium` (`Trung Bình`)                                                              | `low` (`Thấp`)                                                                                   |
+| :----------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| **`Thành Chính`** (`MainHallBuilding`)           | 2-tier palace + dual cobalt roofs, 4 colonnade pillars, golden finials + spire, Tier-3 banners, carpet stairs       | 2-tier palace + dual cobalt roofs, 4 colonnade pillars, red-carpeted stairs          | Plinth + crimson palace body + single primary cobalt roof + red-carpeted ceremonial staircase    |
+| **`Phủ Sách Lược`** (`StrategyHallBuilding`)     | 2-tier crimson hall + dual cobalt roofs, plaza medallion, flanking urn pillars, golden finial, Tier-3 banner        | 2-tier crimson hall + dual cobalt roofs, plaza medallion, carpet stairs              | Stone terrace + crimson hall + single primary cobalt roof + carpet stairs                        |
+| **`Thao Trường`** (`TrainingGroundBuilding`)     | Palisade pit, Tier-2 ochre command stand, twin watchtowers + banners, `12`-seg red war drum                         | Palisade pit, Tier-2 ochre command stand, twin watchtowers, `8`-seg war drum         | Palisade pit, single-tier ochre command stand, twin watchtower silhouettes                       |
+| **`Doanh Trại`** (`BarracksBuilding`)            | Camp ground, timber palisades, 4 cobalt huts, 4 front spear banners + Tier-2/3 banner & finial                      | Camp ground, timber palisades, 4 cobalt huts                                         | Camp ground, timber palisades, 4 clustered cobalt huts                                           |
+| **`Cửa Hiệu`** (`ArmoryBuilding`)                | L-shaped crimson/timber wings + Tier-2 cobalt roof, counter + `12`-seg red/gold umbrella, carpet, Tier-3 banner     | L-shaped wings + Tier-2 cobalt roof, counter + `8`-seg red/gold umbrella             | L-shaped crimson/timber wings + single-tier cobalt roofs, counter + `6`-seg red umbrella cone    |
+| **`Chợ & Kho Lương`** (`MarketBuilding`)         | Cobble yard, Tier-2 ochre hall, `12`-seg blue/white umbrella, green & red stalls, grain sacks, banner               | Cobble yard, Tier-2 ochre hall, `8`-seg blue/white umbrella, green & red stalls      | Cobble yard, single-tier ochre hall, `6`-seg blue umbrella cone, green & red stalls              |
+| **`Đình Bát Giác`** (`CentralOctagonalPavilion`) | `16`-seg stone island + red deck trim, 8 pillars, 2-tier ochre octagonal roofs, golden spire, arched bridge + rails | `12`-seg stone island + red deck trim, 8 pillars, 2-tier ochre roofs, bridge + rails | `8`-seg stone island, 8 simplified pillars, single-tier octagonal ochre roof, arched bridge span |
+| **`Thành Môn`** (`CityGateWall`)                 | Stone walls + `256×256` masonry, crimson-doored gatehouse, 3 corner watchtowers                                     | Stone walls + `128×128` masonry, crimson-doored gatehouse, 3 corner towers           | Flat-shaded stone walls, crimson-doored gatehouse, 3 corner watchtowers                          |
+| **`Công Xưởng`** (`WorkshopLandmark`)            | Timber workshop + slate roof, `12`-seg twin smokestacks (`castShadow`), chimney smoke (from `CitadelAmbience`)      | Timber workshop + slate roof, `8`-seg twin smokestacks (no smoke particles)          | Timber workshop + slate roof, `6`-seg twin smokestacks                                           |
+| **Trees & Waterfalls** (`CitadelScene`)          | `canopyDetail=1` dual canopy + sway, twin waterfalls (`256×256` scroll) + foam + mist puff, `16`-seg medallions     | `canopyDetail=0` dual canopy + sway, twin waterfalls (`128×128` scroll) + foam       | `canopyDetail=0` single canopy, no sway, flat-shaded twin waterfalls + foam (no mist puff)       |
+
+---
+
+## 4. Battle Arena Squad Density & VFX (`TroopSquad3D.tsx`, `BattleArenaScene.tsx`)
+
+### Squad Soldier Density Formula
+
+`computeLodFlankerCount(troopRatio, isAlive, quality)`:
+
+- Returns `0` when `!isAlive`.
+- Otherwise returns `Math.min(profile.maxFlankerSoldiers, Math.max(0, Math.ceil(Math.max(0, troopRatio) * profile.maxFlankerSoldiers)))`.
+- The **Lead Commander** (scaled `1.38` for Boss, `1.14` for regular generals) is always rendered while `isAlive` is true, preserving formation readability across `Ngư Lân Trận` and all 3×3 slots.
+
+### Troop Class & VFX Scaling
+
+| Arena Element                         | `high` (`Cao`)                                                                                                                                    | `medium` (`Trung Bình`)                                                                                                 | `low` (`Thấp`)                                                                                                        |
+| :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
+| **Squad Density**                     | Commander + up to `4` flankers + waving faction pennant                                                                                           | Commander + up to `2` flankers (no pennant)                                                                             | Commander + `0–1` flanker (`1` while alive, `0` when defeated; no pennant)                                            |
+| **`Bộ Binh`** (Infantry)              | `12`-seg torso, sash trim, `12`-seg head & helmet, plume (cmdr), broadsword + `12`-seg crimson shield                                             | `8`-seg torso, sash trim, `8`-seg head & helmet, plume (cmdr), sword + `8`-seg shield                                   | `6`-seg torso, `6`-seg head & helmet, broadsword + `6`-seg crimson shield (no sash/plume)                             |
+| **`Thương Binh`** (Spearman)          | `12`-seg torso, sash trim, `12`-seg head & helmet, plume (cmdr), long polearm + spearhead                                                         | `8`-seg torso, sash trim, `8`-seg head & helmet, plume (cmdr), polearm + spearhead                                      | `6`-seg torso, `6`-seg head & helmet, polearm + spearhead (no sash/plume)                                             |
+| **`Kỵ Binh`** (Cavalry)               | Warhorse + 4 legs + saddle blanket, `12`-seg bronze rider + sabre                                                                                 | Warhorse + 4 legs + saddle blanket, `8`-seg bronze rider + sabre                                                        | Warhorse + 2 consolidated leg blocks (no saddle blanket), `6`-seg bronze rider + sabre                                |
+| **`Cung Binh`** (Archer)              | `12`-seg torso, sash trim, `12`-seg head & hood, `12`-seg curved bow + quiver                                                                     | `8`-seg torso, sash trim, `8`-seg head & hood, `8`-seg curved bow + quiver                                              | `6`-seg torso, `6`-seg head & hood, `6`-seg curved bow (no sash/plume/quiver)                                         |
+| **`Quan Văn`** (Strategist)           | `12`-seg white robe, teal sash, `12`-seg head + scholar cap, `6`-seg feather fan                                                                  | `8`-seg white robe, teal sash, `8`-seg head + scholar cap, `4`-seg feather fan                                          | `6`-seg white robe, `6`-seg head + scholar cap, `4`-seg feather fan (no sash)                                         |
+| **Squad Rings & Skill Aura**          | `40`-seg turn/charge rings, `12`-seg skill aura cylinder                                                                                          | `24`-seg turn/charge rings, `8`-seg skill aura cylinder                                                                 | `12`-seg turn/charge rings, `6`-seg skill aura cylinder                                                               |
+| **`ChannelImpactVfx` & Forest Arena** | Beams/sky pillars, `24–40`-seg rings, `tactic` double shockwave ring, physical slash torus, `canopyDetail=1` dual-canopy `ForestTree`, ~50 spores | Beams/pillars, `24`-seg single impact ring, physical slash torus, `canopyDetail=0` dual-canopy `ForestTree`, ~25 spores | Beams/pillars, `12`-seg single impact ring, simplified slash, `canopyDetail=0` single-canopy `ForestTree`, ~10 spores |
+
+---
+
+## 5. Shadow Casting Rules
+
+Combining `GRAPHICS_PRESETS.shadowMapSize` (`2048` / `1024` / `512`) with `lod.castShadowsOnProps`:
+
+- **Always `castShadow={true}` (Primary Silhouettes)**:
+  - Main building stone plinths, palace/hall walls, primary roofs, watchtower hulls, central `Đình Bát Giác` island & roofs, `Thành Môn` gate piers/towers, mountain cliff cones, and **Lead Commanders** in `TroopSquad3D`.
+- **`castShadow={lod.castShadowsOnProps}` (`true` on `high` only, `false` on `medium` & `low`)**:
+  - Roof eave skirts & ridge beams, colonnade columns, `RedBanner` flags/poles, urn pillars, war drums, market umbrellas & stalls, grain sacks, bridge rails, `WorkshopLandmark` smokestacks, **Flanker Soldiers**, soldier weapons, horse legs, and secondary foliage/props.
+
+---
+
+## 6. 2D-to-3D Visual Continuity Checklist
+
+Before signing off on any LOD asset change or future addition, verify in live WebGL across **`high`**, **`medium`**, and **`low`**:
+
+1. **Color & Material Continuity**: Cobalt (`#1f4f8c`) and ochre (`#b88435` / `#b8843f`) roofs, crimson lacquer walls (`#962b23`), warm stone plinths (`#d8d2c6`), and turquoise water (`#2ca2b3`) remain immediately recognizable even when `low` disables procedural `CanvasTexture` maps.
+2. **No Floating Sub-Meshes**: Hiding `showBuildingTrims` or `showBuildingFineProps` never leaves an upper roof, finial, or banner floating without its supporting base (e.g., upper plinth steps and `Thành Môn` watchtower mid-stories stay anchored whenever their supported roof is mounted).
+3. **World-Space Labels**: All 6 interactive Citadel buildings keep crisp HiDPI `<sprite>` `BuildingTag` pills (`Cấp N` / `Lv.N`, `▲` upgrade indicator) at all tiers without React 19 `<StrictMode>` flicker.
+4. **Class & Faction Legibility**: All 5 troop classes remain identifiable at `low` via primary weapons (sword+shield, spear, curved bow, feather fan, warhorse+sabre) and player crimson vs enemy cobalt coloring.
+5. **Cloud & Sky Layering**: Drifting clouds (`CitadelAmbience`, `z <= -9.8`) stay strictly behind the northern mountain backdrop.
+
+---
+
+## 7. Future `.glb` LOD Extension Seam (`v0.4.0+`)
+
+When external `.glb` / Draco models are introduced (e.g., `Quán Rượu`, `Tháp Thí Luyện`, Three Kingdoms faction props):
+
+1. Keep `src/scene/lod.ts` pure Node-importable TypeScript (zero Three.js or DOM imports).
+2. Name exported GLB mesh nodes or sub-scenes with explicit LOD suffixes (`<Asset>_LOD0` for `high`, `<Asset>_LOD1` for `medium`, `<Asset>_LOD2` for `low`) or bind via `getLodProfile(graphics).quality`.
+3. Clamp runtime material texture dimensions to `lod.textureSize` (`256` / `128`, or strip diffuse maps to solid palette `MeshStandardMaterial` when `lod.textureSize === 0`).
+4. Apply `castShadow = lod.castShadowsOnProps` to non-structural ornament nodes during GLTF scene traversal (`scene.traverse`) so draw calls and shadow-map cost stay bounded identically to procedural meshes.

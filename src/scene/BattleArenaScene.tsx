@@ -8,6 +8,7 @@ import { getCopy } from '../game/i18n.ts'
 import { GRAPHICS_PRESETS } from '../game/settings.ts'
 import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { BattleEvent, CombatUnitSnapshot, DamageChannel, GridSlot } from '../game/types.ts'
+import { getLodProfile } from './lod.ts'
 import type { ActiveCutsceneState } from './skillCutscenes.ts'
 import {
   advanceWaterTextureOffset,
@@ -46,15 +47,23 @@ function ChannelImpactVfx({
   to,
   channel,
   isHeal,
+  ringSegments,
+  cylinderSegments,
+  showSecondaryRing,
 }: {
   from: [number, number, number]
   to: [number, number, number]
   channel: DamageChannel
   isHeal: boolean
+  ringSegments: number
+  cylinderSegments: number
+  showSecondaryRing: boolean
 }) {
   const ringRef = useRef<Mesh>(null)
   const ring2Ref = useRef<Mesh>(null)
   const slashRef = useRef<Mesh>(null)
+  const beamSegments = Math.max(4, Math.floor(cylinderSegments * 0.67))
+  const slashTubularSegments = Math.max(8, Math.round(ringSegments * 0.4))
 
   const { midpoint, length, quaternion } = useMemo(() => {
     const start = new Vector3(from[0], 0.55, from[2])
@@ -72,7 +81,7 @@ function ChannelImpactVfx({
       const pulse = 0.5 + ((t * 3.8) % 1) * 0.95
       ringRef.current.scale.set(pulse, pulse, 1)
     }
-    if (ring2Ref.current) {
+    if (showSecondaryRing && ring2Ref.current) {
       const pulse2 = 0.4 + ((t * 3.8 + 0.5) % 1) * 1.1
       ring2Ref.current.scale.set(pulse2, pulse2, 1)
     }
@@ -85,11 +94,11 @@ function ChannelImpactVfx({
     return (
       <group position={[to[0], 0, to[2]]}>
         <mesh position={[0, 1.35, 0]}>
-          <cylinderGeometry args={[0.38, 0.62, 2.7, 14, 1, true]} />
+          <cylinderGeometry args={[0.38, 0.62, 2.7, cylinderSegments, 1, true]} />
           <meshBasicMaterial color="#5be3a7" transparent opacity={0.48} />
         </mesh>
         <mesh ref={ringRef} position={[0, 0.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.5, 0.72, 24]} />
+          <ringGeometry args={[0.5, 0.72, ringSegments]} />
           <meshBasicMaterial color="#7ef5be" transparent opacity={0.82} />
         </mesh>
       </group>
@@ -100,11 +109,11 @@ function ChannelImpactVfx({
     return (
       <group position={[to[0], 0, to[2]]}>
         <mesh position={[0, 2.2, 0]}>
-          <cylinderGeometry args={[0.28, 0.55, 4.4, 14, 1, true]} />
+          <cylinderGeometry args={[0.28, 0.55, 4.4, cylinderSegments, 1, true]} />
           <meshBasicMaterial color="#58d8e6" transparent opacity={0.55} />
         </mesh>
         <mesh ref={ringRef} position={[0, 0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.55, 0.82, 24]} />
+          <ringGeometry args={[0.55, 0.82, ringSegments]} />
           <meshBasicMaterial color="#7cf0fc" transparent opacity={0.85} />
         </mesh>
       </group>
@@ -116,22 +125,24 @@ function ChannelImpactVfx({
   return (
     <group>
       <mesh position={midpoint} quaternion={quaternion}>
-        <cylinderGeometry args={[channel === 'tactic' ? 0.075 : 0.045, 0.045, length, 8]} />
+        <cylinderGeometry
+          args={[channel === 'tactic' ? 0.075 : 0.045, 0.045, length, beamSegments]}
+        />
         <meshBasicMaterial color={beamColor} transparent opacity={0.88} />
       </mesh>
       {channel === 'physical' && (
         <mesh ref={slashRef} position={[to[0], 0.7, to[2]]} rotation={[0.4, 0, 0]}>
-          <torusGeometry args={[0.72, 0.06, 8, 16, Math.PI * 1.1]} />
+          <torusGeometry args={[0.72, 0.06, beamSegments, slashTubularSegments, Math.PI * 1.1]} />
           <meshBasicMaterial color="#ffe07d" />
         </mesh>
       )}
       <mesh ref={ringRef} position={[to[0], 0.12, to[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.52, 0.76, 24]} />
+        <ringGeometry args={[0.52, 0.76, ringSegments]} />
         <meshBasicMaterial color={beamColor} transparent opacity={0.82} />
       </mesh>
-      {channel === 'tactic' && (
+      {channel === 'tactic' && showSecondaryRing && (
         <mesh ref={ring2Ref} position={[to[0], 0.14, to[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.42, 0.62, 24]} />
+          <ringGeometry args={[0.42, 0.62, ringSegments]} />
           <meshBasicMaterial color="#ff9d52" transparent opacity={0.68} />
         </mesh>
       )}
@@ -183,12 +194,21 @@ function ForestTree({
   pos,
   scale,
   sway,
+  canopyDetail,
+  cylinderSegments,
+  showSecondaryCanopy,
+  castShadowsOnProps,
 }: {
   pos: [number, number, number]
   scale: number
   sway: boolean
+  canopyDetail: number
+  cylinderSegments: number
+  showSecondaryCanopy: boolean
+  castShadowsOnProps: boolean
 }) {
   const canopyRef = useRef<Group>(null)
+  const trunkSegments = Math.max(4, Math.floor(cylinderSegments * 0.67))
   useFrame(({ clock }) => {
     if (!canopyRef.current || !sway) return
     canopyRef.current.rotation.z = Math.sin(clock.elapsedTime * 1.3 + pos[0]) * 0.05
@@ -196,19 +216,21 @@ function ForestTree({
 
   return (
     <group position={pos} scale={[scale, scale, scale]}>
-      <mesh castShadow position={[0, 0.65, 0]}>
-        <cylinderGeometry args={[0.14, 0.24, 1.3, 6]} />
+      <mesh castShadow={castShadowsOnProps} position={[0, 0.65, 0]}>
+        <cylinderGeometry args={[0.14, 0.24, 1.3, trunkSegments]} />
         <meshStandardMaterial color="#4e3824" roughness={0.95} />
       </mesh>
       <group ref={canopyRef}>
-        <mesh castShadow position={[0, 1.55, 0]}>
-          <dodecahedronGeometry args={[0.82, 1]} />
+        <mesh castShadow={castShadowsOnProps} position={[0, 1.55, 0]}>
+          <dodecahedronGeometry args={[0.82, canopyDetail]} />
           <meshStandardMaterial color="#2a572c" roughness={0.88} />
         </mesh>
-        <mesh castShadow position={[0.4, 1.25, 0.2]}>
-          <dodecahedronGeometry args={[0.55, 1]} />
-          <meshStandardMaterial color="#366b35" roughness={0.88} />
-        </mesh>
+        {showSecondaryCanopy && (
+          <mesh castShadow={castShadowsOnProps} position={[0.4, 1.25, 0.2]}>
+            <dodecahedronGeometry args={[0.55, canopyDetail]} />
+            <meshStandardMaterial color="#366b35" roughness={0.88} />
+          </mesh>
+        )}
       </group>
     </group>
   )
@@ -232,8 +254,13 @@ export function BattleArenaScene({
   const lastShakeSeqRef = useRef(impactShakeSeq)
 
   const preset = GRAPHICS_PRESETS[graphics]
-  const textures = preset.useProceduralTextures ? getProceduralTextures() : null
+  const lod = getLodProfile(graphics)
+  const textures =
+    preset.useProceduralTextures && lod.textureSize > 0 ? getProceduralTextures(graphics) : null
+  const texKey = textures ? `tex-${lod.textureSize}` : 'flat'
   const skyTexture = getSeasonSkyTexture('battle')
+  const skyWidthSegments = lod.sphereSegments >= 12 ? 20 : lod.sphereSegments >= 8 ? 16 : 12
+  const skyHeightSegments = lod.sphereSegments >= 12 ? 14 : lod.sphereSegments >= 8 ? 10 : 8
 
   const defaultCamVec = useMemo(() => new Vector3(...DEFAULT_BATTLE_CAM), [])
   const defaultTargetVec = useMemo(() => new Vector3(...DEFAULT_BATTLE_TARGET), [])
@@ -274,7 +301,7 @@ export function BattleArenaScene({
       const s = 1 + Math.sin(t * 5) * 0.09
       waterfallRef.current.scale.set(s, s, 1)
     }
-    if (preset.useProceduralTextures) {
+    if (preset.useProceduralTextures && lod.textureSize > 0) {
       advanceWaterTextureOffset(delta * 0.45)
     }
 
@@ -377,7 +404,7 @@ export function BattleArenaScene({
 
       {skyTexture && (
         <mesh>
-          <sphereGeometry args={[48, 20, 14]} />
+          <sphereGeometry args={[48, skyWidthSegments, skyHeightSegments]} />
           <meshBasicMaterial map={skyTexture} side={BackSide} depthWrite={false} fog={false} />
         </mesh>
       )}
@@ -402,7 +429,7 @@ export function BattleArenaScene({
       <mesh receiveShadow position={[0, -0.3, 0]}>
         <boxGeometry args={[20, 0.6, 13]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color="#385c32"
           map={textures?.meadowNoise}
           roughness={0.96}
@@ -428,7 +455,7 @@ export function BattleArenaScene({
         <mesh castShadow receiveShadow position={[0, 2.3, -1.0]}>
           <boxGeometry args={[4.0, 4.6, 1.6]} />
           <meshStandardMaterial
-            key={textures ? 'tex' : 'flat'}
+            key={texKey}
             color="#4a554e"
             map={textures?.stoneMasonry}
             roughness={0.95}
@@ -438,7 +465,7 @@ export function BattleArenaScene({
         <mesh position={[0, 1.8, 0.05]}>
           <boxGeometry args={[1.35, 3.6, 0.25]} />
           <meshStandardMaterial
-            key={textures ? 'tex' : 'flat'}
+            key={texKey}
             color="#4eb9c9"
             map={textures?.waterRipple}
             roughness={0.25}
@@ -454,16 +481,16 @@ export function BattleArenaScene({
         </mesh>
         {/* Pond at waterfall base */}
         <mesh position={[0, 0.04, 0.95]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[1.65, 20]} />
+          <circleGeometry args={[1.65, Math.max(8, Math.round(lod.ringSegments * 0.5))]} />
           <meshStandardMaterial
-            key={textures ? 'tex' : 'flat'}
+            key={texKey}
             color="#2f8ea0"
             map={textures?.waterRipple}
             roughness={0.25}
           />
         </mesh>
         <mesh ref={waterfallRef} position={[0, 0.06, 0.55]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.85, 16]} />
+          <circleGeometry args={[0.85, Math.max(8, Math.round(lod.ringSegments * 0.4))]} />
           <meshStandardMaterial color="#dff7fa" transparent opacity={0.82} />
         </mesh>
       </group>
@@ -472,12 +499,60 @@ export function BattleArenaScene({
       <ForestSpores count={Math.max(10, Math.round(preset.particleCount * 0.55))} />
 
       {/* Framing forest trees & mossy boulders */}
-      <ForestTree pos={[-7.6, 0, -4.2]} scale={1.35} sway={preset.swayFoliage} />
-      <ForestTree pos={[-8.2, 0, 1.6]} scale={1.15} sway={preset.swayFoliage} />
-      <ForestTree pos={[7.6, 0, -4.2]} scale={1.35} sway={preset.swayFoliage} />
-      <ForestTree pos={[8.2, 0, 1.6]} scale={1.15} sway={preset.swayFoliage} />
-      <ForestTree pos={[-4.5, 0, -4.9]} scale={1.05} sway={preset.swayFoliage} />
-      <ForestTree pos={[4.5, 0, -4.9]} scale={1.05} sway={preset.swayFoliage} />
+      <ForestTree
+        pos={[-7.6, 0, -4.2]}
+        scale={1.35}
+        sway={preset.swayFoliage}
+        canopyDetail={lod.canopyDetail}
+        cylinderSegments={lod.cylinderSegments}
+        showSecondaryCanopy={lod.showSecondaryCanopy}
+        castShadowsOnProps={lod.castShadowsOnProps}
+      />
+      <ForestTree
+        pos={[-8.2, 0, 1.6]}
+        scale={1.15}
+        sway={preset.swayFoliage}
+        canopyDetail={lod.canopyDetail}
+        cylinderSegments={lod.cylinderSegments}
+        showSecondaryCanopy={lod.showSecondaryCanopy}
+        castShadowsOnProps={lod.castShadowsOnProps}
+      />
+      <ForestTree
+        pos={[7.6, 0, -4.2]}
+        scale={1.35}
+        sway={preset.swayFoliage}
+        canopyDetail={lod.canopyDetail}
+        cylinderSegments={lod.cylinderSegments}
+        showSecondaryCanopy={lod.showSecondaryCanopy}
+        castShadowsOnProps={lod.castShadowsOnProps}
+      />
+      <ForestTree
+        pos={[8.2, 0, 1.6]}
+        scale={1.15}
+        sway={preset.swayFoliage}
+        canopyDetail={lod.canopyDetail}
+        cylinderSegments={lod.cylinderSegments}
+        showSecondaryCanopy={lod.showSecondaryCanopy}
+        castShadowsOnProps={lod.castShadowsOnProps}
+      />
+      <ForestTree
+        pos={[-4.5, 0, -4.9]}
+        scale={1.05}
+        sway={preset.swayFoliage}
+        canopyDetail={lod.canopyDetail}
+        cylinderSegments={lod.cylinderSegments}
+        showSecondaryCanopy={lod.showSecondaryCanopy}
+        castShadowsOnProps={lod.castShadowsOnProps}
+      />
+      <ForestTree
+        pos={[4.5, 0, -4.9]}
+        scale={1.05}
+        sway={preset.swayFoliage}
+        canopyDetail={lod.canopyDetail}
+        cylinderSegments={lod.cylinderSegments}
+        showSecondaryCanopy={lod.showSecondaryCanopy}
+        castShadowsOnProps={lod.castShadowsOnProps}
+      />
 
       {[
         [-6.9, 0.35, -2.5, 0.7],
@@ -485,7 +560,7 @@ export function BattleArenaScene({
         [-7.2, 0.25, 3.3, 0.55],
         [7.2, 0.25, 3.3, 0.55],
       ].map(([rx, ry, rz, size], i) => (
-        <mesh key={i} castShadow position={[rx, ry, rz]}>
+        <mesh key={i} castShadow={lod.castShadowsOnProps} position={[rx, ry, rz]}>
           <dodecahedronGeometry args={[size, 0]} />
           <meshStandardMaterial color="#5c635c" roughness={0.92} />
         </mesh>
@@ -515,6 +590,7 @@ export function BattleArenaScene({
           isHit={hitSet.has(unit.uid)}
           showPlate={showPlates && !activeCutscene}
           popup={popupsByUid.get(unit.uid)}
+          graphics={graphics}
           language={language}
         />
       ))}
@@ -534,6 +610,9 @@ export function BattleArenaScene({
               to={targetPos}
               channel={currentEvent.channel}
               isHeal={out.heal > 0}
+              ringSegments={lod.ringSegments}
+              cylinderSegments={lod.cylinderSegments}
+              showSecondaryRing={lod.showBuildingTrims}
             />
           )
         })}

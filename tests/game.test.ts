@@ -18,6 +18,7 @@ import {
 } from '../src/game/i18n.ts'
 import { DEFAULT_SETTINGS, GRAPHICS_PRESETS } from '../src/game/settings.ts'
 import type { BattleEvent, CombatUnitSnapshot } from '../src/game/types.ts'
+import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
   SKILL_CUTSCENE_STYLES,
   pickNextCutsceneStyle,
@@ -299,4 +300,90 @@ test('APPLY_BATTLE_RESULT records localized stage names separately in textVi and
   assert.ok(latest.textVi.includes('Bùi Nguyên Thiệu'))
   assert.ok(latest.textEn.includes('Pei Yuanshao'))
   assert.equal(latest.textEn.includes('Bùi Nguyên Thiệu'), false)
+})
+
+test('LOD_PROFILES scale geometry segments, textures, and feature flags monotonically across tiers', () => {
+  const high = getLodProfile('high')
+  const medium = getLodProfile('medium')
+  const low = getLodProfile('low')
+
+  assert.equal(high, LOD_PROFILES.high)
+  assert.equal(medium, LOD_PROFILES.medium)
+  assert.equal(low, LOD_PROFILES.low)
+
+  assert.ok(high.textureSize > medium.textureSize)
+  assert.ok(medium.textureSize > low.textureSize)
+  assert.equal(high.textureSize, 256)
+  assert.equal(medium.textureSize, 128)
+  assert.equal(low.textureSize, 0)
+
+  assert.ok(high.cylinderSegments > medium.cylinderSegments)
+  assert.ok(medium.cylinderSegments > low.cylinderSegments)
+  assert.ok(high.sphereSegments > medium.sphereSegments)
+  assert.ok(medium.sphereSegments > low.sphereSegments)
+  assert.ok(high.ringSegments > medium.ringSegments)
+  assert.ok(medium.ringSegments > low.ringSegments)
+  assert.ok(high.maxFlankerSoldiers > medium.maxFlankerSoldiers)
+  assert.ok(medium.maxFlankerSoldiers > low.maxFlankerSoldiers)
+
+  assert.equal(high.showBuildingFineProps, true)
+  assert.equal(medium.showBuildingFineProps, false)
+  assert.equal(low.showBuildingFineProps, false)
+  assert.equal(high.castShadowsOnProps, true)
+  assert.equal(medium.castShadowsOnProps, false)
+  assert.equal(low.castShadowsOnProps, false)
+
+  for (const flag of ['showBuildingTrims', 'showSoldierAccents', 'showSecondaryCanopy'] as const) {
+    assert.equal(high[flag], true)
+    assert.equal(medium[flag], true)
+    assert.equal(low[flag], false)
+  }
+})
+
+test('computeLodFlankerCount respects alive state, partial HP ratios, clamping, and NaN across LOD tiers', () => {
+  assert.equal(computeLodFlankerCount(1, false, 'high'), 0)
+  assert.equal(computeLodFlankerCount(1, false, 'medium'), 0)
+  assert.equal(computeLodFlankerCount(1, false, 'low'), 0)
+
+  assert.equal(computeLodFlankerCount(1, true, 'high'), 4)
+  assert.equal(computeLodFlankerCount(1, true, 'medium'), 2)
+  assert.equal(computeLodFlankerCount(1, true, 'low'), 1)
+
+  assert.equal(computeLodFlankerCount(1.5, true, 'high'), 4)
+  assert.equal(computeLodFlankerCount(2.2, true, 'medium'), 2)
+  assert.equal(computeLodFlankerCount(3.0, true, 'low'), 1)
+
+  assert.equal(computeLodFlankerCount(0.5, true, 'high'), 2)
+  assert.equal(computeLodFlankerCount(0.5, true, 'medium'), 1)
+  assert.equal(computeLodFlankerCount(0.5, true, 'low'), 1)
+
+  assert.equal(computeLodFlankerCount(0.26, true, 'high'), 2)
+  assert.equal(computeLodFlankerCount(0.24, true, 'high'), 1)
+  assert.equal(computeLodFlankerCount(0, true, 'high'), 0)
+  assert.equal(computeLodFlankerCount(-0.4, true, 'medium'), 0)
+  assert.equal(computeLodFlankerCount(Number.NaN, true, 'high'), 0)
+  assert.equal(computeLodFlankerCount(Number.POSITIVE_INFINITY, true, 'low'), 0)
+})
+
+test('settings lodBadge returns distinct strictly monolingual strings for vi and en', () => {
+  const viSettings = getCopy('vi').settings
+  const enSettings = getCopy('en').settings
+
+  for (const quality of ['high', 'medium', 'low'] as const) {
+    const lod = getLodProfile(quality)
+    const viBadge = viSettings.lodBadge(lod.textureSize, lod.maxFlankerSoldiers)
+    const enBadge = enSettings.lodBadge(lod.textureSize, lod.maxFlankerSoldiers)
+
+    assert.ok(viBadge.trim().length > 0)
+    assert.ok(enBadge.trim().length > 0)
+    assert.notEqual(viBadge, enBadge)
+    assert.ok(!viBadge.includes('·'))
+    assert.ok(!enBadge.includes('·'))
+    assert.ok(viBadge.includes(String(lod.maxFlankerSoldiers)))
+    assert.ok(enBadge.includes(String(lod.maxFlankerSoldiers)))
+    if (lod.textureSize > 0) {
+      assert.ok(viBadge.includes(String(lod.textureSize)))
+      assert.ok(enBadge.includes(String(lod.textureSize)))
+    }
+  }
 })

@@ -28,6 +28,7 @@ import {
   SEASON_PALETTES,
   TREE_PLACEMENTS,
 } from './citadelLayout.ts'
+import { getLodProfile } from './lod.ts'
 import {
   advanceWaterTextureOffset,
   getProceduralTextures,
@@ -54,13 +55,22 @@ function SeasonalTree({
   scale,
   color,
   sway,
+  canopyDetail,
+  cylinderSegments,
+  showSecondaryCanopy,
+  castShadowsOnProps,
 }: {
   pos: [number, number, number]
   scale: number
   color: string
   sway: boolean
+  canopyDetail: number
+  cylinderSegments: number
+  showSecondaryCanopy: boolean
+  castShadowsOnProps: boolean
 }) {
   const canopyRef = useRef<Group>(null)
+  const trunkSegments = Math.max(4, Math.floor(cylinderSegments * 0.67))
   useFrame(({ clock }) => {
     if (!canopyRef.current || !sway) return
     const t = clock.elapsedTime
@@ -70,19 +80,21 @@ function SeasonalTree({
 
   return (
     <group position={pos} scale={[scale, scale, scale]}>
-      <mesh castShadow position={[0, 0.34, 0]}>
-        <cylinderGeometry args={[0.07, 0.11, 0.68, 6]} />
+      <mesh castShadow={castShadowsOnProps} position={[0, 0.34, 0]}>
+        <cylinderGeometry args={[0.07, 0.11, 0.68, trunkSegments]} />
         <meshStandardMaterial color="#614228" roughness={0.9} />
       </mesh>
       <group ref={canopyRef}>
-        <mesh castShadow position={[0, 0.85, 0]}>
-          <dodecahedronGeometry args={[0.48, 1]} />
+        <mesh castShadow={castShadowsOnProps} position={[0, 0.85, 0]}>
+          <dodecahedronGeometry args={[0.48, canopyDetail]} />
           <meshStandardMaterial color={color} roughness={0.85} />
         </mesh>
-        <mesh castShadow position={[0.22, 0.68, 0.15]}>
-          <dodecahedronGeometry args={[0.3, 1]} />
-          <meshStandardMaterial color={color} roughness={0.85} />
-        </mesh>
+        {showSecondaryCanopy && (
+          <mesh castShadow={castShadowsOnProps} position={[0.22, 0.68, 0.15]}>
+            <dodecahedronGeometry args={[0.3, canopyDetail]} />
+            <meshStandardMaterial color={color} roughness={0.85} />
+          </mesh>
+        )}
       </group>
     </group>
   )
@@ -93,6 +105,9 @@ function AnimatedWaterfall({
   waterColor,
   foamColor,
   waterMap,
+  textureSize,
+  ringSegments,
+  showMist,
 }: {
   position: [number, number, number]
   waterColor: string
@@ -102,9 +117,13 @@ function AnimatedWaterfall({
       ? W
       : never
     : never
+  textureSize: 0 | 128 | 256
+  ringSegments: number
+  showMist: boolean
 }) {
   const foamRef = useRef<Mesh>(null)
   const mistRef = useRef<Mesh>(null)
+  const foamSegments = Math.max(6, Math.round(ringSegments * 0.4))
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
@@ -112,7 +131,7 @@ function AnimatedWaterfall({
       const s = 1 + Math.sin(t * 4.2 + position[0]) * 0.1
       foamRef.current.scale.set(s, s, 1)
     }
-    if (mistRef.current) {
+    if (showMist && mistRef.current) {
       const cycle = (t * 0.65 + Math.abs(position[0])) % 1
       mistRef.current.position.y = 0.22 + cycle * 0.65
       mistRef.current.scale.setScalar(0.55 + cycle * 0.45)
@@ -124,7 +143,7 @@ function AnimatedWaterfall({
       <mesh position={[0, 0.72, 0]} rotation={[-0.14, 0, 0]}>
         <boxGeometry args={[0.92, 1.48, 0.16]} />
         <meshStandardMaterial
-          key={waterMap ? 'tex' : 'flat'}
+          key={waterMap ? `tex-${textureSize}` : 'flat'}
           color={waterColor}
           map={waterMap}
           roughness={0.22}
@@ -140,13 +159,15 @@ function AnimatedWaterfall({
         <meshStandardMaterial color={foamColor} roughness={0.5} />
       </mesh>
       <mesh ref={foamRef} position={[0, 0.06, 0.25]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.62, 14]} />
+        <circleGeometry args={[0.62, foamSegments]} />
         <meshStandardMaterial color={foamColor} roughness={0.6} transparent opacity={0.85} />
       </mesh>
-      <mesh ref={mistRef} position={[0, 0.35, 0.32]}>
-        <dodecahedronGeometry args={[0.38, 0]} />
-        <meshStandardMaterial color={foamColor} transparent opacity={0.35} roughness={0.95} />
-      </mesh>
+      {showMist && (
+        <mesh ref={mistRef} position={[0, 0.35, 0.32]}>
+          <dodecahedronGeometry args={[0.38, 0]} />
+          <meshStandardMaterial color={foamColor} transparent opacity={0.35} roughness={0.95} />
+        </mesh>
+      )}
     </group>
   )
 }
@@ -172,8 +193,13 @@ export function CitadelScene({
 
   const palette = SEASON_PALETTES[season]
   const preset = GRAPHICS_PRESETS[graphics]
-  const textures = preset.useProceduralTextures ? getProceduralTextures() : null
+  const lod = getLodProfile(graphics)
+  const textures =
+    preset.useProceduralTextures && lod.textureSize > 0 ? getProceduralTextures(graphics) : null
+  const texKey = textures ? `tex-${lod.textureSize}` : 'flat'
   const skyTexture = getSeasonSkyTexture(season)
+  const skyWidthSegments = lod.sphereSegments >= 12 ? 24 : lod.sphereSegments >= 8 ? 18 : 14
+  const skyHeightSegments = lod.sphereSegments >= 12 ? 16 : lod.sphereSegments >= 8 ? 12 : 10
 
   const desiredTarget = useMemo(() => new Vector3(...DEFAULT_CITADEL_TARGET), [])
   const desiredCam = useMemo(() => new Vector3(...DEFAULT_CITADEL_CAMERA), [])
@@ -205,7 +231,7 @@ export function CitadelScene({
       initializedRef.current = true
     }
 
-    if (preset.useProceduralTextures) {
+    if (preset.useProceduralTextures && lod.textureSize > 0) {
       advanceWaterTextureOffset(delta * 0.32, delta * 0.07)
     }
 
@@ -250,7 +276,7 @@ export function CitadelScene({
       {/* Atmospheric Seasonal Sky Dome */}
       {skyTexture && (
         <mesh>
-          <sphereGeometry args={[56, 24, 16]} />
+          <sphereGeometry args={[56, skyWidthSegments, skyHeightSegments]} />
           <meshBasicMaterial map={skyTexture} side={BackSide} depthWrite={false} fog={false} />
         </mesh>
       )}
@@ -283,7 +309,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[0, 0.1, 0]}>
         <boxGeometry args={[17.4, 0.2, 17.4]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.grass}
           map={textures?.meadowNoise}
           roughness={0.95}
@@ -294,7 +320,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[-8.85, 0.08, 0]}>
         <boxGeometry args={[1.65, 0.12, 18.8]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.water}
           map={textures?.waterRipple}
           roughness={0.28}
@@ -304,7 +330,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[0, 0.08, 8.85]}>
         <boxGeometry args={[18.8, 0.12, 1.65]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.water}
           map={textures?.waterRipple}
           roughness={0.28}
@@ -316,7 +342,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[-2.6, 0.14, 0.55]}>
         <boxGeometry args={[10.4, 0.14, 2.35]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.water}
           map={textures?.waterRipple}
           roughness={0.25}
@@ -328,7 +354,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[-4.8, 0.21, 1.2]}>
         <boxGeometry args={[4.4, 0.04, 1.35]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.stoneBase}
           map={textures?.stoneMasonry}
           roughness={0.88}
@@ -337,7 +363,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[1.4, 0.21, 2.7]}>
         <boxGeometry args={[3.4, 0.04, 1.4]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.stoneBase}
           map={textures?.stoneMasonry}
           roughness={0.88}
@@ -359,7 +385,7 @@ export function CitadelScene({
       <mesh receiveShadow castShadow position={[1.4, 0.85, -4.45]}>
         <boxGeometry args={[13.8, 1.4, 4.9]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.stoneWall}
           map={textures?.stoneMasonry}
           roughness={0.88}
@@ -368,7 +394,7 @@ export function CitadelScene({
       <mesh receiveShadow position={[1.4, 1.56, -4.45]}>
         <boxGeometry args={[13.6, 0.08, 4.75]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.stoneBase}
           map={textures?.stoneMasonry}
           roughness={0.84}
@@ -376,18 +402,21 @@ export function CitadelScene({
       </mesh>
 
       {/* Golden Circular Medallions along Upper Retaining Wall */}
-      {[-3.4, -0.1, 2.4, 5.4].map((mx) => (
-        <mesh key={mx} position={[mx, 0.92, -1.97]}>
-          <cylinderGeometry args={[0.26, 0.26, 0.06, 16]} />
-          <meshStandardMaterial color="#d8ab4c" metalness={0.55} roughness={0.35} />
-        </mesh>
-      ))}
+      {lod.showBuildingTrims &&
+        [-3.4, -0.1, 2.4, 5.4].map((mx) => (
+          <mesh key={mx} position={[mx, 0.92, -1.97]}>
+            <cylinderGeometry
+              args={[0.26, 0.26, 0.06, Math.round(lod.cylinderSegments * (4 / 3))]}
+            />
+            <meshStandardMaterial color="#d8ab4c" metalness={0.55} roughness={0.35} />
+          </mesh>
+        ))}
 
       {/* SE Elevated Military Terrace (Training Ground) */}
       <mesh receiveShadow castShadow position={[4.7, 0.5, 1.4]}>
         <boxGeometry args={[4.4, 0.7, 3.6]} />
         <meshStandardMaterial
-          key={textures ? 'tex' : 'flat'}
+          key={texKey}
           color={palette.stoneWall}
           map={textures?.stoneMasonry}
           roughness={0.88}
@@ -404,12 +433,18 @@ export function CitadelScene({
         waterColor={palette.water}
         foamColor={palette.waterfallFoam}
         waterMap={textures?.waterRipple}
+        textureSize={lod.textureSize}
+        ringSegments={lod.ringSegments}
+        showMist={lod.showBuildingFineProps}
       />
       <AnimatedWaterfall
         position={[2.55, 0.16, -1.85]}
         waterColor={palette.water}
         foamColor={palette.waterfallFoam}
         waterMap={textures?.waterRipple}
+        textureSize={lod.textureSize}
+        ringSegments={lod.ringSegments}
+        showMist={lod.showBuildingFineProps}
       />
 
       {/* Northern Mountain Cliff Backdrop */}
@@ -444,6 +479,10 @@ export function CitadelScene({
             scale={tree.scale}
             color={treeColor}
             sway={preset.swayFoliage}
+            canopyDetail={lod.canopyDetail}
+            cylinderSegments={lod.cylinderSegments}
+            showSecondaryCanopy={lod.showSecondaryCanopy}
+            castShadowsOnProps={lod.castShadowsOnProps}
           />
         )
       })}
@@ -452,9 +491,13 @@ export function CitadelScene({
       <CitadelAmbience season={season} graphics={graphics} upgradePulse={upgradePulse} />
 
       {/* Non-Interactive Iconic 2D Landmarks */}
-      <CentralOctagonalPavilion useTextures={preset.useProceduralTextures} />
-      <CityGateWall stoneColor={palette.stoneWall} useTextures={preset.useProceduralTextures} />
-      <WorkshopLandmark useTextures={preset.useProceduralTextures} />
+      <CentralOctagonalPavilion graphics={graphics} useTextures={preset.useProceduralTextures} />
+      <CityGateWall
+        stoneColor={palette.stoneWall}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <WorkshopLandmark graphics={graphics} useTextures={preset.useProceduralTextures} />
 
       {/* 6 Interactive Core Ngọa Long Buildings */}
       <MainHallBuilding
@@ -462,6 +505,7 @@ export function CitadelScene({
         level={buildings['main-hall']}
         selected={selectedBuilding === 'main-hall'}
         canUpgrade={canUpgradeBuilding('main-hall')}
+        graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('main-hall')}
         language={language}
@@ -472,6 +516,7 @@ export function CitadelScene({
         level={buildings['strategy-hall']}
         selected={selectedBuilding === 'strategy-hall'}
         canUpgrade={canUpgradeBuilding('strategy-hall')}
+        graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('strategy-hall')}
         language={language}
@@ -482,6 +527,7 @@ export function CitadelScene({
         level={buildings['training-ground']}
         selected={selectedBuilding === 'training-ground'}
         canUpgrade={canUpgradeBuilding('training-ground')}
+        graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('training-ground')}
         language={language}
@@ -492,6 +538,7 @@ export function CitadelScene({
         level={buildings.barracks}
         selected={selectedBuilding === 'barracks'}
         canUpgrade={canUpgradeBuilding('barracks')}
+        graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('barracks')}
         language={language}
@@ -502,6 +549,7 @@ export function CitadelScene({
         level={buildings.armory}
         selected={selectedBuilding === 'armory'}
         canUpgrade={canUpgradeBuilding('armory')}
+        graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('armory')}
         language={language}
@@ -512,6 +560,7 @@ export function CitadelScene({
         level={buildings.market}
         selected={selectedBuilding === 'market'}
         canUpgrade={canUpgradeBuilding('market')}
+        graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('market')}
         language={language}
