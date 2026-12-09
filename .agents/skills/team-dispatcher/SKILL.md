@@ -59,16 +59,17 @@ For each untriaged issue (up to **3** per run):
 
 ### Step 2: Unblock Open PRs (Runs Even at WIP Cap)
 
-Inspect all open PRs:
+Inspect all open PRs and their recent workflow runs:
 
 ```bash
-gh pr list --state open --json number,title,headRefName,headRefOid,baseRefName,isDraft,labels,reviewDecision,statusCheckRollup,comments
+gh pr list --state open --json number,title,headRefName,headRefOid,baseRefName,isDraft,labels,reviewDecision,comments
+gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha
 ```
 
 Process **at most 1** open PR that needs attention, then stop the run:
 
 1. **Failing CI or Requested Changes**:
-   - If `reviewDecision == "CHANGES_REQUESTED"` or `statusCheckRollup` shows failing/error checks:
+   - If `reviewDecision == "CHANGES_REQUESTED"` or `gh run list --branch <headRefName>` shows `conclusion == "failure"` / `"timed_out"` for `headRefOid`:
    - Check out `headRefName` (`git fetch origin && git checkout <headRefName> && git pull --ff-only`).
    - Define and invoke `team_coder` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to resolve review feedback or CI failures.
    - Run the mandatory verification gate:
