@@ -42,13 +42,18 @@ Follow **Modern Web Guidance** (`lookup_skill("modern-web-guidance")`) for HTML/
 - **Commits & SemVer**: Follow Conventional Commits (`commitlint` enforced via Husky `.husky/commit-msg` and PR CI). While under `0.x.y`, use `pnpm exec commit-and-tag-version --release-as X.Y.Z` for intentional minor bumps.
 - **Mandatory Quality Gate**: Before committing or tagging, run and pass:
   ```bash
-  pnpm format && pnpm test && pnpm check && pnpm build
+  pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
   ```
   Verify `0` runtime/uncaught errors in a live browser when changing UI or 3D scenes.
 
-## 6. Workspace Skills
+## 6. Workspace Skills & Engineering Team
 
-Activate the project skills under `.agents/skills/` when relevant:
+Activate the project skills under `.agents/skills/` when relevant (see [Agent Team Charter](./docs/AGENT_TEAM.md) for orchestration rules and GitHub label conventions):
 
 - **[`ngoalong-3d-feature`](./.agents/skills/ngoalong-3d-feature/SKILL.md)**: Implementing/modifying 3D scenes, combat/economy logic, Web Audio, or HUD controls.
 - **[`ngoalong-release-and-demo`](./.agents/skills/ngoalong-release-and-demo/SKILL.md)**: Recording `1280×720` demo MP4 + highlight GIF, running the Visual Quality Gate, pushing to `release-media`, cutting SemVer tags, and publishing GitHub Releases.
+- **[`team-planner`](./.agents/skills/team-planner/SKILL.md)**: Exploring 2D _Ngọa Long VNG_ gameplay (strictly gameplay only) and filing structured GitHub Epics & Feature Issues.
+- **[`team-artist`](./.agents/skills/team-artist/SKILL.md)**: Designing and implementing 3D assets, procedural textures, and VFX across High, Medium, and Low Level of Detail (LOD) modes.
+- **[`team-coder`](./.agents/skills/team-coder/SKILL.md)**: Implementing gameplay features, integrating 3D LOD resources, fixing bugs, writing Node unit tests, and opening PRs.
+- **[`team-tester`](./.agents/skills/team-tester/SKILL.md)**: Authoring test plans (`docs/test-plans/`), running Playwright E2E + unit suites, posting PR QA sign-off, and filing GitHub Bug Issues.
+- **[`team-release-manager`](./.agents/skills/team-release-manager/SKILL.md)**: Planning GitHub Milestones (`docs/releases/`), coordinating demo media, drafting release notes, and enforcing human approval checkpoints.

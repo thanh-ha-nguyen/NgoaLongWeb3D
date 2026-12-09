@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture & Gameplay Rules
+    url: https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/main/docs/ARCHITECTURE.md
+    about: Review module boundaries, combat invariants, and 2D-to-3D aesthetic rules.
+  - name: Agent Team Charter
+    url: https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/main/docs/AGENT_TEAM.md
+    about: See how Planner, Game Artist, Coder, Tester, and Release Manager collaborate.

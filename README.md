@@ -42,6 +42,7 @@ pnpm dev
 - `pnpm dev` — Start the Vite development server
 - `pnpm build` — Run TypeScript build (`tsc -b`) and bundle production assets into `dist/`
 - `pnpm test` — Run unit tests (`node --test tests/game.test.ts`)
+- `pnpm test:e2e` — Run Playwright end-to-end browser tests across 3D scenes & UI (`tests/e2e/`)
 - `pnpm typecheck` — Type-check without emitting files (`tsc -b --noEmit`)
 - `pnpm lint` — Lint the codebase with Oxlint (`--deny-warnings`)
 - `pnpm format` — Format all files with Prettier
@@ -54,13 +55,14 @@ pnpm dev
 
 ## Workflow Conventions & Notes
 
-- **Quality Gate**: GitHub Actions CI (`.github/workflows/ci.yml`) runs `pnpm test`, `pnpm check`, and `pnpm build` on pushes/PRs to `main`, and `commitlint` on pull requests. Local `.husky/pre-commit` runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck`.
+- **Quality Gate**: GitHub Actions CI (`.github/workflows/ci.yml`) runs `pnpm test`, `pnpm check`, `pnpm build`, and `pnpm test:e2e` on pushes/PRs, and `commitlint` on pull requests. Local `.husky/pre-commit` runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck`.
 - **SHA-256 Git Repository**: This repository uses SHA-256 Git objects (`GIT_DEFAULT_HASH: sha256` in CI; pass `--object-format=sha256` when initializing local worktrees/orphan branches).
 - **Release Media Hosting**: Recorded demo `.mp4` and `.gif` showcase assets live on the isolated [`release-media`](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/tree/release-media) orphan branch so `main` stays lightweight.
 
 ## Documentation & Agent Workflows
 
+- **[Agent Team Charter](./docs/AGENT_TEAM.md)** — 5-agent workflow (`team_planner`, `team_release_manager`, `team_artist`, `team_coder`, `team_tester`), issue/PR templates, and approval checkpoints
 - **[Architecture Guide](./docs/ARCHITECTURE.md)** — Module breakdown, data flow, combat/progression invariants, and extension registries
 - **[Post-MVP Roadmap](./docs/ROADMAP.md)** — Shipped milestones (`v0.1.0`, `v0.2.0`) and planned `v0.3.0+` enhancements
 - **[Workspace Rules](./AGENTS.md)** — Always-on conventions for contributors and AI agents
-- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`) and demo recording/releasing (`ngoalong-release-and-demo`)
+- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`), demo recording/releasing (`ngoalong-release-and-demo`), and the 5-agent engineering team (`team-*`)
