@@ -1,5 +1,7 @@
 # NgoaLongWeb3D
 
+[![CI](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/ci.yml)
+
 A 3D Three Kingdoms strategy web game inspired by Ngọa Long VNG, built with Vite, React, TypeScript, and React Three Fiber (Three.js).
 
 ## Tech Stack
