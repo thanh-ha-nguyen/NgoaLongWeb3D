@@ -147,6 +147,7 @@ export function createInitialState(): GameState {
     armory: 3,
     'strategy-hall': 3,
     market: 3,
+    tavern: 3,
   }
 
   const starterGeneralIds = ['quan-binh', 'chau-thuong', 'gian-ung']

@@ -248,6 +248,18 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
       'Stores Grain reserves and lets you trade Silver and Grain as seasonal market prices shift.',
     maxLevel: 40,
   },
+  tavern: {
+    id: 'tavern',
+    nameVi: 'Quán Rượu',
+    nameEn: 'Tavern',
+    categoryVi: 'Hội Đàm & Hồn Tướng',
+    categoryEn: 'Officer Parleys & Souls',
+    descriptionVi:
+      'Nơi Hội Đàm cùng danh tướng dùng Bạc để tích lũy Hồn Tướng và chiêu mộ nhân tài bổ sung vào đội hình.',
+    descriptionEn:
+      'Spend Silver on Tavern Parleys to gather Hero Souls and recruit legendary support officers.',
+    maxLevel: 40,
+  },
 }
 
 export const FORMATION_ORDER: FormationId[] = [

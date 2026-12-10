@@ -1,7 +1,7 @@
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 
 export type BuildingId =
-  'main-hall' | 'training-ground' | 'barracks' | 'armory' | 'strategy-hall' | 'market'
+  'main-hall' | 'training-ground' | 'barracks' | 'armory' | 'strategy-hall' | 'market' | 'tavern'
 
 export type TroopClass = 'infantry' | 'spearman' | 'cavalry' | 'archer' | 'strategist'
 
