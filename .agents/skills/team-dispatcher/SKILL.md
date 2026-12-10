@@ -15,6 +15,7 @@ You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D*
 - **Native Issue Status Sync**: [`.github/workflows/issue-intake.yml`](../../../.github/workflows/issue-intake.yml) keeps GitHub's native Issue Status dropdown synced with `status:*` labels (`Backlog` ↔ `status:needs-triage`, `Todo` ↔ `status:ready`, `In progress` ↔ `status:in-progress`, `In review` ↔ `status:in-review`).
 - **Bug Auto-Todo**: **Enabled** (bug reports automatically move to **`Todo`** / `status:ready` with `type:bug` and `role:coder`)
 - **Feature Auto-Todo**: **Disabled** (new feature proposals stay in **`Backlog`** / `status:needs-triage` until a human switches their dropdown to **`Todo`** — **Human Checkpoint 1**)
+- **Milestone Completion & Next-Milestone Planning**: When no eligible **`Todo`** issue is queued and no open milestone has remaining open issues, detect completed milestones awaiting release (reporting a **Release Readiness Notice** without bypassing Checkpoint 3) and invoke `team_release_manager` to draft the next SemVer minor milestone + `docs/releases/v<NEXT>-plan.md` PR while keeping all scoped features in **`Backlog`** (`status:needs-triage`) for **Human Checkpoint 1**.
 
 ---
 
@@ -120,8 +121,8 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
    - Consider only ready PRs (`isDraft == false`) so `team_tester` is not invoked prematurely on an `artist-done` Draft PR.
    - Check if PR comments already contain `<!-- qa-signoff: <headRefOid> -->`.
    - If missing (and CI is not failing):
-   - Check out `headRefName`.
-   - Define and invoke `team_tester` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to:
+   - Note: For docs/planning-only PRs (such as `chore/plan-v*`, `feat/dispatcher-*`, or PRs labeled `role:release` touching only `docs/**` and `.agents/**`), check out `headRefName`, verify `pnpm format && pnpm test && pnpm check && pnpm build`, and post a concise verification comment ending with `<!-- qa-signoff: <headRefOid> -->` without invoking `team_tester` to author new Playwright E2E test plans.
+   - Otherwise check out `headRefName` and define/invoke `team_tester` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to:
      - Author/update the versioned test plan under `docs/test-plans/`.
      - Expand/run unit tests and Playwright E2E specs across `high`, `medium`, and `low` LOD and `vi` / `en` monolingual locales.
      - Run `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e`.
@@ -147,7 +148,7 @@ If open PR count `>= 3` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
    - Tier 1: `type:bug` before `type:feature`
    - Tier 2: `priority:p0` → `priority:p1` → `priority:p2` → no priority
    - Tier 3: Lowest issue number `#<N>` first
-3. If no eligible **`Todo`** issue exists, exit cleanly as idle.
+3. If no eligible **`Todo`** issue exists, proceed to Step 5 (Milestone Completion Check & Automatic Next-Milestone Planning).
 4. **Claim immediately** before creating edits:
    ```bash
    gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In progress"
@@ -203,7 +204,37 @@ If open PR count `>= 3` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
        gh issue comment <N> --body "Blocked during autonomous dispatch (moved to Backlog with \`status:blocked\`): <exact failing command / root cause / decision needed>. Switch status back to **Todo** once unblocked to retry."
        ```
 
-### Step 5: Strict Human Checkpoints (NEVER Bypass)
+### Step 5: Milestone Completion Check & Automatic Next-Milestone Planning
+
+Run when Step 4 finds no eligible **`Todo`** issue. Inspect GitHub Milestones, git tags, and published releases:
+
+```bash
+gh api "repos/thanh-ha-nguyen/NgoaLongWeb3D/milestones?state=all" --jq '[.[] | {number, title, state, open_issues, closed_issues}]'
+git tag --sort=-v:refname
+gh release list --limit 5
+```
+
+1. **Step 5.1 — Completed Milestone Release Readiness Notice**:
+   - If the highest SemVer milestone `vX.Y.Z` has `open_issues == 0` and `closed_issues > 0` (whether `state == "open"` or `"closed"`) and `git tag -l vX.Y.Z` is empty (no release published yet), include a prominent **Release Readiness Notice** in the run summary noting that milestone `vX.Y.Z` is complete and ready for explicit human release approval (`team_release_manager` / `ngoalong-release-and-demo`).
+   - **Never** cut tags, push `release-media`, or publish GitHub Releases autonomously (Checkpoint 3).
+
+2. **Step 5.2 — Auto-Draft Next Milestone Plan (`team_release_manager`)**:
+   Trigger **only** when **all** four conditions hold:
+   1. Open PR count `< MAX_WIP_OPEN_PRS` (`3`).
+   2. No open milestone has remaining open issues (`[.[] | select(.state == "open" and .open_issues > 0)] | length == 0`).
+   3. At least one open non-Epic **`Backlog`** feature issue exists without a milestone assigned.
+   4. For the next SemVer minor version `v<NEXT>` (derived from the highest existing milestone/tag, e.g., `v0.3.0` → `v0.4.0`), `docs/releases/v<NEXT>-plan.md` does not already exist on `main` and no open PR exists for `chore/plan-v<NEXT>`.
+
+   When triggered:
+   - Create a clean branch `chore/plan-v<NEXT>` from `main`.
+   - Define and invoke `team_release_manager` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to:
+     1. Create GitHub Milestone `v<NEXT>` (if not already present) via `gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/milestones -f title="v<NEXT>" -f description="..."`.
+     2. Assign scoped **`Backlog`** feature issues via `gh issue edit <N> --milestone "v<NEXT>"` while keeping every feature issue strictly in **`Backlog`** (`status:needs-triage`) — **never** auto-promote to **`Todo`** (Checkpoint 1).
+     3. Author `docs/releases/v<NEXT>-plan.md` (English engineering specs with Vietnamese in-game terms: goals, issue/owner table, sequential execution order, multi-LOD art budgets, QA/E2E exit criteria, demo storyboard, and Human Checkpoints 1–3).
+   - Run verification (`pnpm format && pnpm test && pnpm check && pnpm build`), commit (`docs(release): add v<NEXT> milestone plan`), push `chore/plan-v<NEXT>`, open a PR against `main` with label `role:release`, and post a concise verification comment ending with `<!-- qa-signoff: <HEAD_SHA> -->`. Never merge the PR (Checkpoint 2).
+   - Otherwise (if nothing in Step 5.2 qualifies), exit cleanly as idle (with any Step 5.1 Release Readiness Notice if applicable).
+
+### Step 6: Strict Human Checkpoints (NEVER Bypass)
 
 - **Checkpoint 1**: Never auto-promote new feature proposals to **`Todo`** (`status:ready`).
 - **Checkpoint 2**: Never merge PRs (`gh pr merge` is strictly forbidden).
