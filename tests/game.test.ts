@@ -969,3 +969,43 @@ test('UI_COPY Tavern strings and citadel.dockLabel are strictly monolingual with
     )
   }
 })
+
+test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and migrateLoadedState preserves valid Tavern data', () => {
+  const tavernDef = BUILDINGS.tavern
+  assert.equal(tavernDef.nameVi, 'Quán Rượu')
+  assert.equal(tavernDef.nameEn, 'Tavern')
+  assert.equal(tavernDef.maxLevel, 40)
+  for (const text of [
+    tavernDef.nameVi,
+    tavernDef.nameEn,
+    tavernDef.categoryVi,
+    tavernDef.categoryEn,
+    tavernDef.descriptionVi,
+    tavernDef.descriptionEn,
+  ]) {
+    assert.ok(text.trim().length > 0)
+    assert.ok(!text.includes('·'))
+  }
+
+  assert.equal(getTavernTalkCost(1), 150)
+  assert.equal(getTavernTalkCost(8), 140)
+  assert.equal(getTavernTalkCost(40), 90)
+
+  let state = { ...createInitialState(), silver: 2000 }
+  state = gameReducer(state, { type: 'UPGRADE_BUILDING', buildingId: 'tavern' })
+  assert.equal(state.buildings.tavern, 4)
+  state = gameReducer(state, { type: 'UPGRADE_BUILDING', buildingId: 'tavern' })
+  assert.equal(state.buildings.tavern, 5)
+  state = gameReducer(state, { type: 'UPGRADE_BUILDING', buildingId: 'tavern' })
+  assert.equal(state.buildings.tavern, 5, 'Tavern level cannot exceed Main Keep level')
+
+  const migratedExisting = migrateLoadedState({
+    ...state,
+    buildings: { ...state.buildings, tavern: 7 },
+    heroSouls: { 'dieu-thuyen': 5, 'hoa-da': -2, bad: Number.NaN },
+    tavernTalkCount: 4,
+  })
+  assert.equal(migratedExisting.buildings.tavern, 7)
+  assert.deepEqual(migratedExisting.heroSouls, { 'dieu-thuyen': 5 })
+  assert.equal(migratedExisting.tavernTalkCount, 4)
+})
