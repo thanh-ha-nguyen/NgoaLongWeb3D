@@ -2,7 +2,7 @@ name: Issue Status Sync & Bug Auto-Todo
 
 on:
   issues:
-    types: [opened, labeled, status_changed]
+    types: [opened, labeled, status_changed, closed, reopened]
 
 concurrency:
   group: issue-status-sync-${{ github.event.issue.number }}
@@ -34,16 +34,42 @@ jobs:
 
             const labels = new Set((issue.labels || []).map((l) => l.name));
 
-            if (issue.state !== 'open' || labels.has('type:epic')) {
-              return;
-            }
-
             const STATUS_LABELS = [
               'status:needs-triage',
               'status:ready',
               'status:in-progress',
               'status:in-review',
             ];
+            const PHASE_LABELS = [
+              'phase:artist',
+              'phase:coder',
+              'phase:tester',
+            ];
+
+            if (issue.state !== 'open') {
+              for (const name of [
+                ...STATUS_LABELS,
+                'status:blocked',
+                ...PHASE_LABELS,
+              ]) {
+                if (!labels.has(name)) continue;
+                try {
+                  await github.rest.issues.removeLabel({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issue.number,
+                    name,
+                  });
+                } catch (err) {
+                  if (err.status !== 404) throw err;
+                }
+              }
+              return;
+            }
+
+            if (labels.has('type:epic')) {
+              return;
+            }
 
             let statusId = issue.status?.id ?? null;
             let statusCategory = issue.status?.category ?? null;
@@ -127,6 +153,13 @@ jobs:
             }
             if (targetLabel === 'status:ready' && labels.has('status:blocked')) {
               toRemove.add('status:blocked');
+            }
+            if (targetLabel !== 'status:in-progress') {
+              for (const phaseLabel of PHASE_LABELS) {
+                if (labels.has(phaseLabel)) {
+                  toRemove.add(phaseLabel);
+                }
+              }
             }
 
             if (toAdd.length > 0) {
