@@ -415,11 +415,12 @@ progress.ng-loading-spinner:indeterminate {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.34rem;
+  max-width: 100%;
   background: var(--jade-surface);
   border: 1px solid var(--bronze-border);
   border-radius: 10px;
-  padding: 0.45rem 0.65rem;
+  padding: 0.4rem 0.56rem;
   backdrop-filter: blur(10px);
   box-shadow: var(--shadow-deep);
 }
@@ -427,11 +428,14 @@ progress.ng-loading-spinner:indeterminate {
 .dock-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
+  padding: 0.36rem 0.62rem;
+  font-size: 0.76rem;
+  white-space: nowrap;
 }
 
 .dock-lv {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--gold-bright);
 }
 
@@ -716,6 +720,7 @@ progress.army-progress {
   --progress-bar-radius: 999px;
   --progress-bar-track: rgba(12, 18, 17, 0.85);
   --progress-bar-fill: #4cc274;
+  --progress-bar-transition: inline-size 0.25s ease;
   border-radius: var(--progress-bar-radius);
   background: var(--progress-bar-track);
   width: 100%;
@@ -726,6 +731,15 @@ progress.army-progress.is-enemy {
   --progress-bar-fill: #d45142;
 }
 
+progress.army-progress.is-souls {
+  --progress-bar-fill: var(--gold);
+  --progress-bar-transition: none;
+}
+
+progress.army-progress.is-souls.is-ready {
+  --progress-bar-fill: #6ee79c;
+}
+
 progress.army-progress::-webkit-progress-bar {
   background: var(--progress-bar-track);
   border-radius: var(--progress-bar-radius);
@@ -734,13 +748,13 @@ progress.army-progress::-webkit-progress-bar {
 progress.army-progress::-webkit-progress-value {
   background: var(--progress-bar-fill);
   border-radius: var(--progress-bar-radius);
-  transition: inline-size 0.25s ease;
+  transition: var(--progress-bar-transition);
 }
 
 progress.army-progress::-moz-progress-bar {
   background: var(--progress-bar-fill);
   border-radius: var(--progress-bar-radius);
-  transition: inline-size 0.25s ease;
+  transition: var(--progress-bar-transition);
 }
 
 /* Modal Content Helpers */
@@ -776,6 +790,18 @@ progress.army-progress::-moz-progress-bar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 0.65rem;
+}
+
+.tavern-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .tavern-roster-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .row-between {

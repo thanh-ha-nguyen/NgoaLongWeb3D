@@ -18,6 +18,7 @@ import {
   MainHallBuilding,
   MarketBuilding,
   StrategyHallBuilding,
+  TavernBuilding,
   TrainingGroundBuilding,
   WorkshopLandmark,
 } from './CitadelBuildings.tsx'
@@ -499,7 +500,7 @@ export function CitadelScene({
       />
       <WorkshopLandmark graphics={graphics} useTextures={preset.useProceduralTextures} />
 
-      {/* 6 Interactive Core Ngọa Long Buildings */}
+      {/* 7 Interactive Core Ngọa Long Buildings */}
       <MainHallBuilding
         id="main-hall"
         level={buildings['main-hall']}
@@ -563,6 +564,17 @@ export function CitadelScene({
         graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('market')}
+        language={language}
+        onSelect={onSelectBuilding}
+      />
+      <TavernBuilding
+        id="tavern"
+        level={buildings.tavern}
+        selected={selectedBuilding === 'tavern'}
+        canUpgrade={canUpgradeBuilding('tavern')}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+        upgradeSeq={getUpgradeSeq('tavern')}
         language={language}
         onSelect={onSelectBuilding}
       />

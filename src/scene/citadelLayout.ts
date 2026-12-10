@@ -106,6 +106,7 @@ export const BUILDING_POSITIONS: Record<BuildingId, [number, number, number]> = 
   barracks: [5.9, 0.45, 4.9],
   armory: [-4.5, 0.25, -1.6],
   market: [0.9, 0.25, 4.9],
+  tavern: [-3.9, 0.25, 4.4],
 }
 
 export const TREE_PLACEMENTS: Array<{

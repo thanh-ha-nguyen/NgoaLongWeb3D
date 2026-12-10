@@ -159,6 +159,7 @@ export interface UiCopy {
       recruitedBadge: string
       recruitCostBtn: (costFormatted: string) => string
       unlockStageBadge: (stageName: string) => string
+      tavernSourceBadge: string
       matrixTitle: string
       matrixDesc: string
       matrixCorner: string
@@ -216,6 +217,19 @@ export interface UiCopy {
       sellTitle: string
       sellDesc: string
       sellBtn: (actual: number, gainFormatted: string) => string
+    }
+    tavern: {
+      parleyTitle: string
+      parleyDesc: (silverFormatted: string, talkCount: number) => string
+      parleyHint: (level: number) => string
+      talkBtn: (costFormatted: string) => string
+      rosterTitle: string
+      statsLine: (troopName: string, lead: number, might: number, intel: number) => string
+      skillPrefix: string
+      soulsLabel: (have: number, required: number) => string
+      exchangeBtn: (required: number) => string
+      recruitedBadge: string
+      progressAria: (heroName: string, have: number, required: number) => string
     }
   }
   formation: {
@@ -324,6 +338,9 @@ export interface UiCopy {
     enhanceSuccess: string
     tradeSuccess: string
     militaryUpdated: string
+    tavernTalkSuccess: string
+    tavernTalkNotEnoughSilver: string
+    tavernRecruitSuccess: (heroName: string) => string
     languageSwitched: string
     saveReset: string
   }
@@ -377,7 +394,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     },
     citadel: {
       bottomAria: 'Công trình và nhật ký thành trì',
-      dockLabel: 'Lối tắt 6 công trình trong thành',
+      dockLabel: 'Lối tắt công trình trong thành',
       activityTitle: 'Chiến Báo & Nội Chính',
       activityWelcome: 'Chào mừng Chúa Công đến với Thành Chính 3D!',
       upgradeAvailableTag: 'Có thể nâng cấp',
@@ -486,6 +503,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         recruitedBadge: '✓ Đã chiêu mộ',
         recruitCostBtn: (costFormatted) => `Chiêu Mộ (${costFormatted} Bạc)`,
         unlockStageBadge: (stageName) => `Thắng ải: ${stageName}`,
+        tavernSourceBadge: 'Quán Rượu (Hồn Tướng)',
         matrixTitle: 'Bảng Khắc Chế Binh Chủng',
         matrixDesc:
           'Bộ Binh khắc Thương Binh (125%) · Thương Binh khắc Kỵ Binh (125%) & Cung Binh (150%) · Kỵ Binh khắc Bộ Binh (125%).',
@@ -536,6 +554,22 @@ export const UI_COPY: Record<Language, UiCopy> = {
         sellTitle: 'Bán Lúa',
         sellDesc: 'Bán ra vào mùa Đông / Xuân giá cao để thu thêm Bạc.',
         sellBtn: (actual, gainFormatted) => `-${actual} Lúa (+${gainFormatted} Bạc)`,
+      },
+      tavern: {
+        parleyTitle: 'Hội Đàm Danh Tướng',
+        parleyDesc: (silverFormatted, talkCount) =>
+          `Bạc hiện có: ${silverFormatted} — Đã hội đàm ${talkCount} lượt. Mỗi lượt gặp ngẫu nhiên 1 trong 4 danh tướng Quán Rượu để nhận 1–3 Hồn Tướng.`,
+        parleyHint: (level) =>
+          `Quán Rượu Cấp ${level}: tăng tỷ lệ nhận 2–3 Hồn Tướng; tái ngộ tướng đã chiêu mộ sẽ hoàn Bạc và thưởng Chiến Công.`,
+        talkBtn: (costFormatted) => `Hội Đàm (-${costFormatted} Bạc)`,
+        rosterTitle: 'Danh Tướng Quán Rượu',
+        statsLine: (troopName, lead, might, intel) =>
+          `${troopName} — Thống ${lead} / Võ ${might} / Trí ${intel}`,
+        skillPrefix: 'Tuyệt kỹ:',
+        soulsLabel: (have, required) => `Hồn Tướng: ${have}/${required}`,
+        exchangeBtn: (required) => `Đổi ${required} Hồn Chiêu Mộ`,
+        recruitedBadge: '✓ Đã chiêu mộ',
+        progressAria: (heroName, have, required) => `Hồn Tướng ${heroName}: ${have}/${required}`,
       },
     },
     formation: {
@@ -652,6 +686,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       enhanceSuccess: '⚒ Cường hóa trang bị thành công!',
       tradeSuccess: '🪙 Giao dịch hoàn tất!',
       militaryUpdated: '⚔ Quân vụ đã được điều chỉnh!',
+      tavernTalkSuccess: '🍶 Hội Đàm Quán Rượu thành công!',
+      tavernTalkNotEnoughSilver: 'Không đủ Bạc để Hội Đàm tại Quán Rượu!',
+      tavernRecruitSuccess: (heroName) => `★ Đã chiêu mộ danh tướng ${heroName}!`,
       languageSwitched: '🌐 Đã chuyển ngôn ngữ sang Tiếng Việt.',
       saveReset: '🔄 Đã đặt lại tiến trình thành trì!',
     },
@@ -814,6 +851,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         recruitedBadge: '✓ Recruited',
         recruitCostBtn: (costFormatted) => `Recruit (${costFormatted} Silver)`,
         unlockStageBadge: (stageName) => `Clear: ${stageName}`,
+        tavernSourceBadge: 'Tavern (Hero Souls)',
         matrixTitle: 'Troop Counter Matrix',
         matrixDesc:
           'Infantry counters Spearmen (125%) · Spearmen counter Cavalry (125%) & Archers (150%) · Cavalry counters Infantry (125%).',
@@ -864,6 +902,22 @@ export const UI_COPY: Record<Language, UiCopy> = {
         sellTitle: 'Sell Grain',
         sellDesc: 'Sell surplus Grain during high-demand Winter and Spring seasons for Silver.',
         sellBtn: (actual, gainFormatted) => `-${actual} Grain (+${gainFormatted} Silver)`,
+      },
+      tavern: {
+        parleyTitle: 'Officer Parley',
+        parleyDesc: (silverFormatted, talkCount) =>
+          `Current Silver: ${silverFormatted} — Parleys held: ${talkCount}. Meet one of 4 Tavern officers to gather 1–3 Hero Souls.`,
+        parleyHint: (level) =>
+          `Tavern Lv.${level}: improves 2–3 Soul odds; meeting an owned officer refunds Silver and grants Merit.`,
+        talkBtn: (costFormatted) => `Parley (-${costFormatted} Silver)`,
+        rosterTitle: 'Tavern Officer Roster',
+        statsLine: (troopName, lead, might, intel) =>
+          `${troopName} — LDR ${lead} / MGT ${might} / INT ${intel}`,
+        skillPrefix: 'Skill:',
+        soulsLabel: (have, required) => `Hero Souls: ${have}/${required}`,
+        exchangeBtn: (required) => `Recruit (${required} Souls)`,
+        recruitedBadge: '✓ Recruited',
+        progressAria: (heroName, have, required) => `${heroName} Hero Souls: ${have}/${required}`,
       },
     },
     formation: {
@@ -979,6 +1033,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       enhanceSuccess: '⚒ Equipment enhanced!',
       tradeSuccess: '🪙 Transaction completed!',
       militaryUpdated: '⚔ Military roster updated!',
+      tavernTalkSuccess: '🍶 Tavern Parley completed!',
+      tavernTalkNotEnoughSilver: 'Not enough Silver for a Tavern Parley!',
+      tavernRecruitSuccess: (heroName) => `★ Successfully recruited ${heroName}!`,
       languageSwitched: '🌐 Switched language to English.',
       saveReset: '🔄 Citadel progress has been reset!',
     },

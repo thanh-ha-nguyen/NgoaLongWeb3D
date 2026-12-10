@@ -173,6 +173,7 @@ export const BUILDING_ORDER: BuildingId[] = [
   'armory',
   'strategy-hall',
   'market',
+  'tavern',
 ]
 
 export const BUILDINGS: Record<BuildingId, BuildingDef> = {
@@ -246,6 +247,18 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
       'Tích trữ Lúa phục vụ chiêu binh và giao dịch Bạc ↔ Lúa theo biến động giá qua từng mùa Xuân – Hạ – Thu – Đông.',
     descriptionEn:
       'Stores Grain reserves and lets you trade Silver and Grain as seasonal market prices shift.',
+    maxLevel: 40,
+  },
+  tavern: {
+    id: 'tavern',
+    nameVi: 'Quán Rượu',
+    nameEn: 'Tavern',
+    categoryVi: 'Hội Đàm & Hồn Tướng',
+    categoryEn: 'Officer Parleys & Souls',
+    descriptionVi:
+      'Nơi Hội Đàm cùng danh tướng dùng Bạc để tích lũy Hồn Tướng và chiêu mộ nhân tài bổ sung vào đội hình.',
+    descriptionEn:
+      'Spend Silver on Tavern Parleys to gather Hero Souls and recruit legendary support officers.',
     maxLevel: 40,
   },
 }
@@ -836,7 +849,138 @@ export const GENERALS: Record<string, GeneralTemplate> = {
       moraleDeltaSelf: 30,
     },
   },
+  'cong-chi': {
+    id: 'cong-chi',
+    nameVi: 'Củng Chí',
+    nameEn: 'Gong Zhi',
+    titleVi: 'Kinh Châu Mưu Sĩ',
+    titleEn: 'Jingzhou Advisor',
+    faction: 'shu',
+    troopClass: 'strategist',
+    baseTroops: 300,
+    troopsPerLevel: 27,
+    leadership: 71,
+    might: 44,
+    intellect: 84,
+    recruitSource: 'tavern',
+    requiredSouls: 6,
+    recruitCostSilver: 0,
+    skill: {
+      id: 'ap-che',
+      nameVi: 'Áp Chế',
+      nameEn: 'Suppress',
+      descriptionVi:
+        'Đánh mục tiêu đơn (175% Mưu Công), rút 45 Sĩ Khí địch và 80% gây Choáng 1 lượt.',
+      descriptionEn:
+        'Targets one foe for 175% Strategy DMG, drains 45 Morale, with 80% Stun chance.',
+      channel: 'strategy',
+      target: 'single',
+      powerPct: 175,
+      moraleDeltaEnemies: -45,
+      statusApplied: { type: 'stun', duration: 1, chance: 0.8 },
+    },
+  },
+  'van-phuong-khanh': {
+    id: 'van-phuong-khanh',
+    nameVi: 'Văn Phượng Khanh',
+    nameEn: 'Wen Fengqing',
+    titleVi: 'Phượng Dực Nữ Tướng',
+    titleEn: 'Phoenix-Wing Heroine',
+    faction: 'wu',
+    troopClass: 'archer',
+    baseTroops: 330,
+    troopsPerLevel: 31,
+    leadership: 76,
+    might: 83,
+    intellect: 70,
+    recruitSource: 'tavern',
+    requiredSouls: 8,
+    recruitCostSilver: 0,
+    skill: {
+      id: 'phuong-vu',
+      nameVi: 'Phượng Vũ Phá Trận',
+      nameEn: 'Phoenix Volley',
+      descriptionVi: 'Bắn phủ toàn phe địch (120% Chiến Công), phá giáp 2 lượt và hồi +20 Sĩ Khí.',
+      descriptionEn:
+        'Rains arrows on all foes (120% Tactic DMG), lowers DEF for 2 turns, and gains +20 Morale.',
+      channel: 'tactic',
+      target: 'all-enemies',
+      powerPct: 120,
+      moraleDeltaSelf: 20,
+      statusApplied: { type: 'def-down', duration: 2 },
+    },
+  },
+  'dieu-thuyen': {
+    id: 'dieu-thuyen',
+    nameVi: 'Điêu Thuyền',
+    nameEn: 'Diao Chan',
+    titleVi: 'Tuyệt Sắc Bế Nguyệt',
+    titleEn: 'Moon-Eclipsing Beauty',
+    faction: 'qun',
+    troopClass: 'strategist',
+    baseTroops: 315,
+    troopsPerLevel: 29,
+    leadership: 73,
+    might: 42,
+    intellect: 92,
+    recruitSource: 'tavern',
+    requiredSouls: 10,
+    recruitCostSilver: 0,
+    skill: {
+      id: 'me-hoac',
+      nameVi: 'Mê Hoặc',
+      nameEn: 'Beguile',
+      descriptionVi:
+        'Mê hoặc hàng ngang địch (135% Mưu Công), trừ 25 Sĩ Khí và 75% gây Choáng 1 lượt.',
+      descriptionEn:
+        'Charms an enemy row for 135% Strategy DMG, drains 25 Morale, with 75% Stun chance.',
+      channel: 'strategy',
+      target: 'row',
+      powerPct: 135,
+      moraleDeltaEnemies: -25,
+      statusApplied: { type: 'stun', duration: 1, chance: 0.75 },
+    },
+  },
+  'hoa-da': {
+    id: 'hoa-da',
+    nameVi: 'Hoa Đà',
+    nameEn: 'Hua Tuo',
+    titleVi: 'Thần Y Tế Thế',
+    titleEn: 'Divine Physician',
+    faction: 'qun',
+    troopClass: 'strategist',
+    baseTroops: 325,
+    troopsPerLevel: 30,
+    leadership: 75,
+    might: 38,
+    intellect: 96,
+    recruitSource: 'tavern',
+    requiredSouls: 12,
+    recruitCostSilver: 0,
+    skill: {
+      id: 'thanh-nang-tri-lieu',
+      nameVi: 'Thanh Nang Trị Liệu',
+      nameEn: 'Qingnang Remedy',
+      descriptionVi: 'Trị liệu toàn quân ta (68% Mưu Công) và cổ vũ +25 Sĩ Khí toàn đội.',
+      descriptionEn:
+        'Heals all allied squads (68% Strategy power) and restores +25 Morale to allies.',
+      channel: 'strategy',
+      target: 'all-allies',
+      powerPct: 0,
+      healPct: 68,
+      moraleDeltaAllies: 25,
+    },
+  },
 }
+
+export const TAVERN_HERO_IDS: readonly string[] = [
+  'cong-chi',
+  'van-phuong-khanh',
+  'dieu-thuyen',
+  'hoa-da',
+]
+
+export const TAVERN_TALK_SILVER_COST = 150
 
 const ENEMY_SKILLS = {
   slash: {
@@ -2120,4 +2264,10 @@ export function getBuildingTier(level: number): 1 | 2 | 3 {
 export function getFormationBonusPct(formationId: FormationId, level: number): number {
   const def = FORMATIONS[formationId]
   return def.baseBonusPct + (level - 1) * def.bonusPctPerLevel
+}
+
+export function getTavernTalkCost(tavernLevel: number): number {
+  const safeLevel = Math.max(1, Math.floor(tavernLevel))
+  const discountSteps = Math.floor(Math.max(0, safeLevel - 3) / 5)
+  return Math.max(90, TAVERN_TALK_SILVER_COST - discountSteps * 10)
 }
