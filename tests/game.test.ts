@@ -607,3 +607,20 @@ test('UI_COPY battle quick-mute and detailed battle log strings are strictly mon
   assert.ok(viBattle.eventRoundLabel(3).includes('3'))
   assert.ok(enBattle.eventRoundLabel(3).includes('3'))
 })
+
+test('UI_COPY scene loading labels are non-empty, distinct, and strictly monolingual', () => {
+  const viScene = getCopy('vi').scene
+  const enScene = getCopy('en').scene
+
+  assert.ok(viScene.loadingSceneLabel.trim().length > 0)
+  assert.ok(enScene.loadingSceneLabel.trim().length > 0)
+  assert.notEqual(viScene.loadingSceneLabel, enScene.loadingSceneLabel)
+  assert.ok(!viScene.loadingSceneLabel.includes('·'))
+  assert.ok(!enScene.loadingSceneLabel.includes('·'))
+
+  assert.ok(viScene.loadingBattleLabel.trim().length > 0)
+  assert.ok(enScene.loadingBattleLabel.trim().length > 0)
+  assert.notEqual(viScene.loadingBattleLabel, enScene.loadingBattleLabel)
+  assert.ok(!viScene.loadingBattleLabel.includes('·'))
+  assert.ok(!enScene.loadingBattleLabel.includes('·'))
+})

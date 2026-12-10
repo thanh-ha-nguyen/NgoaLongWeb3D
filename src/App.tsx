@@ -1,13 +1,17 @@
-import { Canvas } from '@react-three/fiber'
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { BattleHUD } from './components/BattleHUD.tsx'
-import { BuildingModal } from './components/BuildingModal.tsx'
-import { CampaignModal } from './components/CampaignModal.tsx'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import { FloatingToasts } from './components/FloatingToasts.tsx'
 import type { ToastItem, ToastTone } from './components/FloatingToasts.tsx'
 import { ModalDialog } from './components/ModalDialog.tsx'
-import { SettingsModal } from './components/SettingsModal.tsx'
-import { SkillCutsceneOverlay } from './components/SkillCutsceneOverlay.tsx'
+import { SceneLoadingShell } from './components/SceneLoadingShell.tsx'
 import { TopResourceBar } from './components/TopResourceBar.tsx'
 import { soundEngine } from './game/audio.ts'
 import {
@@ -19,7 +23,7 @@ import {
 } from './game/data.ts'
 import { gameReducer, loadGameState, resolveStageBattle, saveGameState } from './game/gameState.ts'
 import { formatLevel, getCopy, pickLocalized } from './game/i18n.ts'
-import { GRAPHICS_PRESETS, loadSettings, saveSettings } from './game/settings.ts'
+import { loadSettings, saveSettings } from './game/settings.ts'
 import type { CutsceneMode, GameSettings } from './game/settings.ts'
 import type {
   BattleEvent,
@@ -28,15 +32,20 @@ import type {
   CombatUnitSnapshot,
   GameAction,
 } from './game/types.ts'
-import { BattleArenaScene } from './scene/BattleArenaScene.tsx'
 import type { UpgradePulse } from './scene/CitadelAmbience.tsx'
-import { CitadelScene } from './scene/CitadelScene.tsx'
 import { pickNextCutsceneStyle, shouldPlayCutscene } from './scene/skillCutscenes.ts'
 import type {
   ActiveCutsceneState,
   CutsceneStyleDef,
   CutsceneStyleId,
 } from './scene/skillCutscenes.ts'
+
+const GameViewport = lazy(() => import('./scene/GameViewport.tsx'))
+const BattleHUD = lazy(() => import('./components/BattleHUD.tsx'))
+const SkillCutsceneOverlay = lazy(() => import('./components/SkillCutsceneOverlay.tsx'))
+const BuildingModal = lazy(() => import('./components/BuildingModal.tsx'))
+const CampaignModal = lazy(() => import('./components/CampaignModal.tsx'))
+const SettingsModal = lazy(() => import('./components/SettingsModal.tsx'))
 
 function computePlaybackUnits(result: BattleResult, eventIndex: number): CombatUnitSnapshot[] {
   if (eventIndex >= result.events.length) {
@@ -445,49 +454,44 @@ export default function App() {
     return computePlaybackUnits(activeBattle, displayedEventIndex)
   }, [activeBattle, displayedEventIndex])
 
-  const graphicsPreset = GRAPHICS_PRESETS[settings.graphics]
   const latestActivity = state.activityLog[0]
 
   return (
     <main className="app-shell">
       <div className="scene-viewport">
-        <Canvas
-          shadows
-          dpr={graphicsPreset.dpr}
-          camera={{ position: [-14.6, 13.6, 15.6], fov: 42, near: 0.1, far: 120 }}
+        <Suspense
+          fallback={
+            <SceneLoadingShell
+              label={activeBattle ? copy.scene.loadingBattleLabel : copy.scene.loadingSceneLabel}
+            />
+          }
         >
-          {activeBattle ? (
-            <BattleArenaScene
-              units={liveBattleUnits}
-              currentEvent={currentBattleEvent}
-              showPlates={!isBattleFinished}
-              graphics={settings.graphics}
-              language={settings.language}
-              activeCutscene={activeCutscene}
-              impactShakeSeq={impactShakeSeq}
-              impactIntensity={impactIntensity}
-            />
-          ) : (
-            <CitadelScene
-              season={state.season}
-              graphics={settings.graphics}
-              language={settings.language}
-              buildings={state.buildings}
-              selectedBuilding={openBuilding}
-              focusBuilding={openBuilding}
-              upgradePulse={upgradePulse}
-              mainHallCap={mainHallCap}
-              silver={state.silver}
-              onSelectBuilding={(id) => handleOpenBuilding(id)}
-              autoRotate={autoRotate}
-              resetTrigger={resetTrigger}
-            />
-          )}
-        </Canvas>
+          <GameViewport
+            activeBattle={activeBattle}
+            graphics={settings.graphics}
+            language={settings.language}
+            season={state.season}
+            buildings={state.buildings}
+            selectedBuilding={openBuilding}
+            focusBuilding={openBuilding}
+            upgradePulse={upgradePulse}
+            mainHallCap={mainHallCap}
+            silver={state.silver}
+            onSelectBuilding={(id) => handleOpenBuilding(id)}
+            autoRotate={autoRotate}
+            resetTrigger={resetTrigger}
+            liveBattleUnits={liveBattleUnits}
+            currentBattleEvent={currentBattleEvent}
+            isBattleFinished={isBattleFinished}
+            activeCutscene={activeCutscene}
+            impactShakeSeq={impactShakeSeq}
+            impactIntensity={impactIntensity}
+          />
+        </Suspense>
       </div>
 
       {activeBattle ? (
-        <>
+        <Suspense fallback={null}>
           <BattleHUD
             key={battleSessionSeq}
             result={activeBattle}
@@ -514,7 +518,7 @@ export default function App() {
             language={settings.language}
             onInterrupt={handleInterruptCutscene}
           />
-        </>
+        </Suspense>
       ) : (
         <div className="hud-layer">
           <TopResourceBar
@@ -607,38 +611,50 @@ export default function App() {
 
       <FloatingToasts toasts={toasts} language={settings.language} />
 
-      <BuildingModal
-        openBuilding={openBuilding}
-        activeTab={buildingTab}
-        state={state}
-        language={settings.language}
-        onDispatch={dispatchWithFeedback}
-        onSelectBuilding={handleOpenBuilding}
-        onSelectTab={setBuildingTab}
-        onClose={() => setOpenBuilding(null)}
-      />
+      {openBuilding !== null && (
+        <Suspense fallback={null}>
+          <BuildingModal
+            openBuilding={openBuilding}
+            activeTab={buildingTab}
+            state={state}
+            language={settings.language}
+            onDispatch={dispatchWithFeedback}
+            onSelectBuilding={handleOpenBuilding}
+            onSelectTab={setBuildingTab}
+            onClose={() => setOpenBuilding(null)}
+          />
+        </Suspense>
+      )}
 
-      <CampaignModal
-        open={campaignOpen}
-        state={state}
-        language={settings.language}
-        onDispatch={dispatchWithFeedback}
-        onStartBattle={handleStartBattle}
-        onOpenFormation={() => handleOpenBuilding('training-ground', 'formation')}
-        onClose={() => setCampaignOpen(false)}
-      />
+      {campaignOpen && (
+        <Suspense fallback={null}>
+          <CampaignModal
+            open={campaignOpen}
+            state={state}
+            language={settings.language}
+            onDispatch={dispatchWithFeedback}
+            onStartBattle={handleStartBattle}
+            onOpenFormation={() => handleOpenBuilding('training-ground', 'formation')}
+            onClose={() => setCampaignOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      <SettingsModal
-        open={settingsOpen}
-        settings={settings}
-        onChange={(next) => {
-          if (next.language !== settings.language) {
-            pushToast(getCopy(next.language).toasts.languageSwitched, 'info')
-          }
-          setSettings(next)
-        }}
-        onClose={() => setSettingsOpen(false)}
-      />
+      {settingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            open={settingsOpen}
+            settings={settings}
+            onChange={(next) => {
+              if (next.language !== settings.language) {
+                pushToast(getCopy(next.language).toasts.languageSwitched, 'info')
+              }
+              setSettings(next)
+            }}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <ModalDialog
         open={resetConfirmOpen}

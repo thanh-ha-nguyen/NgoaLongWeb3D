@@ -274,3 +274,5 @@ export function SettingsModal({ open, settings, onChange, onClose }: SettingsMod
     </ModalDialog>
   )
 }
+
+export default SettingsModal

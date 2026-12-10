@@ -386,3 +386,5 @@ export function SkillCutsceneOverlay({
     </div>
   )
 }
+
+export default SkillCutsceneOverlay

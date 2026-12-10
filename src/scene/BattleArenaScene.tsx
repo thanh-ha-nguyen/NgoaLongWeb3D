@@ -650,3 +650,5 @@ export function BattleArenaScene({
     </>
   )
 }
+
+export default BattleArenaScene
