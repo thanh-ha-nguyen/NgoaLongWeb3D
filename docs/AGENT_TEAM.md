@@ -101,5 +101,7 @@ When unattended scheduling is enabled via Antigravity cloud triggers (`0 */5 * *
 3. **WIP Cap & One-Slice-Per-Run Rule**:
    - Maximum **3 open PRs** (`MAX_WIP_OPEN_PRS = 3`, counting both Draft and Ready PRs) may await human attention at once. When `open PRs >= 3`, no new issues are claimed, while existing Draft PRs are still resumed and completed first.
    - Each scheduled run implements, resumes, fixes, or QA-verifies at most **1** PR or issue (`type:bug` before `type:feature`, ordered `priority:p0 → p1 → p2`).
-4. **Human Checkpoints Remain Mandatory**:
+4. **Milestone Completion Detection & Auto-Drafting Next Milestone Plans**:
+   - When no eligible **`Todo`** issue is queued and no open milestone has remaining open issues, `team_dispatcher` detects completed milestones without a published SemVer tag (emitting a **Release Readiness Notice** for human Checkpoint 3 approval) and invokes `team_release_manager` (if open PRs `< 3` and unmilestoned Backlog features exist) to create the next GitHub Milestone, attach Backlog features without leaving **`Backlog`** (`status:needs-triage`), and open a `chore/plan-v<NEXT>` PR with `docs/releases/v<NEXT>-plan.md` awaiting Checkpoint 1 & 2.
+5. **Human Checkpoints Remain Mandatory**:
    - Autonomous runs **never** promote new feature scopes to **`Todo`** (`status:ready`, Checkpoint 1), **never** merge PRs (Checkpoint 2), and **never** cut tags, push to `release-media`, or publish GitHub Releases (Checkpoint 3).
