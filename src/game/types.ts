@@ -60,6 +60,8 @@ export interface GeneralTemplate {
   intellect: number
   skill: SkillDef
   unlockStageId?: string
+  recruitSource?: 'campaign' | 'tavern'
+  requiredSouls?: number
   recruitCostSilver: number
 }
 
@@ -275,6 +277,8 @@ export interface GameState {
   formationAssignments: Record<FormationId, Partial<Record<GridSlot, string>>>
   techLevels: Record<TechId, number>
   clearedStageIds: string[]
+  heroSouls: Record<string, number>
+  tavernTalkCount: number
   activityLog: ActivityEntry[]
 }
 
@@ -302,6 +306,8 @@ export type GameAction =
     }
   | { type: 'UPGRADE_TECH'; techId: TechId }
   | { type: 'TRADE_GRAIN'; direction: 'buy' | 'sell'; amount: number }
+  | { type: 'TAVERN_TALK'; seed?: number }
+  | { type: 'EXCHANGE_HERO_SOULS'; generalId: string }
   | { type: 'APPLY_BATTLE_RESULT'; result: BattleResult }
   | { type: 'REGEN_ORDERS' }
   | { type: 'RESET_SAVE' }

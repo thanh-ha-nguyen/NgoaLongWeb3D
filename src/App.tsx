@@ -17,9 +17,11 @@ import { soundEngine } from './game/audio.ts'
 import {
   BUILDING_ORDER,
   BUILDINGS,
+  GENERALS,
   SEASONS,
   getBuildingUpgradeCost,
   getMainHallCap,
+  getTavernTalkCost,
 } from './game/data.ts'
 import { gameReducer, loadGameState, resolveStageBattle, saveGameState } from './game/gameState.ts'
 import { formatLevel, getCopy, pickLocalized } from './game/i18n.ts'
@@ -226,6 +228,40 @@ export default function App() {
       ) {
         soundEngine.playUiClick()
         pushToast(langCopy.toasts.militaryUpdated, 'info')
+      } else if (action.type === 'TAVERN_TALK') {
+        const talkCost = getTavernTalkCost(state.buildings.tavern)
+        if (state.silver >= talkCost) {
+          soundEngine.playCoin()
+          pushToast(langCopy.toasts.tavernTalkSuccess, 'gold')
+        } else {
+          soundEngine.playUiClick()
+          pushToast(langCopy.toasts.tavernTalkNotEnoughSilver, 'crimson')
+        }
+      } else if (action.type === 'EXCHANGE_HERO_SOULS') {
+        const template = GENERALS[action.generalId]
+        const required = template?.requiredSouls ?? 0
+        const have = state.heroSouls[action.generalId] ?? 0
+        if (
+          template &&
+          template.recruitSource === 'tavern' &&
+          required > 0 &&
+          !state.generals[action.generalId] &&
+          have >= required
+        ) {
+          soundEngine.playUpgrade()
+          setUpgradePulse((prev) => ({
+            buildingId: 'tavern',
+            seq: (prev?.seq ?? 0) + 1,
+          }))
+          pushToast(
+            langCopy.toasts.tavernRecruitSuccess(
+              pickLocalized(settings.language, template.nameVi, template.nameEn),
+            ),
+            'green',
+          )
+        } else {
+          soundEngine.playUiClick()
+        }
       } else {
         soundEngine.playUiClick()
       }
@@ -237,6 +273,8 @@ export default function App() {
       pushToast,
       settings.language,
       state.buildings,
+      state.generals,
+      state.heroSouls,
       state.orders,
       state.season,
       state.silver,

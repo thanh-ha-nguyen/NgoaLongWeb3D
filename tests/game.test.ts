@@ -7,13 +7,26 @@ import {
 } from '../src/game/combatEngine.ts'
 import {
   ALL_STAGES,
+  BUILDING_ORDER,
+  BUILDINGS,
   CAMPAIGN_MAPS,
   GENERALS,
+  TAVERN_HERO_IDS,
+  TAVERN_TALK_SILVER_COST,
   TROOP_COUNTER_MATRIX,
   getFormationSlotCount,
   getMainHallCap,
+  getTavernTalkCost,
 } from '../src/game/data.ts'
-import { createInitialState, gameReducer, resolveStageBattle } from '../src/game/gameState.ts'
+import {
+  STORAGE_KEY,
+  createInitialState,
+  gameReducer,
+  getGeneralMaxTroops,
+  loadGameState,
+  migrateLoadedState,
+  resolveStageBattle,
+} from '../src/game/gameState.ts'
 import {
   SUPPORTED_LANGUAGES,
   UI_COPY,
@@ -623,4 +636,336 @@ test('UI_COPY scene loading labels are non-empty, distinct, and strictly monolin
   assert.notEqual(viScene.loadingBattleLabel, enScene.loadingBattleLabel)
   assert.ok(!viScene.loadingBattleLabel.includes('·'))
   assert.ok(!enScene.loadingBattleLabel.includes('·'))
+})
+
+test('Tavern is included in BUILDING_ORDER and all 4 Tavern heroes have valid monolingual, combat, and emblem data', () => {
+  assert.equal(BUILDING_ORDER.length, 7)
+  assert.ok(BUILDING_ORDER.includes('tavern'))
+  assert.ok(BUILDINGS.tavern)
+
+  const expectedIds = ['dieu-thuyen', 'hoa-da', 'cong-chi', 'van-phuong-khanh']
+  assert.equal(TAVERN_HERO_IDS.length, 4)
+  for (const id of expectedIds) {
+    assert.ok(TAVERN_HERO_IDS.includes(id), `TAVERN_HERO_IDS should include ${id}`)
+    const officer = GENERALS[id]
+    assert.ok(officer, `GENERALS should contain ${id}`)
+    assert.equal(officer.recruitSource, 'tavern')
+    assert.ok(typeof officer.requiredSouls === 'number' && officer.requiredSouls > 0)
+    assert.ok(['shu', 'wei', 'wu', 'qun'].includes(officer.faction))
+
+    for (const field of [
+      officer.nameVi,
+      officer.nameEn,
+      officer.titleVi,
+      officer.titleEn,
+      officer.skill.nameVi,
+      officer.skill.nameEn,
+      officer.skill.descriptionVi,
+      officer.skill.descriptionEn,
+    ]) {
+      assert.ok(field.trim().length > 0)
+      assert.ok(!field.includes('·'))
+    }
+
+    const emblem = buildHeroCutsceneEmblem({
+      generalId: officer.id,
+      faction: officer.faction,
+      troopClass: officer.troopClass,
+      side: 'player',
+      isBoss: false,
+    })
+    assert.equal(emblem.faction, officer.faction)
+    assert.equal(emblem.cssClass, `faction-${officer.faction}`)
+
+    const simUnit = makeUnit({
+      uid: `player:${officer.id}`,
+      generalId: officer.id,
+      faction: officer.faction,
+      nameVi: officer.nameVi,
+      nameEn: officer.nameEn,
+      troopClass: officer.troopClass,
+      morale: 100,
+      troops: 260,
+      maxTroops: 400,
+      strategyAtk: 220,
+      tacticAtk: 210,
+      skill: officer.skill,
+    })
+    const ally = makeUnit({
+      uid: 'player:quan-binh',
+      slot: 0,
+      troops: 200,
+      maxTroops: 500,
+    })
+    const foe = makeUnit({
+      uid: 'enemy:target',
+      side: 'enemy',
+      slot: 3,
+      morale: 60,
+      troops: 900,
+      maxTroops: 900,
+    })
+    const sim = simulateBattle([simUnit, ally], [foe], 'tavern-combat-check', 77)
+    const skillEvent = sim.events.find((ev) => ev.actorUid === simUnit.uid && ev.kind === 'skill')
+    assert.ok(skillEvent, `${id} should trigger their signature skill in simulateBattle`)
+    assert.equal(skillEvent.skillNameVi, officer.skill.nameVi)
+    assert.equal(skillEvent.skillNameEn, officer.skill.nameEn)
+  }
+})
+
+test('TAVERN_TALK enforces Silver cost, is deterministic via createSeededRng, scales with Tavern level, and rewards duplicates', () => {
+  const initial = createInitialState()
+  assert.equal(getTavernTalkCost(3), TAVERN_TALK_SILVER_COST)
+  assert.ok(getTavernTalkCost(15) <= getTavernTalkCost(3))
+
+  // Insufficient silver leaves state unchanged
+  const broke = { ...initial, silver: TAVERN_TALK_SILVER_COST - 1 }
+  assert.equal(gameReducer(broke, { type: 'TAVERN_TALK', seed: 11 }), broke)
+
+  // Same seed yields byte-for-byte identical deterministic outcome
+  const talkA = gameReducer(initial, { type: 'TAVERN_TALK', seed: 2025 })
+  const talkB = gameReducer(initial, { type: 'TAVERN_TALK', seed: 2025 })
+  assert.deepEqual(talkA, talkB)
+
+  assert.equal(talkA.tavernTalkCount, 1)
+  assert.equal(talkA.silver, initial.silver - getTavernTalkCost(initial.buildings.tavern))
+
+  const soulEntries = Object.entries(talkA.heroSouls)
+  assert.equal(soulEntries.length, 1)
+  const [metHeroId, gainedSouls] = soulEntries[0]
+  assert.ok(TAVERN_HERO_IDS.includes(metHeroId))
+  assert.ok(gainedSouls >= 1 && gainedSouls <= 3)
+
+  const logEntry = talkA.activityLog[0]
+  assert.ok(logEntry.textVi.includes(GENERALS[metHeroId].nameVi))
+  assert.ok(logEntry.textEn.includes(GENERALS[metHeroId].nameEn))
+  assert.ok(!logEntry.textVi.includes('·'))
+  assert.ok(!logEntry.textEn.includes('·'))
+
+  // Higher Tavern level stays deterministic and yields 1..3 souls
+  const highLevelTavern = {
+    ...initial,
+    buildings: { ...initial.buildings, tavern: 25 },
+  }
+  const highTalk = gameReducer(highLevelTavern, { type: 'TAVERN_TALK', seed: 99 })
+  const highTotalSouls = Object.values(highTalk.heroSouls).reduce((sum, n) => sum + n, 0)
+  assert.ok(highTotalSouls >= 1 && highTotalSouls <= 3)
+
+  // Duplicate encounter when already owning metHeroId grants bonus Merit + Silver refund
+  const owningMetHero = {
+    ...initial,
+    generals: {
+      ...initial.generals,
+      [metHeroId]: {
+        id: metHeroId,
+        level: 1,
+        exp: 0,
+        currentTroops: getGeneralMaxTroops(metHeroId, 1),
+        equipment: {},
+      },
+    },
+  }
+  const duplicateTalk = gameReducer(owningMetHero, { type: 'TAVERN_TALK', seed: 2025 })
+  const talkCost = getTavernTalkCost(owningMetHero.buildings.tavern)
+  assert.ok(duplicateTalk.merit > owningMetHero.merit, 'Duplicate encounter awards bonus Merit')
+  assert.ok(
+    duplicateTalk.silver > owningMetHero.silver - talkCost,
+    'Duplicate encounter refunds partial Silver',
+  )
+  assert.ok(
+    duplicateTalk.silver < owningMetHero.silver,
+    'Duplicate refund must stay below talk cost',
+  )
+  assert.ok((duplicateTalk.heroSouls[metHeroId] ?? 0) >= 1)
+  assert.ok(!duplicateTalk.activityLog[0].textVi.includes('·'))
+  assert.ok(!duplicateTalk.activityLog[0].textEn.includes('·'))
+})
+
+test('EXCHANGE_HERO_SOULS validates soul threshold, deducts souls, recruits officer, and allows formation deployment', () => {
+  const initial = createInitialState()
+  const targetId = 'dieu-thuyen'
+  const required = GENERALS[targetId].requiredSouls ?? 10
+
+  // Insufficient souls or invalid targets do not mutate state
+  assert.equal(gameReducer(initial, { type: 'EXCHANGE_HERO_SOULS', generalId: targetId }), initial)
+  const almostReady = { ...initial, heroSouls: { [targetId]: required - 1 } }
+  assert.equal(
+    gameReducer(almostReady, { type: 'EXCHANGE_HERO_SOULS', generalId: targetId }),
+    almostReady,
+  )
+  assert.equal(
+    gameReducer(almostReady, { type: 'EXCHANGE_HERO_SOULS', generalId: 'quan-binh' }),
+    almostReady,
+  )
+
+  // RECRUIT_GENERAL refuses Tavern heroes even if listed in unlockedGeneralIds
+  const unlockedSneak = {
+    ...initial,
+    unlockedGeneralIds: [...initial.unlockedGeneralIds, targetId],
+  }
+  assert.equal(
+    gameReducer(unlockedSneak, { type: 'RECRUIT_GENERAL', generalId: targetId }),
+    unlockedSneak,
+  )
+
+  // Valid EXCHANGE_HERO_SOULS recruits officer at Lv.1, deducts souls, and allows deployment
+  const readyState = {
+    ...initial,
+    heroSouls: { [targetId]: required + 2 },
+  }
+  const recruited = gameReducer(readyState, { type: 'EXCHANGE_HERO_SOULS', generalId: targetId })
+  assert.equal(recruited.heroSouls[targetId], 2)
+  assert.ok(recruited.unlockedGeneralIds.includes(targetId))
+  assert.deepEqual(recruited.generals[targetId], {
+    id: targetId,
+    level: 1,
+    exp: 0,
+    currentTroops: getGeneralMaxTroops(targetId, 1),
+    equipment: {},
+  })
+
+  // Cannot exchange same hero twice once owned
+  const dupExchange = gameReducer(
+    { ...recruited, heroSouls: { [targetId]: required + 5 } },
+    { type: 'EXCHANGE_HERO_SOULS', generalId: targetId },
+  )
+  assert.equal(dupExchange.heroSouls[targetId], required + 5)
+
+  // Immediately deployable into unlocked formation slot and built into CombatUnitSnapshot
+  const deployed = gameReducer(recruited, {
+    type: 'ASSIGN_FORMATION_SLOT',
+    formationId: recruited.activeFormationId,
+    slot: 7,
+    generalId: targetId,
+  })
+  const units = buildPlayerCombatUnits(deployed)
+  const dieuUnit = units.find((u) => u.generalId === targetId)
+  assert.ok(dieuUnit, 'Recruited Tavern hero should be deployable into combat')
+  assert.equal(dieuUnit.faction, 'qun')
+  assert.equal(dieuUnit.skill.id, 'me-hoac')
+})
+
+test('migrateLoadedState and loadGameState migrate legacy v1 saves lacking tavern, heroSouls, and tavernTalkCount', () => {
+  const legacySave = {
+    year: 186,
+    season: 'autumn',
+    silver: 4250,
+    grain: 2100,
+    reserveTroops: 1950,
+    merit: 880,
+    orders: 12,
+    maxOrders: 20,
+    marketGrainPrice: 0.92,
+    buildings: {
+      'main-hall': 12,
+      'training-ground': 10,
+      barracks: 9,
+      armory: 11,
+      'strategy-hall': 8,
+      market: 9,
+    },
+    generals: createInitialState().generals,
+    unlockedGeneralIds: ['quan-binh', 'chau-thuong', 'gian-ung', 'bui-nguyen-thieu'],
+    inventory: createInitialState().inventory,
+    nextItemSeq: 4,
+    activeFormationId: 'ngu-lan',
+    formationLevels: { 'ngu-lan': 3 },
+    formationAssignments: createInitialState().formationAssignments,
+    techLevels: { 'vat-cong': 4 },
+    clearedStageIds: ['kd-1', 'kd-2', 'kd-3', 'kd-4', 'kd-5'],
+    activityLog: [],
+  }
+
+  const migrated = migrateLoadedState(legacySave)
+  assert.equal(migrated.silver, 4250)
+  assert.equal(migrated.buildings['main-hall'], 12)
+  assert.equal(migrated.buildings.armory, 11)
+  assert.equal(migrated.buildings.tavern, 3)
+  assert.deepEqual(migrated.heroSouls, {})
+  assert.equal(migrated.tavernTalkCount, 0)
+  assert.deepEqual(migrated.clearedStageIds, ['kd-1', 'kd-2', 'kd-3', 'kd-4', 'kd-5'])
+  assert.equal(migrated.formationLevels['ngu-lan'], 3)
+  assert.equal(migrated.techLevels['vat-cong'], 4)
+
+  const prevWindow = (globalThis as { window?: unknown }).window
+  try {
+    ;(globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => (key === STORAGE_KEY ? JSON.stringify(legacySave) : null),
+      },
+    }
+    const loaded = loadGameState()
+    assert.equal(loaded.silver, 4250)
+    assert.equal(loaded.buildings['main-hall'], 12)
+    assert.equal(loaded.buildings.tavern, 3)
+    assert.deepEqual(loaded.heroSouls, {})
+    assert.equal(loaded.tavernTalkCount, 0)
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window
+    } else {
+      ;(globalThis as { window?: unknown }).window = prevWindow
+    }
+  }
+})
+
+test('UI_COPY Tavern strings and citadel.dockLabel are strictly monolingual without dual-language bleed or hardcoded 6', () => {
+  const viCopy = getCopy('vi')
+  const enCopy = getCopy('en')
+
+  assert.ok(!viCopy.citadel.dockLabel.includes('6'))
+  assert.ok(!viCopy.citadel.dockLabel.includes('·'))
+  assert.ok(!enCopy.citadel.dockLabel.includes('6'))
+  assert.ok(!enCopy.citadel.dockLabel.includes('·'))
+  assert.notEqual(viCopy.citadel.dockLabel, enCopy.citadel.dockLabel)
+
+  const viTavernStrings = [
+    viCopy.buildingModal.trainingGround.tavernSourceBadge,
+    viCopy.buildingModal.tavern.parleyTitle,
+    viCopy.buildingModal.tavern.parleyDesc('1.800', 2),
+    viCopy.buildingModal.tavern.parleyHint(3),
+    viCopy.buildingModal.tavern.talkBtn('150'),
+    viCopy.buildingModal.tavern.rosterTitle,
+    viCopy.buildingModal.tavern.statsLine('Quan Văn', 73, 42, 92),
+    viCopy.buildingModal.tavern.skillPrefix,
+    viCopy.buildingModal.tavern.soulsLabel(4, 10),
+    viCopy.buildingModal.tavern.exchangeBtn(10),
+    viCopy.buildingModal.tavern.recruitedBadge,
+    viCopy.buildingModal.tavern.progressAria('Điêu Thuyền', 4, 10),
+    viCopy.toasts.tavernTalkSuccess,
+    viCopy.toasts.tavernTalkNotEnoughSilver,
+    viCopy.toasts.tavernRecruitSuccess('Điêu Thuyền'),
+  ]
+
+  const enTavernStrings = [
+    enCopy.buildingModal.trainingGround.tavernSourceBadge,
+    enCopy.buildingModal.tavern.parleyTitle,
+    enCopy.buildingModal.tavern.parleyDesc('1,800', 2),
+    enCopy.buildingModal.tavern.parleyHint(3),
+    enCopy.buildingModal.tavern.talkBtn('150'),
+    enCopy.buildingModal.tavern.rosterTitle,
+    enCopy.buildingModal.tavern.statsLine('Strategist', 73, 42, 92),
+    enCopy.buildingModal.tavern.skillPrefix,
+    enCopy.buildingModal.tavern.soulsLabel(4, 10),
+    enCopy.buildingModal.tavern.exchangeBtn(10),
+    enCopy.buildingModal.tavern.recruitedBadge,
+    enCopy.buildingModal.tavern.progressAria('Diao Chan', 4, 10),
+    enCopy.toasts.tavernTalkSuccess,
+    enCopy.toasts.tavernTalkNotEnoughSilver,
+    enCopy.toasts.tavernRecruitSuccess('Diao Chan'),
+  ]
+
+  for (let i = 0; i < viTavernStrings.length; i++) {
+    assert.ok(viTavernStrings[i].trim().length > 0)
+    assert.ok(enTavernStrings[i].trim().length > 0)
+    assert.notEqual(viTavernStrings[i], enTavernStrings[i])
+    assert.ok(
+      !viTavernStrings[i].includes('·'),
+      `Unexpected '·' in vi string: ${viTavernStrings[i]}`,
+    )
+    assert.ok(
+      !enTavernStrings[i].includes('·'),
+      `Unexpected '·' in en string: ${enTavernStrings[i]}`,
+    )
+  }
 })

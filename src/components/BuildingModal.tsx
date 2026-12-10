@@ -11,6 +11,7 @@ import {
   RARITY_META,
   SEASONS,
   SLOT_LABELS,
+  TAVERN_HERO_IDS,
   TECH_ORDER,
   TECHS,
   TROOP_CLASSES,
@@ -25,6 +26,7 @@ import {
   getMainHallCap,
   getMaxGrain,
   getMaxReserveTroops,
+  getTavernTalkCost,
   getTaxYield,
   getTechUpgradeCost,
 } from '../game/data.ts'
@@ -475,6 +477,14 @@ export function BuildingModal({
                       <span className="badge-pill" style={{ color: '#6ee79c' }}>
                         {tgCopy.recruitedBadge}
                       </span>
+                    ) : gTemp.recruitSource === 'tavern' ? (
+                      <button
+                        type="button"
+                        className="game-btn is-compact"
+                        onClick={() => onSelectBuilding('tavern')}
+                      >
+                        {tgCopy.tavernSourceBadge}
+                      </button>
                     ) : isUnlocked ? (
                       <button
                         type="button"
@@ -1012,6 +1022,133 @@ export function BuildingModal({
     )
   }
 
+  const renderTavern = () => {
+    const tvCopy = copy.buildingModal.tavern
+    const talkCost = getTavernTalkCost(level)
+
+    return (
+      <div>
+        <div className="section-card">
+          <div className="row-between">
+            <div style={{ flex: '1 1 280px' }}>
+              <h3 className="section-heading">{tvCopy.parleyTitle}</h3>
+              <p className="muted-text" style={{ margin: 0 }}>
+                {tvCopy.parleyDesc(state.silver.toLocaleString(locale), state.tavernTalkCount)}
+              </p>
+              <p className="muted-text" style={{ margin: '0.28rem 0 0', fontSize: '0.74rem' }}>
+                {tvCopy.parleyHint(level)}
+              </p>
+            </div>
+            <button
+              id="tavern-talk-btn"
+              type="button"
+              className="game-btn is-gold"
+              disabled={state.silver < talkCost}
+              onClick={() => onDispatch({ type: 'TAVERN_TALK' })}
+            >
+              {tvCopy.talkBtn(talkCost.toLocaleString(locale))}
+            </button>
+          </div>
+        </div>
+
+        <div className="section-card" style={{ marginBottom: 0 }}>
+          <h3 className="section-heading">{tvCopy.rosterTitle}</h3>
+          <div className="tavern-roster-grid">
+            {TAVERN_HERO_IDS.map((heroId) => {
+              const hero = GENERALS[heroId]
+              if (!hero) return null
+              const isOwned = Boolean(state.generals[hero.id])
+              const requiredSouls = hero.requiredSouls ?? 10
+              const soulsHave = state.heroSouls[hero.id] ?? 0
+              const canExchange = !isOwned && soulsHave >= requiredSouls
+              const troopMeta = TROOP_CLASSES[hero.troopClass]
+              const heroName = pickLocalized(language, hero.nameVi, hero.nameEn)
+              const heroTitle = pickLocalized(language, hero.titleVi, hero.titleEn)
+
+              return (
+                <div
+                  key={hero.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '0.45rem',
+                    padding: '0.62rem 0.75rem',
+                    borderRadius: '8px',
+                    background: 'rgba(15, 22, 21, 0.72)',
+                    border: '1px solid rgba(216, 174, 92, 0.22)',
+                  }}
+                >
+                  <div>
+                    <div className="row-between" style={{ alignItems: 'flex-start' }}>
+                      <div>
+                        <strong style={{ color: 'var(--gold-bright)' }}>{heroName}</strong>
+                        <div className="muted-text" style={{ fontSize: '0.73rem' }}>
+                          {heroTitle}
+                        </div>
+                        <div style={{ fontSize: '0.73rem', color: troopMeta.badgeColor }}>
+                          {tvCopy.statsLine(
+                            pickLocalized(language, troopMeta.nameVi, troopMeta.nameEn),
+                            hero.leadership,
+                            hero.might,
+                            hero.intellect,
+                          )}
+                        </div>
+                      </div>
+                      {isOwned ? (
+                        <span className="badge-pill" style={{ color: '#6ee79c' }}>
+                          {tvCopy.recruitedBadge}
+                        </span>
+                      ) : (
+                        <button
+                          id={`tavern-exchange-${hero.id}`}
+                          type="button"
+                          className={`game-btn is-compact${canExchange ? ' is-primary' : ''}`}
+                          disabled={!canExchange}
+                          onClick={() =>
+                            onDispatch({ type: 'EXCHANGE_HERO_SOULS', generalId: hero.id })
+                          }
+                        >
+                          {tvCopy.exchangeBtn(requiredSouls)}
+                        </button>
+                      )}
+                    </div>
+
+                    <p
+                      className="muted-text"
+                      style={{ margin: '0.38rem 0 0', fontSize: '0.74rem' }}
+                    >
+                      <strong>
+                        {tvCopy.skillPrefix}{' '}
+                        {pickLocalized(language, hero.skill.nameVi, hero.skill.nameEn)}
+                      </strong>{' '}
+                      —{' '}
+                      {pickLocalized(language, hero.skill.descriptionVi, hero.skill.descriptionEn)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="row-between" style={{ marginBottom: '0.24rem' }}>
+                      <span className="muted-text" style={{ fontSize: '0.74rem' }}>
+                        {tvCopy.soulsLabel(soulsHave, requiredSouls)}
+                      </span>
+                    </div>
+                    <progress
+                      className={`army-progress is-souls${canExchange || isOwned ? ' is-ready' : ''}`}
+                      value={Math.min(soulsHave, requiredSouls)}
+                      max={requiredSouls}
+                      aria-label={tvCopy.progressAria(heroName, soulsHave, requiredSouls)}
+                    />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const capLabel = formatLevel(language, cap)
   const nextLvLabel = formatLevel(language, level + 1)
 
@@ -1054,6 +1191,7 @@ export function BuildingModal({
       {openBuilding === 'armory' && renderArmory()}
       {openBuilding === 'strategy-hall' && renderStrategyHall()}
       {openBuilding === 'market' && renderMarket()}
+      {openBuilding === 'tavern' && renderTavern()}
     </ModalDialog>
   )
 }

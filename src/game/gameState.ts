@@ -1,11 +1,13 @@
 import {
   ALL_STAGES,
+  BUILDING_ORDER,
   BUILDINGS,
   EQUIPMENT_TEMPLATES,
   FORMATIONS,
   GENERALS,
   SEASONS,
   SEASON_ORDER,
+  TAVERN_HERO_IDS,
   TECHS,
   getBuildingUpgradeCost,
   getEnhanceCost,
@@ -15,6 +17,7 @@ import {
   getMainHallCap,
   getMaxGrain,
   getMaxReserveTroops,
+  getTavernTalkCost,
   getTaxYield,
   getTechUpgradeCost,
 } from './data.ts'
@@ -46,8 +49,11 @@ function pushLog(
   textEn: string,
   tone: ActivityEntry['tone'] = 'info',
 ): ActivityEntry[] {
+  const prevTop = log[0]?.id ?? 'init-0'
+  const prevSeq = Number.parseInt(prevTop.split('-')[1] ?? '0', 10)
+  const nextSeq = Number.isFinite(prevSeq) ? prevSeq + 1 : log.length + 1
   const entry: ActivityEntry = {
-    id: `${Date.now()}-${log.length}-${Math.round(Math.random() * 1000)}`,
+    id: `log-${nextSeq}`,
     textVi,
     textEn,
     tone,
@@ -223,6 +229,8 @@ export function createInitialState(): GameState {
       'muu-phong': 1,
     },
     clearedStageIds: [],
+    heroSouls: {},
+    tavernTalkCount: 0,
     activityLog: [
       {
         id: 'init-1',
@@ -470,7 +478,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         return state
       }
       const template = GENERALS[generalId]
-      if (!template || state.silver < template.recruitCostSilver) return state
+      if (
+        !template ||
+        template.recruitSource === 'tavern' ||
+        state.silver < template.recruitCostSilver
+      ) {
+        return state
+      }
 
       const startLevel = Math.max(
         3,
@@ -760,6 +774,112 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       }
     }
 
+    case 'TAVERN_TALK': {
+      const tavernLevel = Math.max(1, state.buildings.tavern ?? 1)
+      const cost = getTavernTalkCost(tavernLevel)
+      if (state.silver < cost || TAVERN_HERO_IDS.length === 0) return state
+
+      const fallbackSeed =
+        state.tavernTalkCount * 101 +
+        state.year * 37 +
+        SEASON_ORDER.indexOf(state.season) * 19 +
+        tavernLevel * 13 +
+        state.silver
+      const seed =
+        typeof action.seed === 'number' && Number.isFinite(action.seed)
+          ? Math.floor(action.seed)
+          : fallbackSeed
+      const rng = createSeededRng(seed)
+
+      const heroIdx = Math.min(
+        TAVERN_HERO_IDS.length - 1,
+        Math.floor(rng() * TAVERN_HERO_IDS.length),
+      )
+      const heroId = TAVERN_HERO_IDS[heroIdx]
+      const hero = GENERALS[heroId]
+      if (!hero) return state
+
+      const tierBonus = Math.min(0.32, Math.max(0, tavernLevel - 1) * 0.015)
+      const soulRoll = rng() + tierBonus
+      const soulsAwarded = soulRoll >= 0.95 ? 3 : soulRoll >= 0.55 ? 2 : 1
+
+      const isOwned = Boolean(state.generals[heroId])
+      const meritBonus = isOwned ? 35 + tavernLevel * 5 : 0
+      const silverRefund = isOwned
+        ? Math.min(cost - 10, Math.round(cost * 0.4) + Math.min(40, tavernLevel * 2))
+        : 0
+
+      return {
+        ...state,
+        silver: state.silver - cost + silverRefund,
+        merit: state.merit + meritBonus,
+        heroSouls: {
+          ...state.heroSouls,
+          [heroId]: (state.heroSouls[heroId] ?? 0) + soulsAwarded,
+        },
+        tavernTalkCount: state.tavernTalkCount + 1,
+        activityLog: pushLog(
+          state.activityLog,
+          isOwned
+            ? `Tái ngộ ${hero.nameVi} tại Quán Rượu: +${soulsAwarded} Hồn Tướng, hoàn ${silverRefund} Bạc & +${meritBonus} Chiến Công.`
+            : `Hội Đàm tại Quán Rượu gặp ${hero.nameVi}: +${soulsAwarded} Hồn Tướng (-${cost} Bạc).`,
+          isOwned
+            ? `Reunited with ${hero.nameEn} at the Tavern: +${soulsAwarded} Hero Soul${soulsAwarded > 1 ? 's' : ''}, +${silverRefund} Silver refund & +${meritBonus} Merit.`
+            : `Tavern Parley with ${hero.nameEn}: +${soulsAwarded} Hero Soul${soulsAwarded > 1 ? 's' : ''} (-${cost} Silver).`,
+          'success',
+        ),
+      }
+    }
+
+    case 'EXCHANGE_HERO_SOULS': {
+      const { generalId } = action
+      const template = GENERALS[generalId]
+      const requiredSouls = template?.requiredSouls ?? 0
+      if (
+        !template ||
+        template.recruitSource !== 'tavern' ||
+        requiredSouls <= 0 ||
+        state.generals[generalId]
+      ) {
+        return state
+      }
+
+      const currentSouls = state.heroSouls[generalId] ?? 0
+      if (currentSouls < requiredSouls) return state
+
+      const remainingSouls = currentSouls - requiredSouls
+      const nextUnlocked = state.unlockedGeneralIds.includes(generalId)
+        ? state.unlockedGeneralIds
+        : [...state.unlockedGeneralIds, generalId]
+
+      const newGeneral: OwnedGeneral = {
+        id: generalId,
+        level: 1,
+        exp: 0,
+        currentTroops: getGeneralMaxTroops(generalId, 1),
+        equipment: {},
+      }
+
+      return {
+        ...state,
+        heroSouls: {
+          ...state.heroSouls,
+          [generalId]: remainingSouls,
+        },
+        unlockedGeneralIds: nextUnlocked,
+        generals: {
+          ...state.generals,
+          [generalId]: newGeneral,
+        },
+        activityLog: pushLog(
+          state.activityLog,
+          `Đổi ${requiredSouls} Hồn Tướng chiêu mộ thành công ${template.nameVi}!`,
+          `Exchanged ${requiredSouls} Hero Souls to recruit ${template.nameEn}!`,
+          'success',
+        ),
+      }
+    }
+
     case 'APPLY_BATTLE_RESULT': {
       const { result } = action
       const orderCost = computeStageOrderCost(state.buildings['main-hall'])
@@ -908,6 +1028,70 @@ export function resolveStageBattle(state: GameState, stageId: string, seed = 184
   }
 }
 
+export function migrateLoadedState(
+  parsed: unknown,
+  base: GameState = createInitialState(),
+): GameState {
+  if (!parsed || typeof parsed !== 'object') {
+    return base
+  }
+  const candidate = parsed as Partial<GameState>
+  if (
+    typeof candidate.silver !== 'number' ||
+    !Number.isFinite(candidate.silver) ||
+    !candidate.buildings ||
+    typeof candidate.buildings !== 'object' ||
+    typeof candidate.buildings['main-hall'] !== 'number' ||
+    !Number.isFinite(candidate.buildings['main-hall']) ||
+    !candidate.generals ||
+    typeof candidate.generals !== 'object' ||
+    !candidate.formationAssignments ||
+    typeof candidate.formationAssignments !== 'object' ||
+    !candidate.activeFormationId
+  ) {
+    return base
+  }
+
+  const mergedBuildings = { ...base.buildings }
+  for (const key of BUILDING_ORDER) {
+    const val = candidate.buildings[key]
+    if (typeof val === 'number' && Number.isFinite(val) && val >= 1) {
+      mergedBuildings[key] = Math.floor(val)
+    }
+  }
+
+  const mergedHeroSouls: Record<string, number> = {}
+  if (
+    candidate.heroSouls &&
+    typeof candidate.heroSouls === 'object' &&
+    !Array.isArray(candidate.heroSouls)
+  ) {
+    for (const [heroId, count] of Object.entries(candidate.heroSouls)) {
+      if (typeof count === 'number' && Number.isFinite(count) && count >= 0) {
+        mergedHeroSouls[heroId] = Math.floor(count)
+      }
+    }
+  }
+
+  const tavernTalkCount =
+    typeof candidate.tavernTalkCount === 'number' &&
+    Number.isFinite(candidate.tavernTalkCount) &&
+    candidate.tavernTalkCount >= 0
+      ? Math.floor(candidate.tavernTalkCount)
+      : base.tavernTalkCount
+
+  return {
+    ...base,
+    ...candidate,
+    buildings: mergedBuildings,
+    formationLevels: { ...base.formationLevels, ...candidate.formationLevels },
+    formationAssignments: { ...base.formationAssignments, ...candidate.formationAssignments },
+    techLevels: { ...base.techLevels, ...candidate.techLevels },
+    heroSouls: mergedHeroSouls,
+    tavernTalkCount,
+  }
+}
+
 export function loadGameState(): GameState {
   if (typeof window === 'undefined' || !window.localStorage) {
     return createInitialState()
@@ -915,28 +1099,8 @@ export function loadGameState(): GameState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return createInitialState()
-    const parsed = JSON.parse(raw) as Partial<GameState>
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      typeof parsed.silver !== 'number' ||
-      !parsed.buildings ||
-      typeof parsed.buildings['main-hall'] !== 'number' ||
-      !parsed.generals ||
-      !parsed.formationAssignments ||
-      !parsed.activeFormationId
-    ) {
-      return createInitialState()
-    }
-    const base = createInitialState()
-    return {
-      ...base,
-      ...parsed,
-      buildings: { ...base.buildings, ...parsed.buildings },
-      formationLevels: { ...base.formationLevels, ...parsed.formationLevels },
-      formationAssignments: { ...base.formationAssignments, ...parsed.formationAssignments },
-      techLevels: { ...base.techLevels, ...parsed.techLevels },
-    }
+    const parsed: unknown = JSON.parse(raw)
+    return migrateLoadedState(parsed, createInitialState())
   } catch {
     return createInitialState()
   }
