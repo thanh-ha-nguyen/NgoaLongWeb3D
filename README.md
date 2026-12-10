@@ -4,13 +4,13 @@
 
 A 3D Three Kingdoms strategy web game inspired by **Ngọa Long VNG** (`https://idngoalong.zing.vn/`), built with Vite, React 19, TypeScript 7, and React Three Fiber (Three.js).
 
-[![NgoaLongWeb3D v0.2.0 Demo](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/v0.2.0/ngoalong-web3d-v0.2.0-preview.gif?raw=true)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/releases/tag/v0.2.0)
+[![NgoaLongWeb3D v0.3.0 Demo](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/v0.3.0/ngoalong-web3d-v0.3.0-preview.gif?raw=true)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/releases/tag/v0.3.0)
 
-> **[v0.2.0 Pre-release](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/releases/tag/v0.2.0)** · **[Watch Full 1280×720 H.264 Showcase (`ngoalong-web3d-v0.2.0-demo.mp4`)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/v0.2.0/ngoalong-web3d-v0.2.0-demo.mp4)**
+> **[v0.3.0 Pre-release](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/releases/tag/v0.3.0)** · **[Watch Full 1280×720 H.264 Showcase (`ngoalong-web3d-v0.3.0-demo.mp4`)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/v0.3.0/ngoalong-web3d-v0.3.0-demo.mp4)**
 
-## Gameplay & Features (`v0.2.0`)
+## Gameplay & Features (`v0.3.0`)
 
-- **4-Season Living 3D Citadel**: Spring cherry blossoms, Summer pollen, Autumn maple leaves, and Winter snowfall with procedural surface textures (roof tiles, masonry, lacquer walls, meadow grass, water ripples), drifting sky clouds, lanterns, chimney smoke, patrolling guards, smooth focus camera glide, and construction upgrade bursts.
+- **4-Season Living 3D Citadel & Multi-LOD Resource System**: Spring cherry blossoms, Summer pollen, Autumn maple leaves, and Winter snowfall with procedural surface textures (`256×256` High / `128×128` Medium / flat-shaded Low via `src/scene/lod.ts` & `docs/ART_LOD_SPEC.md`), scaled geometry segments, flanker squad density (`4` / `2` / `1`), drifting sky clouds, lanterns, chimney smoke, patrolling guards, smooth focus camera glide, and construction upgrade bursts.
 - **6 Interactive Citadel Buildings**:
   - **Thành Chính (Main Keep)**: Silver tax collection (`Trưng Thu`) and global level-cap hub (`Lv.10 → 20 → 30 → 40` via boss clears).
   - **Thao Trường (Training Ground)**: Recruit & train generals, manage gear/troop replenishment, and configure 3×3 formations (`8` classic formations).
@@ -18,7 +18,8 @@ A 3D Three Kingdoms strategy web game inspired by **Ngọa Long VNG** (`https://
   - **Cửa Hiệu (Armory & Shop)**: Buy, enhance (`Cường Hóa`), equip (`6` slots), and sell rarity-tiered gear.
   - **Phủ Sách Lược (Strategy Hall)**: Upgrade passive battle technologies (`Khoa Kỹ`) and formation tiers.
   - **Chợ & Kho Lương (Market & Granary)**: Seasonal grain trading across fluctuating market prices.
-- **Turn-Based 3×3 Combat & Hero Skill Cut-scenes**: 5 countering troop classes (`Bộ > Thương > Kỵ > Bộ`, `Thương > Cung 1.5×`, `Quan Văn`), 3 damage channels (`Vật Công`, `Chiến Pháp`, `Mưu Công`) with channel-specific 3D VFX & damped camera shake, and 3 rotating Hero Skill Cut-scene styles at `Sĩ Khí ≥ 100` (`Imperial Close-up`, `Dynamic Orbit Strike`, `Calligraphy Slash`, interruptible via click/`Space`).
+- **Turn-Based 3×3 Combat, Battle HUD Polish & Faction Cut-Scenes**: 5 countering troop classes (`Bộ > Thương > Kỵ > Bộ`, `Thương > Cung 1.5×`, `Quan Văn`), 3 damage channels (`Vật Công`, `Chiến Pháp`, `Mưu Công`) with channel-specific 3D VFX & damped camera shake, 3 rotating Hero Skill Cut-scene styles at `Sĩ Khí ≥ 100` (`Imperial Close-up`, `Dynamic Orbit Strike`, `Calligraphy Slash`, interruptible via click/`Space`) featuring Three Kingdoms faction crests (`Thục / Ngụy / Ngô / Quần` + Boss seals), an in-battle quick-mute button (`#battle-mute-btn`), and a collapsible round-by-round **Chiến Báo** battle log drawer.
+- **Bundle Code-Splitting & Fast Boot**: Vite/Rolldown manual chunking (`react-vendor`, `three-core`, `three-render`, `r3f-ecosystem`) and `React.lazy()` scene/modal boundaries keeping every chunk strictly under `500 kB` alongside a non-blocking `jade-ink` WebGL loading shell.
 - **Language, Graphics Presets & Procedural Web Audio (`Cài Đặt` / `Settings`)**: Monolingual UI supporting **Tiếng Việt** (default) and **English**, persisted `Cao / Trung Bình / Thấp` (`High / Medium / Low`) graphics quality tiers, configurable cut-scene modes, and a zero-asset synthesized Web Audio SFX & ambience engine with master volume + independent mute controls.
 
 ## Tech Stack
@@ -26,7 +27,7 @@ A 3D Three Kingdoms strategy web game inspired by **Ngọa Long VNG** (`https://
 - **Runtime & Build**: Vite 8 + React 19 + TypeScript 7 (`erasableSyntaxOnly`, `verbatimModuleSyntax`)
 - **3D Engine**: Three.js + `@react-three/fiber` + `@react-three/drei`
 - **Audio & Storage**: Native Web Audio API synthesizer (`src/game/audio.ts`) + browser `localStorage`
-- **Package Manager & Testing**: `pnpm` + Node native test runner (`node --test tests/game.test.ts`)
+- **Package Manager & Testing**: `pnpm` + Node native test runner (`21` unit tests in `tests/game.test.ts`) + Playwright E2E (`14` WebGL/UI specs in `tests/e2e/`)
 - **Code Quality**: Oxlint (`--deny-warnings`) + Prettier + EditorConfig + Husky + lint-staged
 - **Commits & Releases**: Conventional Commits (`commitlint`) + Semantic Versioning (`commit-and-tag-version`)
 

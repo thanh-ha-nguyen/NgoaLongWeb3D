@@ -2,20 +2,17 @@
 
 ## Shipped Milestones
 
-| Version                | Release Type | Highlights                                                                                                                                                                                                                                                                                                                                                                     |
-| :--------------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **v0.1.0** (`898287e`) | MVP          | 3D 4-season Citadel, 6 interactive buildings, 3×3 formations, 5 countering troop classes, deterministic battle simulator + 3D Forest Arena, 3 Campaign maps, browser `localStorage` save                                                                                                                                                                                       |
-| **v0.2.0** (`d0312b4`) | Pre-release  | Living Citadel ambience (clouds, lanterns, smoke, patrolling guards, focus glide, upgrade particle burst, toasts), 3 rotating Hero Skill Cut-scenes (`Sĩ Khí >= 100`), channel VFX & trauma shake, procedural 3D textures & sky dome, Graphics Settings (`Cao / Trung Bình / Thấp`), procedural Web Audio SFX/ambience, `pnpm test` CI gate, and `release-media` demo showcase |
+| Version                | Release Type | Highlights                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :--------------------- | :----------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **v0.1.0** (`898287e`) | MVP          | 3D 4-season Citadel, 6 interactive buildings, 3×3 formations, 5 countering troop classes, deterministic battle simulator + 3D Forest Arena, 3 Campaign maps, browser `localStorage` save                                                                                                                                                                                                                                                    |
+| **v0.2.0** (`d0312b4`) | Pre-release  | Living Citadel ambience (clouds, lanterns, smoke, patrolling guards, focus glide, upgrade particle burst, toasts), 3 rotating Hero Skill Cut-scenes (`Sĩ Khí >= 100`), channel VFX & trauma shake, procedural 3D textures & sky dome, Graphics Settings (`Cao / Trung Bình / Thấp`), procedural Web Audio SFX/ambience, `pnpm test` CI gate, and `release-media` demo showcase                                                              |
+| **v0.3.0** (`a983fe7`) | Pre-release  | Unified High/Medium/Low 3D LOD resource system (`docs/ART_LOD_SPEC.md`, `src/scene/lod.ts`, `256×256` / `128×128` / flat-shaded procedural textures, squad density scaling), Vite/Rolldown `< 500 kB` code-splitting & lazy scene/modal shells, Battle HUD quick-mute (`#battle-mute-btn`), Three Kingdoms faction cut-scene crests (`Thục / Ngụy / Ngô / Quần`), collapsible `Chiến Báo` battle log drawer, and Playwright WebGL E2E suite |
 
 ---
 
 ## Planned Post-MVP Milestones
 
-### `v0.3.0` — Performance, Code-Splitting & Battle Polish
-
-- **Bundle Optimization**: Configure Vite/Rolldown `manualChunks` or lazy imports to split `three` / `@react-three/fiber` / `@react-three/drei` below the 500 kB Vite chunk warning threshold.
-- **Richer Combat Readability**: Add a toggleable quick-mute button (`🔊`/`🔇`) inside `BattleHUD`, expand `SKILL_CUTSCENE_STYLES` with hero-specific emblem/calligraphy variants, and provide a collapsible battle log drawer on the Victory/Defeat report.
-- **Responsive & Touch Controls**: Tune mobile/tablet 3D HUD sizing, canvas touch-pan thresholds, and landscape prompt guidance.
+> **Stretch note from `v0.3.0`**: _Responsive & Touch Controls_ (mobile/tablet HUD sizing, touch-pan thresholds, landscape guidance) remains available as a future polish item alongside `v0.4.0+`.
 
 ### `v0.4.0` — Strategic Content & End-Game Depth
 
