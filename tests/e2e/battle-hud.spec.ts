@@ -62,14 +62,27 @@ async function launchStage1(page: Page) {
 }
 
 async function skipBattleToReport(page: Page) {
-  await expect(page.locator('#battle-skip-btn')).toBeVisible()
+  const reportOverlay = page.locator('.battle-report-overlay')
+  const skipBtn = page.locator('#battle-skip-btn')
   const cutsceneOverlay = page.locator('.cutscene-root')
-  if (await cutsceneOverlay.isVisible()) {
-    await page.keyboard.press('Space')
-    await expect(cutsceneOverlay).not.toBeVisible()
+
+  await expect(reportOverlay.or(skipBtn)).toBeVisible()
+  if (!(await reportOverlay.isVisible())) {
+    if (await cutsceneOverlay.isVisible()) {
+      await page.keyboard.press('Space')
+      await expect(cutsceneOverlay).not.toBeVisible()
+    }
+    if (!(await reportOverlay.isVisible()) && (await skipBtn.isVisible())) {
+      try {
+        await skipBtn.click({ timeout: 25_000 })
+      } catch (err) {
+        if (!(await reportOverlay.isVisible())) {
+          throw err
+        }
+      }
+    }
   }
-  await page.locator('#battle-skip-btn').click()
-  await expect(page.locator('.battle-report-overlay')).toBeVisible()
+  await expect(reportOverlay).toBeVisible()
 }
 
 type PolledArenaOutcome = { kind: 'report' } | { kind: 'cutscene'; snapshot: ObservedCutscene }
