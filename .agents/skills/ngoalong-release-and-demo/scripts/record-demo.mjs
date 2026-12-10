@@ -302,6 +302,8 @@ async function run() {
       }
     }
     await sleep(1200)
+    await waitPaint(6)
+    await sleep(1800)
     console.log('[DEMO] Scene ready:', JSON.stringify(readyInfo))
     if (!readyInfo || readyInfo.canvasWidth < 1000 || readyInfo.canvasHeight < 600) {
       throw new Error(`Unexpected window/canvas dimensions: ${JSON.stringify(readyInfo)}`)
@@ -350,16 +352,14 @@ async function run() {
 
     let ffmpegErr = ''
     let encodedSec = 0
-    let firstFrameMs = 0
+    let lastEncodedAtMs = Date.now()
     ffmpegProc.stderr.on('data', (d) => {
       const chunk = d.toString()
       ffmpegErr += chunk
       if (ffmpegErr.length > 4000) ffmpegErr = ffmpegErr.slice(-3000)
-      if (firstFrameMs === 0 && (chunk.includes('Press [q]') || chunk.includes('frame='))) {
-        firstFrameMs = Date.now()
-      }
       for (const match of chunk.matchAll(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)) {
         encodedSec = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3])
+        lastEncodedAtMs = Date.now()
       }
     })
 
@@ -370,11 +370,11 @@ async function run() {
       })
     })
 
-    for (let i = 0; i < 40 && (firstFrameMs === 0 || encodedSec <= 0); i++) {
+    for (let i = 0; i < 40 && encodedSec <= 0; i++) {
       await sleep(100)
     }
-    if (firstFrameMs === 0) firstFrameMs = Date.now()
-    const nowSec = () => Number(((Date.now() - firstFrameMs) / 1000).toFixed(2))
+    const nowSec = () =>
+      Number((encodedSec + Math.min(0.35, (Date.now() - lastEncodedAtMs) / 1000)).toFixed(2))
 
     const markers = {
       citadelStartSec: nowSec(),
@@ -386,6 +386,7 @@ async function run() {
       battleStartSec: 0,
       cutscenes: [],
       victorySec: 0,
+      battleLogOpenSec: 0,
     }
 
     // ACT 1: 4-Season Living 3D Citadel
@@ -463,6 +464,37 @@ async function run() {
     let won = false
     const battleWaitStart = Date.now()
 
+    const expandBattleLog = async () => {
+      await sleep(1000)
+      const clicked = await clickSelector('#battle-log-toggle-btn')
+      await waitPaint(3)
+      let state = await evalJs(`(() => {
+        const btn = document.querySelector('#battle-log-toggle-btn');
+        const drawer = document.querySelector('#battle-log-drawer');
+        return {
+          expanded: btn ? btn.getAttribute('aria-expanded') : null,
+          drawerHeight: drawer ? Math.round(drawer.getBoundingClientRect().height) : 0,
+        };
+      })()`)
+      if (state?.expanded !== 'true') {
+        await clickSelector('#battle-log-toggle-btn')
+        await waitPaint(3)
+        state = await evalJs(`(() => {
+          const btn = document.querySelector('#battle-log-toggle-btn');
+          const drawer = document.querySelector('#battle-log-drawer');
+          return {
+            expanded: btn ? btn.getAttribute('aria-expanded') : null,
+            drawerHeight: drawer ? Math.round(drawer.getBoundingClientRect().height) : 0,
+          };
+        })()`)
+      }
+      markers.battleLogOpenSec = nowSec()
+      console.log(
+        `[DEMO] Expanded battle log drawer: clicked=${clicked} state=${JSON.stringify(state)} videoSec=${markers.battleLogOpenSec}s`,
+      )
+      await sleep(2200)
+    }
+
     while (Date.now() - battleWaitStart < 45000) {
       const status = await evalJs(`(() => {
         const cut = document.querySelector('.cutscene-root');
@@ -497,7 +529,7 @@ async function run() {
         markers.victorySec = nowSec()
         console.log(`[DEMO] Battle Victory painted at wallSec=${markers.victorySec}s`)
         won = true
-        await sleep(2800)
+        await expandBattleLog()
         break
       }
       await sleep(120)
@@ -508,10 +540,13 @@ async function run() {
       await clickSelector('#battle-skip-btn')
       await waitPaint(3)
       markers.victorySec = nowSec()
-      await sleep(2800)
+      await expandBattleLog()
     }
 
-    const targetFlushSec = markers.victorySec + 2.5
+    const targetFlushSec = Math.max(
+      markers.victorySec + 3.2,
+      (markers.battleLogOpenSec || markers.victorySec) + 2.2,
+    )
     console.log(`[DEMO] Flushing capture until encodedSec >= ${targetFlushSec.toFixed(2)}s...`)
     const flushStart = Date.now()
     while (encodedSec < targetFlushSec && Date.now() - flushStart < 15000) {
@@ -543,10 +578,10 @@ async function run() {
     ])
     const rawDuration = Number(JSON.parse(rawProbeOut).format?.duration ?? encodedSec)
 
-    const citadelHighlightStart = Math.max(0.2, markers.seasonAutumnSec - 0.1)
+    const citadelHighlightStart = Math.max(0.2, markers.seasonAutumnSec + 0.1)
     const firstCutsceneSec = markers.cutscenes[0]?.sec ?? Math.max(10, markers.battleStartSec + 4.0)
     const secondCutsceneSec = markers.cutscenes[1]?.sec ?? firstCutsceneSec
-    const gifCutsceneStart = Math.max(0, Math.min(rawDuration - 3.5, secondCutsceneSec - 0.3))
+    const gifCutsceneStart = Math.max(0, Math.min(rawDuration - 3.5, secondCutsceneSec - 0.2))
 
     console.log(
       `[DEMO] Generating 5.6s highlight GIF (citadel@${citadelHighlightStart}s + cutscene@${gifCutsceneStart}s)...`,
@@ -571,12 +606,15 @@ async function run() {
     ])
 
     const sampleTimes = [
-      ['sample_1_citadel.png', Math.min(rawDuration - 0.5, markers.seasonAutumnSec + 0.5)],
-      ['sample_2_upgrade.png', Math.min(rawDuration - 0.5, markers.upgradeBurstSec + 0.45)],
-      ['sample_3_settings.png', Math.min(rawDuration - 0.5, markers.settingsOpenSec + 0.55)],
-      ['sample_4_cutscene1.png', Math.min(rawDuration - 0.5, firstCutsceneSec + 0.45)],
-      ['sample_5_cutscene2.png', Math.min(rawDuration - 0.5, secondCutsceneSec + 0.45)],
-      ['sample_6_victory.png', Math.max(1.0, rawDuration - 0.8)],
+      ['sample_1_citadel.png', Math.min(rawDuration - 0.5, markers.seasonAutumnSec + 0.4)],
+      ['sample_2_upgrade.png', Math.min(rawDuration - 0.5, markers.upgradeBurstSec + 0.35)],
+      ['sample_3_settings.png', Math.min(rawDuration - 0.5, markers.settingsOpenSec + 0.45)],
+      ['sample_4_cutscene1.png', Math.min(rawDuration - 0.5, firstCutsceneSec + 0.35)],
+      ['sample_5_cutscene2.png', Math.min(rawDuration - 0.5, secondCutsceneSec + 0.35)],
+      [
+        'sample_6_victory.png',
+        Math.min(rawDuration - 0.4, (markers.battleLogOpenSec || markers.victorySec) + 0.9),
+      ],
     ]
     for (const [name, sec] of sampleTimes) {
       await execCmd('ffmpeg', [
