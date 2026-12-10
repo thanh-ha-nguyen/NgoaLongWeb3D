@@ -9,7 +9,7 @@ Follow this runbook to record a verified `1280×720` demo showcase, cut a clean 
 
 ## 1. Prerequisites
 
-1. Clean `main` working tree passing `pnpm format && pnpm test && pnpm check && pnpm build`.
+1. Clean `main` working tree passing the full release gate: `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e` (the full E2E regression suite runs in the release phase).
 2. Running Vite dev server on `http://127.0.0.1:5173` (e.g., `pnpm dev --host 127.0.0.1 --port 5173`).
 3. Tools on PATH: `ffmpeg` (`x11grab` support), `Xvfb`, `/usr/bin/google-chrome`, and `gh` (`gh auth status` active).
 4. Choose a scratch output directory **outside** the git repository (for example `/tmp/ngoalong-demo` or `<Artifact Directory Path>/scratch`).
@@ -60,7 +60,7 @@ Confirm `git status --short` is clean (zero media/scratch files in the repo).
      git push -u origin release/v0.X.0
      gh pr create --base main --head release/v0.X.0 --title "chore(release): prepare v0.X.0 pre-release" --label "role:release" --body "..."
      ```
-  3. After CI passes and the human merges `release/v0.X.0` into `main`, pull `main` and create + push the annotated tag on the merged `main` commit before running `gh release create`:
+  3. After both `CI` (`.github/workflows/ci.yml`) and `Release E2E` (`.github/workflows/e2e-release.yml`) pass and the human merges `release/v0.X.0` into `main`, pull `main` and create + push the annotated tag on the merged `main` commit before running `gh release create`:
      ```bash
      git checkout main && git pull --ff-only origin main
      git tag -a v0.X.0 -m "chore(release): 0.X.0"
@@ -73,7 +73,7 @@ Confirm `git status --short` is clean (zero media/scratch files in the repo).
   git push --follow-tags origin main
   ```
 
-Verify the GitHub Actions run passes via `gh run list --limit 3`.
+Verify both `CI` (`ci.yml`) and `Release E2E` (`e2e-release.yml`, triggered automatically on `release/v0.X.0` branch push and `v0.X.0` tag push) pass via `gh run list --limit 5`.
 
 ## 5. Host Media on `release-media` & Publish Release
 

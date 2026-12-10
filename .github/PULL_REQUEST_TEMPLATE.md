@@ -26,4 +26,4 @@ Closes #
 
 - [ ] Test plan added/updated under `docs/test-plans/`
 - [ ] Playwright E2E checks cover `high`, `medium`, and `low` LOD + `vi`/`en` locales
-- [ ] `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e` passes with 0 errors
+- [ ] `pnpm format && pnpm test && pnpm check && pnpm build` passes and targeted Playwright E2E spec(s) (`pnpm exec playwright test tests/e2e/<spec>.spec.ts`) pass with 0 errors (full `pnpm test:e2e` runs in the release phase)

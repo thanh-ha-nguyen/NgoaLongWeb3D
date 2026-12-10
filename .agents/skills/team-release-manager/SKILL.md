@@ -26,7 +26,7 @@ You are the **Release Manager** for **NgoaLongWeb3D**. You plan cohesive feature
 
 3. **Execute Release Demo & Notes (After Approval)**:
    - Read and strictly follow [`ngoalong-release-and-demo`](../ngoalong-release-and-demo/SKILL.md):
-     - Confirm clean `main` passing `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e`.
+     - Confirm clean `main` passing the full release gate `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e`, and verify both `CI` (`.github/workflows/ci.yml`) and `Release E2E` (`.github/workflows/e2e-release.yml`) pass on `release/vX.Y.Z` before Human Checkpoint 2/3 & tagging.
      - Record `1280×720` H.264 `.mp4` and `720px` highlight `.gif` outside the git repository, inspect every `verify_frames/*.png` image (`Visual Quality Gate`), and confirm `consoleErrors: []`.
      - Cut SemVer tag via `pnpm exec commit-and-tag-version --release-as X.Y.Z` (using `--object-format=sha256` conventions).
      - Push demo assets to the isolated `release-media` orphan branch under `vX.Y.Z/` (never commit `.mp4` or `.gif` to `main`).

@@ -101,10 +101,10 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
      ```bash
      gh pr create --draft --base main --head <headRefName> --title "<type>(<scope>): <summary> (#<N>)" --body "Closes #<N> ..."
      ```
-   - Determine the last completed phase by reading the latest `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` comment on the PR and cross-checking `git log origin/main..HEAD --stat` (in case quota ran out after `git push` and before posting the checkpoint comment):
-     - **`phase=artist-done`**: Resume from **`team_coder`** (run `pnpm format && pnpm test && pnpm check`, commit with a Conventional Commit, push, post `phase=coder-done` checkpoint) → **`team_tester`** → Full Verification Gate → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
-     - **`phase=coder-done`**: Resume from **`team_tester`** → Full Verification Gate → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
-     - **`phase=tester-done`**: Run Full Verification Gate (if current `HEAD` is not yet verified) → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
+   - Determine the last completed phase by reading the latest `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` comment on the PR and cross-checking `git log origin/main..HEAD --stat` (in case quota ran out after `git push` and before posting the checkpoint comment) — note that `.github/workflows/ci.yml` skips Draft PRs and triggers automatically on `gh pr ready`:
+     - **`phase=artist-done`**: Resume from **`team_coder`** (run `pnpm format && pnpm test && pnpm check`, commit with a Conventional Commit, push, post `phase=coder-done` checkpoint) → **`team_tester`** → PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`) → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
+     - **`phase=coder-done`**: Resume from **`team_tester`** → PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`) → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
+     - **`phase=tester-done`**: Run PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`, if current `HEAD` is not yet verified) → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`).
      - **No checkpoint comment yet**: Inspect `git log origin/main..HEAD --stat`, the linked issue's `role:*` labels (`role:artist`, `role:coder`), unit tests in `tests/game.test.ts`, and E2E/test plans in `docs/test-plans/` and `tests/e2e/` to infer the last completed phase, then continue from the next incomplete phase without redoing already-committed work.
    - Exit cleanly after processing this 1 resumed slice.
 1. **Failing CI or Requested Changes (Ready PRs only: `isDraft == false`)**:
@@ -112,20 +112,20 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
    - If `reviewDecision == "CHANGES_REQUESTED"` or `gh run list --branch <headRefName>` shows `conclusion == "failure"` / `"timed_out"` for `headRefOid`:
    - Check out `headRefName` (`git fetch origin && git checkout <headRefName> && git pull --ff-only`).
    - Define and invoke `team_coder` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to resolve review feedback or CI failures.
-   - Run the mandatory verification gate:
+   - Run the PR verification gate (plus targeted Playwright E2E spec(s) if touching UI, 3D scenes, or E2E specs; full `pnpm test:e2e` runs in the release phase):
      ```bash
-     pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
+     pnpm format && pnpm test && pnpm check && pnpm build
      ```
    - Push the fix commit, post a brief status comment on the PR, and exit (leaving fresh QA for Step 2.2 on the updated commit or running `team_tester` next if checks pass).
 2. **Missing Tester QA Sign-Off for Current `HEAD` SHA (Ready PRs only: `isDraft == false`)**:
    - Consider only ready PRs (`isDraft == false`) so `team_tester` is not invoked prematurely on an `artist-done` Draft PR.
    - Check if PR comments already contain `<!-- qa-signoff: <headRefOid> -->`.
    - If missing (and CI is not failing):
-   - Note: For docs/planning-only PRs (such as `chore/plan-v*`, `feat/dispatcher-*`, or PRs labeled `role:release` touching only `docs/**` and `.agents/**`), check out `headRefName`, verify `pnpm format && pnpm test && pnpm check && pnpm build`, and post a concise verification comment ending with `<!-- qa-signoff: <headRefOid> -->` without invoking `team_tester` to author new Playwright E2E test plans.
+   - Note: For docs-only PRs (touching only `*.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**`, such as `chore/plan-v*`), check out `headRefName`, verify `pnpm format && pnpm format:check` (matching the CI docs-only fast path), and post a concise verification comment ending with `<!-- qa-signoff: <headRefOid> -->` without invoking `team_tester`. For PRs touching non-doc config/skills (`feat/dispatcher-*`, `.agents/skills/**` scripts, etc.) without UI/3D changes, verify `pnpm format && pnpm test && pnpm check && pnpm build` and post `<!-- qa-signoff: <headRefOid> -->`.
    - Otherwise check out `headRefName` and define/invoke `team_tester` (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"`) to:
      - Author/update the versioned test plan under `docs/test-plans/`.
-     - Expand/run unit tests and Playwright E2E specs across `high`, `medium`, and `low` LOD and `vi` / `en` monolingual locales.
-     - Run `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e`.
+     - Expand/run unit tests and targeted Playwright E2E spec(s) (`pnpm exec playwright test tests/e2e/<spec>.spec.ts`, including `tests/e2e/smoke.spec.ts` when core shell/shared HUD changes) across `high`, `medium`, and `low` LOD and `vi` / `en` monolingual locales (full `pnpm test:e2e` regression runs during the release phase).
+     - Run `pnpm format && pnpm test && pnpm check && pnpm build` and the targeted Playwright spec(s).
      - If defects are found: file a `type:bug` GitHub issue (which auto-moves to **`Todo`** / `status:ready` with `role:coder`) and comment on the PR.
      - If all checks pass: commit any new/updated test plan or E2E spec (if changed), push, and post a structured QA sign-off comment on the PR ending with `<!-- qa-signoff: <CURRENT_HEAD_SHA> -->`.
      - Ensure any linked issue has native status **`In review`** (`gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In review"`) and label `status:in-review`.
@@ -177,10 +177,11 @@ If open PR count `>= 3` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
      - Keep issue `#<N>` in **`In progress`** (`status:in-progress`).
    - **Phase 3 — Tester (`team_tester`)**:
      - Create/update the versioned test plan (`docs/test-plans/`) and add/update Playwright E2E coverage across `high`/`medium`/`low` LOD and `vi`/`en` locales (`.agents/skills/team-tester/SKILL.md`).
-7. **Mandatory Verification Gate & Final Push**:
-   - Run directly before pushing the Tester commit:
+7. **PR Verification Gate & Final Push**:
+   - Run directly before pushing the Tester commit (targeting the PR's new/affected Playwright spec(s), plus `tests/e2e/smoke.spec.ts` when core shell/shared HUD changes; full `pnpm test:e2e` runs in the release phase):
      ```bash
-     pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
+     pnpm format && pnpm test && pnpm check && pnpm build
+     pnpm exec playwright test tests/e2e/<spec>.spec.ts
      ```
    - Commit any new/updated test plan or E2E additions with a Conventional Commit (`test(e2e): ...` or `docs(test): ...`), push (`git push`), and record `HEAD_SHA=$(git rev-parse HEAD)`.
 8. **Post QA Sign-Off, Promote Draft PR & Move to `In review`**:
@@ -231,7 +232,7 @@ gh release list --limit 5
      1. Create GitHub Milestone `v<NEXT>` (if not already present) via `gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/milestones -f title="v<NEXT>" -f description="..."`.
      2. Assign scoped **`Backlog`** feature issues via `gh issue edit <N> --milestone "v<NEXT>"` while keeping every feature issue strictly in **`Backlog`** (`status:needs-triage`) — **never** auto-promote to **`Todo`** (Checkpoint 1).
      3. Author `docs/releases/v<NEXT>-plan.md` (English engineering specs with Vietnamese in-game terms: goals, issue/owner table, sequential execution order, multi-LOD art budgets, QA/E2E exit criteria, demo storyboard, and Human Checkpoints 1–3).
-   - Run verification (`pnpm format && pnpm test && pnpm check && pnpm build`), commit (`docs(release): add v<NEXT> milestone plan`), push `chore/plan-v<NEXT>`, open a PR against `main` with label `role:release`, and post a concise verification comment ending with `<!-- qa-signoff: <HEAD_SHA> -->`. Never merge the PR (Checkpoint 2).
+   - Run docs-only verification (`pnpm format && pnpm format:check`), commit (`docs(release): add v<NEXT> milestone plan`), push `chore/plan-v<NEXT>`, open a PR against `main` with label `role:release`, and post a concise verification comment ending with `<!-- qa-signoff: <HEAD_SHA> -->`. Never merge the PR (Checkpoint 2).
    - Otherwise (if nothing in Step 5.2 qualifies), exit cleanly as idle (with any Step 5.1 Release Readiness Notice if applicable).
 
 ### Step 6: Strict Human Checkpoints (NEVER Bypass)

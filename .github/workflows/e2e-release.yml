@@ -1,0 +1,78 @@
+name: Release E2E
+
+on:
+  push:
+    branches: ['release/**']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: Optional Playwright spec path (leave blank to run full E2E suite)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-release-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/release/') }}
+
+jobs:
+  e2e:
+    name: Playwright E2E Suite
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build production bundle
+        run: pnpm build
+
+      - name: Ensure Chromium / Chrome for Playwright
+        run: |
+          if [ ! -x /usr/bin/google-chrome ]; then
+            pnpm exec playwright install --with-deps chromium
+          fi
+
+      - name: Run Playwright E2E tests
+        env:
+          E2E_SPEC: ${{ inputs.spec }}
+        run: |
+          if [ -n "$E2E_SPEC" ]; then
+            if [[ "$E2E_SPEC" == -* ]]; then
+              echo "Invalid spec input: cannot start with '-'" >&2
+              exit 1
+            fi
+            pnpm exec playwright test "$E2E_SPEC"
+          else
+            pnpm test:e2e
+          fi
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

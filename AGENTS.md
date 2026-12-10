@@ -40,11 +40,9 @@ Follow **Modern Web Guidance** (`lookup_skill("modern-web-guidance")`) for HTML/
 - **Git SHA-256 Object Format**: This repository uses `--object-format=sha256` (`.github/workflows/ci.yml` sets `GIT_DEFAULT_HASH: sha256`). Any temporary or orphan `git init` for this repo **must** pass `--object-format=sha256`.
 - **Clean `main` History**: Never commit temporary scratch scripts, captured frames, `.mp4` videos, or `.gif` files to `main`. Store published release demo media on the isolated `release-media` orphan branch under `vX.Y.Z/` (see `.agents/skills/ngoalong-release-and-demo/SKILL.md`).
 - **Commits & SemVer**: Follow Conventional Commits (`commitlint` enforced via Husky `.husky/commit-msg` and PR CI). While under `0.x.y`, use `pnpm exec commit-and-tag-version --release-as X.Y.Z` for intentional minor bumps.
-- **Mandatory Quality Gate**: Before committing or tagging, run and pass:
-  ```bash
-  pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
-  ```
-  Verify `0` runtime/uncaught errors in a live browser when changing UI or 3D scenes.
+- **Mandatory Quality Gate**:
+  - **PR / Feature Gate**: Run and pass `pnpm format && pnpm test && pnpm check && pnpm build`, plus targeted Playwright E2E for the PR's new/affected spec(s) (e.g. `pnpm exec playwright test tests/e2e/<spec>.spec.ts`) when modifying UI or 3D scenes; docs-only PRs (`*.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**`) only require `pnpm format:check` + Conventional Commits. Verify `0` runtime/uncaught errors in a live browser when changing UI or 3D scenes.
+  - **Release Gate**: Run and pass the full suite `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e` locally and via `.github/workflows/e2e-release.yml` (`release/**` branches, `v*` tags, or `workflow_dispatch`) before tagging or publishing.
 
 ## 6. Workspace Skills & Engineering Team
 
