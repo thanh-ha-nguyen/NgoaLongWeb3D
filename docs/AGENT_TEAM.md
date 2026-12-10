@@ -25,10 +25,10 @@ flowchart LR
   ReleaseMgr --> Gate1{"Human Checkpoint 1:<br/>Approve Milestone Scope"}
   Gate1 --> Artist["Game Artist<br/>(3D Assets & High/Med/Low LOD)"]
   Artist --> Coder["Coder<br/>(Domain Logic, UI, Wiring, Unit Tests)"]
-  Coder --> Tester["Tester / QA<br/>(Test Plan, Unit + Playwright E2E)"]
+  Coder --> Tester["Tester / QA<br/>(Test Plan, Unit + Targeted E2E)"]
   Tester -->|"Bug Found (type:bug)"| Coder
   Tester -->|"QA Sign-Off"| Gate2{"Human Checkpoint 2:<br/>Approve PR Merge"}
-  Gate2 --> Demo["Release Manager<br/>(1280x720 Demo & Release Notes)"]
+  Gate2 --> Demo["Release Manager<br/>(Full E2E, 1280x720 Demo & Release Notes)"]
   Demo --> Gate3{"Human Checkpoint 3:<br/>Approve Tag & GitHub Release"}
 ```
 
@@ -45,9 +45,9 @@ flowchart LR
    - Repository uses **SHA-256 Git objects** (`--object-format=sha256`).
 4. **Sequential Workspace Edits**: Only run one write-enabled subagent at a time when sharing the workspace (`Workspace: 'inherit'`).
 5. **Mandatory Verification Gate**:
-   ```bash
-   pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e
-   ```
+   - **PR Gate (code/scene/UI changes)**: `pnpm format && pnpm test && pnpm check && pnpm build`, plus targeted Playwright E2E for the PR's new/affected spec(s) (`pnpm exec playwright test tests/e2e/<spec>.spec.ts`).
+   - **Docs-Only PR Gate** (`*.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**`): `pnpm format && pnpm format:check`.
+   - **Release Gate**: Full `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e` locally and via [`.github/workflows/e2e-release.yml`](../.github/workflows/e2e-release.yml).
 
 ---
 
@@ -82,8 +82,8 @@ To run the team in a new Antigravity conversation:
 1. **Define the 5 subagents** (using `define_subagent` with `enable_write_tools: true`) pointing each role to `AGENTS.md`, `docs/AGENT_TEAM.md`, and its respective `.agents/skills/team-*/SKILL.md` file.
 2. **Run sequentially** via `invoke_subagent` (`Model: "inherit"`, `Workspace: "inherit"`):
    - **Planning phase**: invoke `team_planner` to audit/explore 2D gameplay and file Epics/Features, then invoke `team_release_manager` to triage into a Milestone (`vX.Y.Z`) and write `docs/releases/vX.Y.Z-plan.md`.
-   - **Implementation phase** (on branch `feat/issue-<N>-<slug>`): invoke `team_artist` for 3D High/Medium/Low LOD assets, then `team_coder` for domain/UI/scene wiring & unit tests, then `team_tester` for test plans, Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
-   - **Release phase** (after PR merges approved by the user): invoke `team_release_manager` to record the `1280×720` demo onto `release-media`, cut the SemVer tag, and publish the release notes once approved.
+   - **Implementation phase** (on branch `feat/issue-<N>-<slug>`): invoke `team_artist` for 3D High/Medium/Low LOD assets, then `team_coder` for domain/UI/scene wiring & unit tests, then `team_tester` for test plans, targeted Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
+   - **Release phase** (after PR merges approved by the user): invoke `team_release_manager` to run the full E2E regression suite (`pnpm test:e2e` and `.github/workflows/e2e-release.yml`), record the `1280×720` demo onto `release-media`, cut the SemVer tag, and publish the release notes once approved.
 
 ---
 

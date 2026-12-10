@@ -56,7 +56,7 @@ pnpm dev
 
 ## Workflow Conventions & Notes
 
-- **Quality Gate**: GitHub Actions CI (`.github/workflows/ci.yml`) runs `pnpm test`, `pnpm check`, `pnpm build`, and `pnpm test:e2e` on pushes/PRs, and `commitlint` on pull requests. Local `.husky/pre-commit` runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck`.
+- **Quality Gate**: GitHub Actions CI (`.github/workflows/ci.yml`) runs fast verification on Ready PRs and `main` (skipping Draft PRs until `ready_for_review`, taking a docs-only fast path of `commitlint` + `pnpm format:check` when only `*.md`, `docs/**`, or `.github/ISSUE_TEMPLATE/**` change, and running `pnpm test`, `pnpm check`, `pnpm build` for code changes). The full Playwright E2E regression suite runs in `.github/workflows/e2e-release.yml` on `release/**` branches, `v*` tags, and manual `workflow_dispatch`. Local `.husky/pre-commit` runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck`.
 - **SHA-256 Git Repository**: This repository uses SHA-256 Git objects (`GIT_DEFAULT_HASH: sha256` in CI; pass `--object-format=sha256` when initializing local worktrees/orphan branches).
 - **Release Media Hosting**: Recorded demo `.mp4` and `.gif` showcase assets live on the isolated [`release-media`](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/tree/release-media) orphan branch so `main` stays lightweight.
 
