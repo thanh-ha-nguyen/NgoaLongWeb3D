@@ -1057,3 +1057,5 @@ export function BuildingModal({
     </ModalDialog>
   )
 }
+
+export default BuildingModal

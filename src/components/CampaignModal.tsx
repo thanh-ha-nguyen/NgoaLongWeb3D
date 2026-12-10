@@ -260,3 +260,5 @@ export function CampaignModal({
     </ModalDialog>
   )
 }
+
+export default CampaignModal

@@ -352,3 +352,5 @@ export function BattleHUD({
     </div>
   )
 }
+
+export default BattleHUD

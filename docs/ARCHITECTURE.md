@@ -13,11 +13,12 @@ flowchart LR
   App --> Combat["src/game/combatEngine.ts (resolveStageBattle)"]
   Combat --> App
   App --> Audio["src/game/audio.ts (ProceduralSoundEngine)"]
-  App --> Citadel["src/scene/CitadelScene.tsx"]
-  App --> Arena["src/scene/BattleArenaScene.tsx"]
+  App --> Viewport["src/scene/GameViewport.tsx (Persistent Canvas)"]
+  Viewport --> Citadel["src/scene/CitadelScene.tsx (Lazy)"]
+  Viewport --> Arena["src/scene/BattleArenaScene.tsx (Lazy)"]
   Citadel --> Textures["src/scene/textures.ts & CitadelAmbience.tsx"]
   Arena --> Cutscenes["src/scene/skillCutscenes.ts & TroopSquad3D.tsx"]
-  App --> HUD["src/components/* (HUD & Native Dialogs)"]
+  App --> HUD["src/components/* (HUD & Lazy Native Dialogs)"]
 ```
 
 ## Repository Source Map
@@ -25,8 +26,8 @@ flowchart LR
 ### Entry & Styling
 
 - [`src/main.tsx`](../src/main.tsx) — React 19 `<StrictMode>` root mount.
-- [`src/App.tsx`](../src/App.tsx) — Top-level state (`gameReducer`, `settings`), `<html lang>` / `<title>` synchronization, audio unlock & scene switching, `dispatchWithFeedback` (SFX, upgrade burst pulses, toasts), and two-phase battle playback (`cutscene` → `impact`, `computePlaybackUnits`, click/`Space` interrupt).
-- [`src/index.css`](../src/index.css) — Jade/bronze/crimson design system, responsive HUD/modal styles, native slider (`--attr-min`/`--attr-max`/`--control-value` with `@supports` fallback) and 44px checkbox rows, floating toasts, and all 3 cut-scene overlay styles + `prefers-reduced-motion`.
+- [`src/App.tsx`](../src/App.tsx) — Top-level state (`gameReducer`, `settings`), `<html lang>` / `<title>` synchronization, audio unlock & scene switching, `dispatchWithFeedback` (SFX, upgrade burst pulses, toasts), lazy `GameViewport`/modal `<Suspense>` boundaries, and two-phase battle playback (`cutscene` → `impact`, `computePlaybackUnits`, click/`Space` interrupt).
+- [`src/index.css`](../src/index.css) — Jade/bronze/crimson design system, non-blocking `jade-ink` WebGL loading shell & indeterminate `<progress>` spinner, responsive HUD/modal styles, native slider (`--attr-min`/`--attr-max`/`--control-value` with `@supports` fallback) and 44px checkbox rows, floating toasts, and all 3 cut-scene overlay styles + `prefers-reduced-motion`.
 
 ### Pure Domain Layer (`src/game/`)
 
@@ -47,6 +48,7 @@ flowchart LR
 - [`src/scene/CitadelScene.tsx`](../src/scene/CitadelScene.tsx) — 3D Citadel composition, directional shadow map (`512`/`1024`/`2048px`), seasonal sky dome, waterfall & moat UV scrolling, smooth focus glide (yields on `OrbitControls` `onStart`), and `<CitadelAmbience />`.
 - [`src/scene/skillCutscenes.ts`](../src/scene/skillCutscenes.ts) — Extensible `SKILL_CUTSCENE_STYLES` registry (`imperial-closeup`, `orbit-strike`, `calligraphy-slash`), `pickNextCutsceneStyle`, and `shouldPlayCutscene`.
 - [`src/scene/TroopSquad3D.tsx`](../src/scene/TroopSquad3D.tsx) — Mini 3D squad formations with troop-class meshes, waving flags, idle breathing, skill charge rings, and battle plates/damage popups.
+- [`src/scene/GameViewport.tsx`](../src/scene/GameViewport.tsx) — Persistent React Three Fiber `<Canvas>` shell keeping a single WebGL context alive across Citadel ↔ Battle transitions while lazy-loading `CitadelScene` and `BattleArenaScene`.
 - [`src/scene/BattleArenaScene.tsx`](../src/scene/BattleArenaScene.tsx) — 3D Forest Battle clearing, misty waterfall cliff, floating forest spores, 3-mode cut-scene camera director, channel-specific `ChannelImpactVfx` (`physical` slash, `tactic` beam + double shockwave, `strategy` sky/heal pillars), and damped trauma camera shake.
 
 ### HUD & Dialog Layer (`src/components/`)
@@ -59,6 +61,7 @@ flowchart LR
 - [`src/components/BattleHUD.tsx`](../src/components/BattleHUD.tsx) — Army HP bars, event log, cut-scene mode cycle (`#battle-cutscene-mode-btn`), speed (`1×`/`2×`), skip (`#battle-skip-btn`), and Victory/Defeat report overlay.
 - [`src/components/SkillCutsceneOverlay.tsx`](../src/components/SkillCutsceneOverlay.tsx) — 3 visual overlay modes matching `SKILL_CUTSCENE_STYLES` with click/`Space` interrupt.
 - [`src/components/SettingsModal.tsx`](../src/components/SettingsModal.tsx) — Graphics preset selector, cut-scene mode selector, and native range/checkbox audio controls.
+- [`src/components/SceneLoadingShell.tsx`](../src/components/SceneLoadingShell.tsx) — Non-blocking `jade-ink` (`#0f1615`) WebGL loading shell rendered via `<Suspense>` while the lazy `GameViewport` bundle initializes.
 - [`src/components/FloatingToasts.tsx`](../src/components/FloatingToasts.tsx) — Non-blocking corner toast stack.
 
 ### Automated Tests (`tests/`)
@@ -82,5 +85,5 @@ flowchart LR
 
 ## Known Constraints
 
-- **Bundle Size**: Production bundle currently emits a single ~1.35 MB JS chunk (`three` + R3F + app code); dynamic imports / `manualChunks` optimization is scheduled for `v0.3.0`.
+- **Bundle Splitting**: [`vite.config.ts`](../vite.config.ts) uses Vite 8 / Rolldown `build.rolldownOptions.output.codeSplitting` (`react-vendor`, `three-core`, `three-render`, `r3f-ecosystem`) alongside `React.lazy()` scene/modal boundaries so every emitted JS chunk stays strictly below `500 kB`.
 - **SHA-256 Git**: Remote and CI expect SHA-256 Git objects.

@@ -25,6 +25,10 @@ export interface UiCopy {
     bossTag: string
   }
   toastsAria: string
+  scene: {
+    loadingSceneLabel: string
+    loadingBattleLabel: string
+  }
   topBar: {
     navAria: string
     resourcesAria: string
@@ -334,6 +338,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
       bossTag: 'Thủ Lĩnh',
     },
     toastsAria: 'Thông báo nhanh',
+    scene: {
+      loadingSceneLabel: 'Đang dựng Thành Chính 3D…',
+      loadingBattleLabel: 'Đang khai mở Chiến Trường 3D…',
+    },
     topBar: {
       navAria: 'Thanh tài nguyên và điều hướng chính',
       resourcesAria: 'Tài nguyên',
@@ -656,6 +664,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
       bossTag: 'Boss',
     },
     toastsAria: 'Quick notifications',
+    scene: {
+      loadingSceneLabel: 'Loading 3D Imperial Citadel…',
+      loadingBattleLabel: 'Preparing 3D Battle Arena…',
+    },
     topBar: {
       navAria: 'Resources and main navigation bar',
       resourcesAria: 'Resources',

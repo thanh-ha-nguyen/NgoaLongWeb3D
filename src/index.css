@@ -51,6 +51,161 @@ body,
   inset: 0;
 }
 
+@property --ng-arc-start {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --ng-arc-end {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 158deg;
+}
+
+.scene-loading-shell {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at 50% 45%, rgba(25, 40, 36, 0.92), var(--jade-ink) 72%);
+}
+
+.scene-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 1.05rem 1.45rem;
+  border-radius: 12px;
+  background: var(--jade-surface);
+  border: 1px solid var(--bronze-border);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-deep);
+}
+
+.scene-loading-text {
+  font-family: var(--font-serif);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--gold-bright);
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
+progress.ng-loading-spinner:indeterminate::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.ng-loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
+progress.ng-loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.ng-loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--ng-arc-start, 0deg));
+  --_to: calc(90deg + var(--ng-arc-end, 158deg));
+  --size: 40px;
+  --thickness: 3px;
+  --spinner-color: var(--gold-bright);
+  --track-color: rgba(216, 174, 92, 0.22);
+  --spinner-duration: 1.5s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  position: relative;
+  display: block;
+  width: var(--size);
+  height: var(--size);
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+  animation:
+    ng-spinner-rotate var(--_used-spinner-duration) linear infinite,
+    ng-spinner-dash 3s ease-in-out infinite;
+}
+
+@supports (background-clip: border-area) {
+  progress.ng-loading-spinner:indeterminate {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  progress.ng-loading-spinner:indeterminate {
+    --clip-boundary: calc(100% - var(--thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+}
+
+@keyframes ng-spinner-rotate {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes ng-spinner-dash {
+  0% {
+    --ng-arc-start: 0deg;
+    --ng-arc-end: 18deg;
+  }
+  50% {
+    --ng-arc-start: 96deg;
+    --ng-arc-end: 348deg;
+  }
+  100% {
+    --ng-arc-start: 360deg;
+    --ng-arc-end: 378deg;
+  }
+}
+
+@media (forced-colors: active) {
+  .scene-loading-card {
+    background: Canvas;
+    color: CanvasText;
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+
+  progress.ng-loading-spinner:indeterminate {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.ng-loading-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --ng-arc-start: 0deg;
+    --ng-arc-end: 158deg;
+    animation: ng-spinner-rotate var(--_used-spinner-duration) linear infinite;
+  }
+}
+
 .hud-layer {
   position: absolute;
   inset: 0;
