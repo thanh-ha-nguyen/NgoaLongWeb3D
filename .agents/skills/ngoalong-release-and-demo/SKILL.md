@@ -50,13 +50,28 @@ Inspect the generated verification images inside `<out-dir>/verify_frames/` with
 
 ## 4. Cut SemVer Tag & Push `main`
 
-Confirm `git status --short` is clean (zero media/scratch files in the repo), then bump and push:
+Confirm `git status --short` is clean (zero media/scratch files in the repo).
 
-```bash
-# Under 0.x.y, pass --release-as 0.X.0 for intentional minor releases
-pnpm exec commit-and-tag-version --release-as 0.X.0
-git push --follow-tags origin main
-```
+- **If `main` requires Pull Requests (GitHub Ruleset active)**:
+  1. Branch `release/v0.X.0` from `main` (alongside any updated `README.md`, `docs/ROADMAP.md`, or release-plan status docs).
+  2. Bump `package.json` and `CHANGELOG.md` without tagging yet:
+     ```bash
+     pnpm exec commit-and-tag-version --skip.tag --release-as 0.X.0
+     git push -u origin release/v0.X.0
+     gh pr create --base main --head release/v0.X.0 --title "chore(release): prepare v0.X.0 pre-release" --label "role:release" --body "..."
+     ```
+  3. After CI passes and the human merges `release/v0.X.0` into `main`, pull `main` and create + push the annotated tag on the merged `main` commit before running `gh release create`:
+     ```bash
+     git checkout main && git pull --ff-only origin main
+     git tag -a v0.X.0 -m "chore(release): 0.X.0"
+     git push origin v0.X.0
+     ```
+- **If `main` allows direct release pushes**:
+  ```bash
+  # Under 0.x.y, pass --release-as 0.X.0 for intentional minor releases
+  pnpm exec commit-and-tag-version --release-as 0.X.0
+  git push --follow-tags origin main
+  ```
 
 Verify the GitHub Actions run passes via `gh run list --limit 3`.
 
