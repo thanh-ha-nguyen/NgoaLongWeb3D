@@ -9,7 +9,7 @@ import { isLoopingAnimationCategory, resolveUnitCharacterModel } from './charact
 import type { CharacterAnimationClip } from './characterModels.ts'
 import { computeLodFlankerCount, getLodProfile } from './lod.ts'
 import type { LodProfile } from './lod.ts'
-import { ShadowReaperModel } from './ShadowReaperModel.tsx'
+import { CharacterModel } from './CharacterModel.tsx'
 
 export interface ActivePopup {
   text: string
@@ -374,7 +374,7 @@ export function TroopSquad3D({
 
           {/* Lead Commander */}
           {characterModelId === 'shadow-reaper' ? (
-            <ShadowReaperModel
+            <CharacterModel
               clip={commanderClip}
               loop={isLoopingAnimationCategory(commanderClip)}
               playSeq={actionKey}

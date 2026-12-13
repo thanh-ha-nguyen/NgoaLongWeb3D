@@ -8,7 +8,7 @@ import type {
   CharacterClipVariant,
   PublicGlbModelEntry,
 } from '../scene/characterModels.ts'
-import type { CharacterModelStats, CharacterPlaybackState } from '../scene/ShadowReaperModel.tsx'
+import type { CharacterModelStats, CharacterPlaybackState } from '../scene/CharacterModel.tsx'
 
 export interface CharacterShowcaseHUDProps {
   language: Language

@@ -9,12 +9,12 @@ import type { GraphicsQuality } from '../game/settings.ts'
 import type { CharacterAnimationClip, CharacterClipVariant } from './characterModels.ts'
 import { installStudioEnvironment } from './glbLoader.ts'
 import { getLodProfile } from './lod.ts'
-import { ShadowReaperModel } from './ShadowReaperModel.tsx'
+import { CharacterModel } from './CharacterModel.tsx'
 import type {
   CharacterModelStats,
   CharacterPlaybackState,
   CharacterScrubRequest,
-} from './ShadowReaperModel.tsx'
+} from './CharacterModel.tsx'
 
 export interface CharacterShowcaseSceneProps {
   glbPath: string | null
@@ -173,9 +173,9 @@ export function CharacterShowcaseScene({
       {/* Floating Void Embers */}
       <VoidEmbers count={Math.max(8, Math.round(preset.particleCount * 0.45))} />
 
-      {/* Animated Shadow Reaper GLB */}
+      {/* Animated Character GLB */}
       {glbPath ? (
-        <ShadowReaperModel
+        <CharacterModel
           key={glbPath}
           glbPath={glbPath}
           clip={clip}
