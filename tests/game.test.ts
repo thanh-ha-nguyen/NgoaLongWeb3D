@@ -1181,15 +1181,28 @@ test('character animation categories support 3 variants per category with non-re
   assert.equal(pickRandomAnimationClipName(['Idle'], 'Death'), null)
 })
 
-test('showcase model metadata localizes Spectral Warden, auto-cycle excludes Hit/Death with 3s delay, and frame controls omit f suffix', () => {
+test('showcase model metadata resolves dynamically from generated manifest entries, auto-cycle excludes Hit/Death with 3s delay, and frame controls omit f suffix', () => {
   const spectralMeta = resolveShowcaseModelMeta({
     id: 'spectral-warden',
     glbPath: '/models/spectral-warden.glb',
+    nameVi: 'U Linh Giám Quân',
+    nameEn: 'Spectral Warden',
+    titleVi: 'Bộ binh',
+    titleEn: 'Infantry',
   })
   assert.equal(spectralMeta.nameVi, 'U Linh Giám Quân')
   assert.equal(spectralMeta.nameEn, 'Spectral Warden')
   assert.equal(spectralMeta.titleVi, 'Bộ binh')
   assert.equal(spectralMeta.titleEn, 'Infantry')
+
+  const slugFallbackMeta = resolveShowcaseModelMeta({
+    id: 'iron-vanguard',
+    glbPath: '/models/iron-vanguard.glb',
+  })
+  assert.equal(slugFallbackMeta.nameVi, 'Iron Vanguard')
+  assert.equal(slugFallbackMeta.nameEn, 'Iron Vanguard')
+  assert.equal(slugFallbackMeta.titleVi, 'GLB')
+  assert.equal(slugFallbackMeta.titleEn, 'GLB')
 
   assert.equal(SHOWCASE_AUTO_CYCLE_MS, 3000)
   assert.deepEqual(SHOWCASE_AUTO_CYCLE_CLIPS, ['Idle', 'Move', 'Attack', 'Skill'])

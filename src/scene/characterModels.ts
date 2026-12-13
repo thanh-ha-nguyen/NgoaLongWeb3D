@@ -2,7 +2,7 @@ import type { GraphicsQuality } from '../game/settings.ts'
 import type { CombatUnitSnapshot } from '../game/types.ts'
 import { getLodProfile } from './lod.ts'
 
-export type CharacterModelId = 'shadow-reaper' | 'spectral-warden'
+export type CharacterModelId = 'shadow-reaper'
 
 export type CharacterAnimationClip = 'Idle' | 'Move' | 'Attack' | 'Skill' | 'Hit' | 'Death'
 
@@ -116,15 +116,6 @@ export const CHARACTER_MODELS: Record<CharacterModelId, CharacterModelDef> = {
     titleEn: 'Void Crescent Wraith',
     clips: CHARACTER_ANIMATION_CLIPS,
   },
-  'spectral-warden': {
-    id: 'spectral-warden',
-    glbPath: '/models/spectral-warden.glb',
-    nameVi: 'U Linh Giám Quân',
-    nameEn: 'Spectral Warden',
-    titleVi: 'Bộ binh',
-    titleEn: 'Infantry',
-    clips: CHARACTER_ANIMATION_CLIPS,
-  },
 }
 
 const SHADOW_REAPER_GENERAL_IDS = new Set(['shadow-reaper', 'truong-bao', 'truong-giac'])
@@ -165,6 +156,10 @@ export function shouldCastShadowForGlbNode(nodeName: string, quality: GraphicsQu
 export interface PublicGlbModelEntry {
   id: string
   glbPath: string
+  nameVi?: string
+  nameEn?: string
+  titleVi?: string
+  titleEn?: string
 }
 
 export interface ShowcaseModelMeta {
@@ -187,24 +182,14 @@ export function formatModelSlugLabel(id: string): string {
 
 export function resolveShowcaseModelMeta(entry: PublicGlbModelEntry): ShowcaseModelMeta {
   const known = CHARACTER_MODELS[entry.id as CharacterModelId]
-  if (known) {
-    return {
-      id: known.id,
-      glbPath: entry.glbPath,
-      nameVi: known.nameVi,
-      nameEn: known.nameEn,
-      titleVi: known.titleVi,
-      titleEn: known.titleEn,
-    }
-  }
-  const label = formatModelSlugLabel(entry.id)
+  const fallbackName = formatModelSlugLabel(entry.id)
   return {
     id: entry.id,
     glbPath: entry.glbPath,
-    nameVi: label,
-    nameEn: label,
-    titleVi: 'GLB',
-    titleEn: 'GLB',
+    nameVi: entry.nameVi?.trim() || known?.nameVi || fallbackName,
+    nameEn: entry.nameEn?.trim() || known?.nameEn || fallbackName,
+    titleVi: entry.titleVi?.trim() || known?.titleVi || 'GLB',
+    titleEn: entry.titleEn?.trim() || known?.titleEn || 'GLB',
   }
 }
 
