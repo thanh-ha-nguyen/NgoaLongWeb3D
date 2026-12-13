@@ -56,7 +56,7 @@ import type {
   CharacterModelStats,
   CharacterPlaybackState,
   CharacterScrubRequest,
-} from './scene/ShadowReaperModel.tsx'
+} from './scene/CharacterModel.tsx'
 import { pickNextCutsceneStyle, shouldPlayCutscene } from './scene/skillCutscenes.ts'
 import type {
   ActiveCutsceneState,

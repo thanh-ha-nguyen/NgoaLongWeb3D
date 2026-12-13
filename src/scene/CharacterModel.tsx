@@ -32,7 +32,7 @@ export interface CharacterScrubRequest {
   seq: number
 }
 
-export interface ShadowReaperModelProps {
+export interface CharacterModelProps {
   glbPath?: string
   clip?: CharacterAnimationClip
   clipVariant?: CharacterClipVariant
@@ -49,7 +49,7 @@ export interface ShadowReaperModelProps {
   onPlaybackState?: (state: CharacterPlaybackState) => void
 }
 
-export function ShadowReaperModel({
+export function CharacterModel({
   glbPath = '/models/spectral-warden.glb',
   clip = 'Idle',
   clipVariant = 'random',
@@ -64,7 +64,7 @@ export function ShadowReaperModel({
   scale = 1,
   onModelStats,
   onPlaybackState,
-}: ShadowReaperModelProps) {
+}: CharacterModelProps) {
   const [sceneRoot, setSceneRoot] = useState<Object3D | null>(null)
   const sceneRef = useRef<Object3D | null>(null)
   const mixerRef = useRef<AnimationMixer | null>(null)

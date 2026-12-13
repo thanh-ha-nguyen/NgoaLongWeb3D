@@ -15,7 +15,7 @@ import type {
   CharacterModelStats,
   CharacterPlaybackState,
   CharacterScrubRequest,
-} from './ShadowReaperModel.tsx'
+} from './CharacterModel.tsx'
 import type { ActiveCutsceneState } from './skillCutscenes.ts'
 
 const CitadelScene = lazy(() => import('./CitadelScene.tsx'))
