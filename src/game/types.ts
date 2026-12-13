@@ -139,6 +139,7 @@ export interface CampaignEnemyUnit {
   strategyAtk: number
   strategyDef: number
   skill: SkillDef
+  glbPath?: string
   isBoss?: boolean
 }
 
@@ -198,6 +199,7 @@ export interface CombatUnitSnapshot {
   strategyAtk: number
   strategyDef: number
   skill: SkillDef
+  glbPath?: string
   isBoss?: boolean
   stunTurns: number
   defDownTurns: number

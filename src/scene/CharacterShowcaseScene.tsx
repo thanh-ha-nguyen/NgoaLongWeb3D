@@ -6,27 +6,34 @@ import { Object3D } from 'three'
 import type { InstancedMesh, Mesh } from 'three'
 import { GRAPHICS_PRESETS } from '../game/settings.ts'
 import type { GraphicsQuality } from '../game/settings.ts'
-import type { CharacterAnimationClip } from './characterModels.ts'
+import type { CharacterAnimationClip, CharacterClipVariant } from './characterModels.ts'
 import { installStudioEnvironment } from './glbLoader.ts'
 import { getLodProfile } from './lod.ts'
-import { ShadowReaperModel } from './ShadowReaperModel.tsx'
-import type { CharacterModelStats } from './ShadowReaperModel.tsx'
+import { CharacterModel } from './CharacterModel.tsx'
+import type {
+  CharacterModelStats,
+  CharacterPlaybackState,
+  CharacterScrubRequest,
+} from './CharacterModel.tsx'
 
 export interface CharacterShowcaseSceneProps {
   glbPath: string | null
   clip: CharacterAnimationClip
+  clipVariant: CharacterClipVariant
   loop: boolean
   paused: boolean
   playbackSpeed: number
   playSeq: number
+  scrubRequest: CharacterScrubRequest | null
   graphics: GraphicsQuality
   autoRotate: boolean
   resetTrigger: number
   onModelStats?: (stats: CharacterModelStats) => void
+  onPlaybackState?: (state: CharacterPlaybackState) => void
 }
 
-const DEFAULT_SHOWCASE_CAM: [number, number, number] = [0.22, 1.46, 3.85]
-const DEFAULT_SHOWCASE_TARGET: [number, number, number] = [0, 0.94, 0]
+const DEFAULT_SHOWCASE_CAM: [number, number, number] = [0.46, 1.82, 5.75]
+const DEFAULT_SHOWCASE_TARGET: [number, number, number] = [0, 1.42, 0]
 const SCRATCH_EMBER = new Object3D()
 
 function VoidEmbers({ count }: { count: number }) {
@@ -79,14 +86,17 @@ function VoidEmbers({ count }: { count: number }) {
 export function CharacterShowcaseScene({
   glbPath,
   clip,
+  clipVariant,
   loop,
   paused,
   playbackSpeed,
   playSeq,
+  scrubRequest,
   graphics,
   autoRotate,
   resetTrigger,
   onModelStats,
+  onPlaybackState,
 }: CharacterShowcaseSceneProps) {
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
   const runeRingRef = useRef<Mesh>(null)
@@ -163,20 +173,23 @@ export function CharacterShowcaseScene({
       {/* Floating Void Embers */}
       <VoidEmbers count={Math.max(8, Math.round(preset.particleCount * 0.45))} />
 
-      {/* Animated Shadow Reaper GLB */}
+      {/* Animated Character GLB */}
       {glbPath ? (
-        <ShadowReaperModel
+        <CharacterModel
           key={glbPath}
           glbPath={glbPath}
           clip={clip}
+          clipVariant={clipVariant}
           loop={loop}
           paused={paused}
           playbackSpeed={playbackSpeed}
           playSeq={playSeq}
+          scrubRequest={scrubRequest}
           graphics={graphics}
           position={[0, 0.16, 0]}
-          scale={1.28}
+          scale={1.12}
           onModelStats={onModelStats}
+          onPlaybackState={onPlaybackState}
         />
       ) : null}
 
@@ -186,8 +199,8 @@ export function CharacterShowcaseScene({
         enablePan={false}
         autoRotate={autoRotate}
         autoRotateSpeed={1.6}
-        minDistance={1.9}
-        maxDistance={6.2}
+        minDistance={1.35}
+        maxDistance={6.8}
         minPolarAngle={0.4}
         maxPolarAngle={Math.PI / 2.02}
       />

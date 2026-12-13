@@ -3,18 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimationMixer, LoopOnce } from 'three'
 import type { AnimationAction, Object3D } from 'three'
 import type { GraphicsQuality } from '../game/settings.ts'
-import {
-  CHARACTER_MODELS,
-  isLoopingAnimationCategory,
-  pickRandomAnimationClipName,
-} from './characterModels.ts'
-import type { CharacterAnimationClip } from './characterModels.ts'
+import { isLoopingAnimationCategory, pickAnimationClipName } from './characterModels.ts'
+import type { CharacterAnimationClip, CharacterClipVariant } from './characterModels.ts'
+import { resetFlailChainPhysics, updateFlailChainPhysics } from './flailPhysics.ts'
 import {
   advanceAnimationMixer,
   applyLodToGlbRoot,
   cloneGlbSceneWithMaterials,
   disposeClonedGlbScene,
   loadGlbAsset,
+  updateHellfireMaterials,
 } from './glbLoader.ts'
 
 export interface CharacterModelStats {
@@ -23,48 +21,71 @@ export interface CharacterModelStats {
   clipNames: string[]
 }
 
-export interface ShadowReaperModelProps {
-  glbPath?: string
+export interface CharacterPlaybackState {
+  clipName: string
+  time: number
+  duration: number
+}
+
+export interface CharacterScrubRequest {
+  time: number
+  seq: number
+}
+
+export interface CharacterModelProps {
+  glbPath?: string | null
   clip?: CharacterAnimationClip
+  clipVariant?: CharacterClipVariant
   loop?: boolean
   paused?: boolean
   playbackSpeed?: number
   playSeq?: number | string
+  scrubRequest?: CharacterScrubRequest | null
   graphics?: GraphicsQuality
   position?: [number, number, number]
   rotation?: [number, number, number]
   scale?: number
   onModelStats?: (stats: CharacterModelStats) => void
+  onPlaybackState?: (state: CharacterPlaybackState) => void
 }
 
-export function ShadowReaperModel({
-  glbPath = CHARACTER_MODELS['shadow-reaper'].glbPath,
+export function CharacterModel({
+  glbPath = null,
   clip = 'Idle',
+  clipVariant = 'random',
   loop = true,
   paused = false,
   playbackSpeed = 1,
   playSeq = 0,
+  scrubRequest = null,
   graphics = 'high',
   position = [0, 0, 0],
   rotation = [0, 0, 0],
   scale = 1,
   onModelStats,
-}: ShadowReaperModelProps) {
-  const [sceneRoot, setSceneRoot] = useState<Object3D | null>(null)
+  onPlaybackState,
+}: CharacterModelProps) {
+  const [loadedScene, setLoadedScene] = useState<{ path: string; root: Object3D } | null>(null)
+  const sceneRoot = glbPath && loadedScene?.path === glbPath ? loadedScene.root : null
   const sceneRef = useRef<Object3D | null>(null)
   const mixerRef = useRef<AnimationMixer | null>(null)
   const actionsRef = useRef<Map<string, AnimationAction>>(new Map())
   const activeActionRef = useRef<AnimationAction | null>(null)
   const activeClipNameRef = useRef<string | null>(null)
   const clipCategoryRef = useRef<CharacterAnimationClip>(clip)
+  const clipVariantRef = useRef<CharacterClipVariant>(clipVariant)
   const loopRef = useRef<boolean>(loop)
   const clipNamesRef = useRef<string[]>([])
   const onModelStatsRef = useRef(onModelStats)
+  const onPlaybackStateRef = useRef(onPlaybackState)
+  const lastReportedFrameRef = useRef<string>('')
+  const hellfireTimeRef = useRef<number>(0)
 
   useEffect(() => {
     clipCategoryRef.current = clip
+    clipVariantRef.current = clipVariant
     loopRef.current = loop
-  }, [clip, loop])
+  }, [clip, clipVariant, loop])
   const graphicsRef = useRef(graphics)
 
   useEffect(() => {
@@ -72,10 +93,17 @@ export function ShadowReaperModel({
   }, [onModelStats])
 
   useEffect(() => {
+    onPlaybackStateRef.current = onPlaybackState
+  }, [onPlaybackState])
+
+  useEffect(() => {
     graphicsRef.current = graphics
   }, [graphics])
 
   useEffect(() => {
+    if (!glbPath) {
+      return
+    }
     let cancelled = false
 
     loadGlbAsset(glbPath)
@@ -97,7 +125,7 @@ export function ShadowReaperModel({
         actionsRef.current = actions
         clipNamesRef.current = names
         activeActionRef.current = null
-        setSceneRoot(cloned)
+        setLoadedScene({ path: glbPath, root: cloned })
 
         onModelStatsRef.current?.({
           ...lodStats,
@@ -140,8 +168,8 @@ export function ShadowReaperModel({
     if (!mixer || !sceneRoot) return
 
     const chosenName =
-      pickRandomAnimationClipName(clipNamesRef.current, clip, activeClipNameRef.current) ??
-      pickRandomAnimationClipName(clipNamesRef.current, 'Idle', activeClipNameRef.current)
+      pickAnimationClipName(clipNamesRef.current, clip, clipVariant, activeClipNameRef.current) ??
+      pickAnimationClipName(clipNamesRef.current, 'Idle', clipVariant, activeClipNameRef.current)
     const targetAction = chosenName ? (actionsRef.current.get(chosenName) ?? null) : null
     if (!targetAction || !chosenName) return
 
@@ -154,20 +182,58 @@ export function ShadowReaperModel({
     targetAction.enabled = true
     targetAction.setLoop(LoopOnce, 1)
     targetAction.clampWhenFinished = true
-    targetAction.fadeIn(prevAction && prevAction !== targetAction ? 0.14 : 0.04)
+    targetAction.setEffectiveWeight(1)
+    if (prevAction && prevAction !== targetAction) {
+      targetAction.fadeIn(0.14)
+    }
     targetAction.play()
     activeActionRef.current = targetAction
     activeClipNameRef.current = chosenName
 
     // Immediately sample the first pose even if paused
     advanceAnimationMixer(mixer, 0.001, 1)
-  }, [clip, loop, playSeq, sceneRoot])
+    updateHellfireMaterials(sceneRef.current, hellfireTimeRef.current, 0)
+    const duration = targetAction.getClip().duration
+    lastReportedFrameRef.current = `${chosenName}:0`
+    onPlaybackStateRef.current?.({
+      clipName: chosenName,
+      time: targetAction.time,
+      duration,
+    })
+  }, [clip, clipVariant, playSeq, sceneRoot])
+
+  useEffect(() => {
+    const mixer = mixerRef.current
+    const action = activeActionRef.current
+    const clipName = activeClipNameRef.current
+    if (!mixer || !action || !clipName || !scrubRequest) return
+
+    const duration = action.getClip().duration
+    const clamped = Math.max(0, Math.min(duration, scrubRequest.time))
+    action.enabled = true
+    action.paused = false
+    action.time = clamped
+    mixer.update(0)
+    hellfireTimeRef.current = clamped
+    updateHellfireMaterials(sceneRef.current, clamped, 0)
+    resetFlailChainPhysics(sceneRef.current)
+    const frameKey = `${clipName}:${Math.round(clamped * 24)}`
+    lastReportedFrameRef.current = frameKey
+    onPlaybackStateRef.current?.({
+      clipName,
+      time: clamped,
+      duration,
+    })
+  }, [scrubRequest])
 
   useEffect(() => {
     const mixer = mixerRef.current
     if (!mixer) return
 
-    const handleFinished = () => {
+    const handleFinished = (event: { action?: AnimationAction }) => {
+      if (event.action && activeActionRef.current && event.action !== activeActionRef.current) {
+        return
+      }
       const currentCategory = clipCategoryRef.current
       if (currentCategory === 'Death') {
         return
@@ -176,11 +242,18 @@ export function ShadowReaperModel({
       const shouldContinueLooping = isLoopingAnimationCategory(currentCategory) || loopRef.current
       const nextCategory: CharacterAnimationClip = shouldContinueLooping ? currentCategory : 'Idle'
       const nextName =
-        pickRandomAnimationClipName(
+        pickAnimationClipName(
           clipNamesRef.current,
           nextCategory,
+          clipVariantRef.current,
           activeClipNameRef.current,
-        ) ?? pickRandomAnimationClipName(clipNamesRef.current, 'Idle', activeClipNameRef.current)
+        ) ??
+        pickAnimationClipName(
+          clipNamesRef.current,
+          'Idle',
+          clipVariantRef.current,
+          activeClipNameRef.current,
+        )
       const nextAction = nextName ? (actionsRef.current.get(nextName) ?? null) : null
       const current = activeActionRef.current
       if (!nextAction || !nextName) return
@@ -192,7 +265,10 @@ export function ShadowReaperModel({
       nextAction.enabled = true
       nextAction.setLoop(LoopOnce, 1)
       nextAction.clampWhenFinished = true
-      nextAction.fadeIn(current && current !== nextAction ? 0.18 : 0.02)
+      nextAction.setEffectiveWeight(1)
+      if (current && current !== nextAction) {
+        nextAction.fadeIn(0.18)
+      }
       nextAction.play()
       activeActionRef.current = nextAction
       activeClipNameRef.current = nextName
@@ -206,7 +282,26 @@ export function ShadowReaperModel({
 
   useFrame((_, delta) => {
     if (!paused) {
+      const clampedDelta = Math.min(0.1, Math.max(0, delta))
+      const stepDelta = clampedDelta * playbackSpeed
       advanceAnimationMixer(mixerRef.current, delta, playbackSpeed)
+      hellfireTimeRef.current += stepDelta
+      updateHellfireMaterials(sceneRef.current, hellfireTimeRef.current, stepDelta)
+      updateFlailChainPhysics(sceneRef.current, stepDelta)
+      const action = activeActionRef.current
+      const clipName = activeClipNameRef.current
+      if (action && clipName) {
+        const duration = action.getClip().duration
+        const frameKey = `${clipName}:${Math.round(action.time * 24)}`
+        if (frameKey !== lastReportedFrameRef.current) {
+          lastReportedFrameRef.current = frameKey
+          onPlaybackStateRef.current?.({
+            clipName,
+            time: action.time,
+            duration,
+          })
+        }
+      }
     }
   })
 

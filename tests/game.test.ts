@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -47,16 +47,20 @@ import type {
 } from '../src/game/types.ts'
 import {
   CHARACTER_ANIMATION_CLIPS,
-  CHARACTER_MODELS,
+  SHOWCASE_AUTO_CYCLE_CLIPS,
+  SHOWCASE_AUTO_CYCLE_MS,
   SHOWCASE_BATTLE_STAGE_ID,
   classifyGlbNodeLod,
   collectCategoryClipNames,
   isLoopingAnimationCategory,
+  isShowcaseAutoCycleClip,
+  pickNextShowcaseAutoClip,
   pickRandomAnimationClipName,
-  resolveUnitCharacterModel,
+  resolveShowcaseModelMeta,
   shouldCastShadowForGlbNode,
   shouldShowGlbNodeForLod,
 } from '../src/scene/characterModels.ts'
+import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
 import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
   FACTION_CUTSCENE_THEMES,
@@ -1026,63 +1030,78 @@ test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and 
   assert.equal(migratedExisting.tavernTalkCount, 4)
 })
 
-test('public/models/shadow-reaper.glb has valid glTF2 binary header, 4 embedded animations, and LOD nodes', (t) => {
+test('generated public/models/*.glb assets have valid glTF2 binary headers, embedded animations, and LOD nodes', (t) => {
   const testDir = path.dirname(fileURLToPath(import.meta.url))
-  const glbPath = path.resolve(testDir, '..', 'public', 'models', 'shadow-reaper.glb')
-  if (!existsSync(glbPath)) {
-    t.skip('public/models/shadow-reaper.glb is git-ignored and generated in deploy-pages.yml')
+  const modelsDir = path.resolve(testDir, '..', 'public', 'models')
+  const glbFiles = existsSync(modelsDir)
+    ? readdirSync(modelsDir).filter((file) => file.endsWith('.glb'))
+    : []
+  if (glbFiles.length === 0) {
+    t.skip('public/models/*.glb files are git-ignored and generated in deploy-pages.yml')
     return
   }
-  const buf = readFileSync(glbPath)
 
-  assert.ok(buf.byteLength > 10_000, 'GLB file should be non-trivial')
-  assert.ok(buf.byteLength < 900 * 1024, `GLB file ${buf.byteLength} should stay under 900 kB`)
-  assert.equal(buf.toString('ascii', 0, 4), 'glTF')
-  assert.equal(buf.readUInt32LE(4), 2)
-  assert.equal(buf.readUInt32LE(8), buf.byteLength)
+  for (const fileName of glbFiles) {
+    const glbPath = path.resolve(modelsDir, fileName)
+    const buf = readFileSync(glbPath)
 
-  const jsonChunkLength = buf.readUInt32LE(12)
-  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'First GLB chunk must be JSON')
-  const gltfJson = JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLength)) as {
-    nodes: Array<{ name?: string }>
-    images?: unknown[]
-    textures?: unknown[]
-    animations: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>
-  }
+    assert.ok(buf.byteLength > 10_000, `${fileName} should be non-trivial`)
+    assert.ok(
+      buf.byteLength < 5 * 1024 * 1024,
+      `${fileName} (${buf.byteLength} bytes) should stay under 5 MB`,
+    )
+    assert.equal(buf.toString('ascii', 0, 4), 'glTF')
+    assert.equal(buf.readUInt32LE(4), 2)
+    assert.equal(buf.readUInt32LE(8), buf.byteLength)
 
-  assert.ok((gltfJson.images?.length ?? 0) >= 4, 'GLB should embed procedural PNG images')
-  assert.ok((gltfJson.textures?.length ?? 0) >= 4, 'GLB should define procedural PBR/VFX textures')
-
-  const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
-  const availableNames = gltfJson.animations.map((a) => a.name ?? '').filter(Boolean)
-  for (const category of CHARACTER_ANIMATION_CLIPS) {
-    const matchedNames = collectCategoryClipNames(availableNames, category)
-    assert.ok(matchedNames.length > 0, `Missing animation clip(s) for category: ${category}`)
-    for (const clipName of matchedNames) {
-      const clip = animByName.get(clipName)
-      assert.ok(clip, `Missing animation clip: ${clipName}`)
-      assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
-      assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+    const jsonChunkLength = buf.readUInt32LE(12)
+    assert.equal(buf.readUInt32LE(16), 0x4e4f534a, `${fileName} first GLB chunk must be JSON`)
+    const gltfJson = JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLength)) as {
+      nodes: Array<{ name?: string }>
+      images?: unknown[]
+      textures?: unknown[]
+      animations: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>
     }
-  }
 
-  const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
-  assert.ok(
-    nodeNames.some((n) => n.endsWith('_LOD0')),
-    'Expected _LOD0 nodes in GLB',
-  )
-  assert.ok(
-    nodeNames.some((n) => n.endsWith('_LOD1')),
-    'Expected _LOD1 nodes in GLB',
-  )
-  assert.ok(
-    nodeNames.some((n) => n.endsWith('_Core')),
-    'Expected _Core nodes in GLB',
-  )
-  assert.equal(CHARACTER_MODELS['shadow-reaper'].glbPath, '/models/shadow-reaper.glb')
+    assert.ok((gltfJson.images?.length ?? 0) >= 4, `${fileName} should embed procedural PNG images`)
+    assert.ok(
+      (gltfJson.textures?.length ?? 0) >= 4,
+      `${fileName} should define procedural PBR/VFX textures`,
+    )
+
+    const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
+    const availableNames = gltfJson.animations.map((a) => a.name ?? '').filter(Boolean)
+    for (const category of CHARACTER_ANIMATION_CLIPS) {
+      const matchedNames = collectCategoryClipNames(availableNames, category)
+      assert.ok(
+        matchedNames.length > 0,
+        `${fileName} missing animation clip(s) for category: ${category}`,
+      )
+      for (const clipName of matchedNames) {
+        const clip = animByName.get(clipName)
+        assert.ok(clip, `${fileName} missing animation clip: ${clipName}`)
+        assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
+        assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+      }
+    }
+
+    const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
+    assert.ok(
+      nodeNames.some((n) => n.endsWith('_LOD0')),
+      `${fileName} expected _LOD0 nodes in GLB`,
+    )
+    assert.ok(
+      nodeNames.some((n) => n.endsWith('_LOD1')),
+      `${fileName} expected _LOD1 nodes in GLB`,
+    )
+    assert.ok(
+      nodeNames.some((n) => n.endsWith('_Core')),
+      `${fileName} expected _Core nodes in GLB`,
+    )
+  }
 })
 
-test('characterModels LOD classifiers and unit resolver behave deterministically across tiers', () => {
+test('characterModels LOD classifiers behave deterministically across tiers', () => {
   assert.equal(classifyGlbNodeLod('BladeOuterLeft_Core'), 'core')
   assert.equal(classifyGlbNodeLod('CyanEyeLeft_LOD1'), 'lod1')
   assert.equal(classifyGlbNodeLod('SmokeWisp1Left_LOD0'), 'lod0')
@@ -1099,19 +1118,9 @@ test('characterModels LOD classifiers and unit resolver behave deterministically
   assert.equal(shouldCastShadowForGlbNode('SlashArc_Core', 'high'), false)
   assert.equal(shouldCastShadowForGlbNode('AuraRay_Left0_LOD1', 'high'), false)
   assert.equal(shouldCastShadowForGlbNode('GroundShadow_Disc_LOD1', 'high'), false)
-
-  assert.equal(
-    resolveUnitCharacterModel({ generalId: 'shadow-reaper', isBoss: true }),
-    'shadow-reaper',
-  )
-  assert.equal(
-    resolveUnitCharacterModel({ generalId: 'truong-giac', isBoss: false }),
-    'shadow-reaper',
-  )
-  assert.equal(resolveUnitCharacterModel({ generalId: 'quan-binh', isBoss: false }), null)
 })
 
-test('resolveShowcaseBattle produces deterministic BattleResult with Shadow Reaper boss and zero rewards', () => {
+test('resolveShowcaseBattle produces deterministic BattleResult with generic or provided showcase boss and zero rewards', () => {
   const state = createInitialState()
   const simA = resolveShowcaseBattle(state, 42)
   const simB = resolveShowcaseBattle(state, 42)
@@ -1123,10 +1132,26 @@ test('resolveShowcaseBattle produces deterministic BattleResult with Shadow Reap
   assert.equal(simA.rewards.merit, 0)
   assert.equal(simA.rewards.exp, 0)
 
-  const bossUnit = simA.initialUnits.find((u) => u.generalId === 'shadow-reaper')
-  assert.ok(bossUnit)
-  assert.equal(bossUnit.isBoss, true)
-  assert.equal(bossUnit.side, 'enemy')
+  const fallbackBoss = simA.initialUnits.find((u) => u.isBoss === true)
+  assert.ok(fallbackBoss)
+  assert.equal(fallbackBoss.side, 'enemy')
+  assert.equal(fallbackBoss.generalId, 'showcase-boss')
+  assert.equal(fallbackBoss.glbPath, undefined)
+
+  const customSim = resolveShowcaseBattle(state, 42, {
+    id: 'sample-hero',
+    glbPath: '/models/sample-hero.glb',
+    nameVi: 'Tướng Mẫu',
+    nameEn: 'Sample Hero',
+    titleVi: 'Bộ binh',
+    titleEn: 'Infantry',
+  })
+  const customBoss = customSim.initialUnits.find((u) => u.isBoss === true)
+  assert.ok(customBoss)
+  assert.equal(customBoss.generalId, 'sample-hero')
+  assert.equal(customBoss.glbPath, '/models/sample-hero.glb')
+  assert.equal(customBoss.nameVi, 'Tướng Mẫu')
+  assert.equal(customBoss.nameEn, 'Sample Hero')
 })
 
 test('character animation categories support 3 variants per category with non-repeating random selection', () => {
@@ -1173,4 +1198,201 @@ test('character animation categories support 3 variants per category with non-re
     'Idle',
   )
   assert.equal(pickRandomAnimationClipName(['Idle'], 'Death'), null)
+})
+
+test('showcase model metadata resolves dynamically from generated manifest entries, auto-cycle excludes Hit/Death with 3s delay, and frame controls omit f suffix', () => {
+  const localizedMeta = resolveShowcaseModelMeta({
+    id: 'sample-hero',
+    glbPath: '/models/sample-hero.glb',
+    nameVi: 'Anh Hùng Mẫu',
+    nameEn: 'Sample Hero',
+    titleVi: 'Bộ binh',
+    titleEn: 'Infantry',
+  })
+  assert.equal(localizedMeta.nameVi, 'Anh Hùng Mẫu')
+  assert.equal(localizedMeta.nameEn, 'Sample Hero')
+  assert.equal(localizedMeta.titleVi, 'Bộ binh')
+  assert.equal(localizedMeta.titleEn, 'Infantry')
+
+  const slugFallbackMeta = resolveShowcaseModelMeta({
+    id: 'iron-vanguard',
+    glbPath: '/models/iron-vanguard.glb',
+  })
+  assert.equal(slugFallbackMeta.nameVi, 'Iron Vanguard')
+  assert.equal(slugFallbackMeta.nameEn, 'Iron Vanguard')
+  assert.equal(slugFallbackMeta.titleVi, 'GLB')
+  assert.equal(slugFallbackMeta.titleEn, 'GLB')
+
+  assert.equal(SHOWCASE_AUTO_CYCLE_MS, 3000)
+  assert.deepEqual(SHOWCASE_AUTO_CYCLE_CLIPS, ['Idle', 'Move', 'Attack', 'Skill'])
+  assert.equal(isShowcaseAutoCycleClip('Idle'), true)
+  assert.equal(isShowcaseAutoCycleClip('Move'), true)
+  assert.equal(isShowcaseAutoCycleClip('Attack'), true)
+  assert.equal(isShowcaseAutoCycleClip('Skill'), true)
+  assert.equal(isShowcaseAutoCycleClip('Hit'), false)
+  assert.equal(isShowcaseAutoCycleClip('Death'), false)
+
+  for (const current of CHARACTER_ANIMATION_CLIPS) {
+    for (const roll of [0, 0.34, 0.67, 0.99]) {
+      const next = pickNextShowcaseAutoClip(current, () => roll)
+      assert.ok(SHOWCASE_AUTO_CYCLE_CLIPS.includes(next))
+      assert.notEqual(next, 'Hit')
+      assert.notEqual(next, 'Death')
+      if (isShowcaseAutoCycleClip(current)) {
+        assert.notEqual(next, current)
+      }
+    }
+  }
+
+  for (const lang of ['vi', 'en'] as const) {
+    const sc = getCopy(lang).showcase
+    assert.equal(sc.prevFrameBtn, '◀ 1')
+    assert.equal(sc.nextFrameBtn, '1 ▶')
+    assert.equal(sc.frameStatus('Attack_1', 12, 46), 'Attack_1 · 12/46')
+    assert.equal(sc.frameStatus('', 0, 24), '0/24')
+    assert.ok(!sc.prevFrameBtn.includes('f'))
+    assert.ok(!sc.nextFrameBtn.includes('f'))
+    assert.ok(!sc.frameStatus('Idle_1', 5, 48).includes('f'))
+  }
+})
+
+test('flail Verlet physics obeys gravity, link length conservation, inertia, floor collision, and torso clearance', () => {
+  const lengths = [0.165, 0.151, 0.19] as const
+  const baseParams = {
+    lengths,
+    scale: 1,
+    floorY: 0,
+    bodyCenterX: 0,
+    bodyCenterZ: 0,
+    bodyMinY: 0.18,
+    bodyMaxY: 1.65,
+    bodyRadius: 0.31,
+    handleDir: { x: -1, y: 0, z: 0 },
+  }
+
+  // 1. Released horizontally at y=1.2, gravity swings the heavy ball downward while preserving link lengths
+  const state = createFlailVerletState(
+    { x: -0.65, y: 1.2, z: 0 },
+    { x: -0.65 - lengths[0], y: 1.2, z: 0 },
+    { x: -0.65 - lengths[0] - lengths[1], y: 1.2, z: 0 },
+    { x: -0.65 - lengths[0] - lengths[1] - lengths[2], y: 1.2, z: 0 },
+  )
+
+  for (let i = 0; i < 180; i++) {
+    stepFlailVerletChain(state, { x: -0.65, y: 1.2, z: 0 }, 1 / 60, baseParams)
+  }
+
+  assert.ok(state.pos[1].y < state.pos[0].y, 'Chain_1 should hang below anchor under gravity')
+  assert.ok(state.pos[2].y < state.pos[1].y, 'Chain_2 should hang below Chain_1 under gravity')
+  assert.ok(state.pos[3].y < state.pos[2].y, 'FlailHead should hang below Chain_2 under gravity')
+
+  for (let i = 0; i < 3; i++) {
+    const a = state.pos[i]
+    const b = state.pos[i + 1]
+    const dist = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
+    assert.ok(
+      Math.abs(dist - lengths[i]) < 0.004,
+      `Link ${i} length should stay conserved (${dist.toFixed(4)} vs ${lengths[i]})`,
+    )
+  }
+
+  // 2. Rapid forward acceleration (+Z) makes heavy ball lag behind anchor (inertial trail)
+  const swingState = createFlailVerletState(
+    { x: -0.7, y: 1.1, z: 0 },
+    { x: -0.7, y: 1.1 - lengths[0], z: 0 },
+    { x: -0.7, y: 1.1 - lengths[0] - lengths[1], z: 0 },
+    { x: -0.7, y: 1.1 - lengths[0] - lengths[1] - lengths[2], z: 0 },
+  )
+  for (let i = 1; i <= 10; i++) {
+    stepFlailVerletChain(swingState, { x: -0.7, y: 1.1, z: i * 0.08 }, 1 / 60, baseParams)
+  }
+  assert.ok(
+    swingState.pos[3].z < swingState.pos[0].z - 0.12,
+    'Heavy flail ball should trail behind rapidly accelerating handle',
+  )
+
+  // 3. Low drop near ground never penetrates floorY + ball clearance
+  const dropState = createFlailVerletState(
+    { x: -0.7, y: 0.28, z: 0.2 },
+    { x: -0.7, y: 0.2, z: 0.2 },
+    { x: -0.7, y: 0.1, z: 0.2 },
+    { x: -0.7, y: 0.02, z: 0.2 },
+  )
+  for (let i = 0; i < 60; i++) {
+    stepFlailVerletChain(dropState, { x: -0.7, y: 0.22, z: 0.2 }, 1 / 60, baseParams)
+  }
+  assert.ok(dropState.pos[3].y >= 0.14, 'Flail ball must never sink beneath ground pedestal')
+
+  // 4. Body capsule collision keeps flail ball outside armored torso cylinder
+  const bodyState = createFlailVerletState(
+    { x: -0.45, y: 1.1, z: 0 },
+    { x: -0.25, y: 1.0, z: 0 },
+    { x: -0.1, y: 0.9, z: 0 },
+    { x: 0.0, y: 0.85, z: 0 },
+  )
+  stepFlailVerletChain(bodyState, { x: -0.45, y: 1.1, z: 0 }, 1 / 60, baseParams)
+  const radialDist = Math.hypot(bodyState.pos[3].x, bodyState.pos[3].z)
+  assert.ok(
+    radialDist >= baseParams.bodyRadius,
+    `Flail ball should stay clear of torso capsule (r=${radialDist.toFixed(3)})`,
+  )
+
+  // 5. Active arm thrust flings the flail far outward, then heavy weight damps it back in 1-2 slowing swings
+  const heavyState = createFlailVerletState(
+    { x: -0.7, y: 1.2, z: 0 },
+    { x: -0.7, y: 1.2 - lengths[0], z: 0 },
+    { x: -0.7, y: 1.2 - lengths[0] - lengths[1], z: 0 },
+    { x: -0.7, y: 1.2 - lengths[0] - lengths[1] - lengths[2], z: 0 },
+  )
+  let peakForwardFling = 0
+  let peakReverseSwing = 0
+  let peakSecondForward = 0
+  let swingSignFlips = 0
+  let prevSign = 0
+  for (let i = 1; i <= 120; i++) {
+    // Realistic 12-frame forward arm swing arc, then handle brakes and holds steady
+    const t = Math.min(1, i / 12)
+    const anchorZ = 0.85 * (1 - (1 - t) * (1 - t))
+    const anchorY = 1.2 + 0.18 * Math.sin(t * Math.PI)
+    stepFlailVerletChain(heavyState, { x: -0.7, y: anchorY, z: anchorZ }, 1 / 60, baseParams)
+
+    if (i > 14) {
+      const dz = heavyState.pos[3].z - heavyState.pos[0].z
+      if (dz > peakForwardFling && peakReverseSwing === 0) peakForwardFling = dz
+      if (peakForwardFling > 0.25 && -dz > peakReverseSwing) {
+        peakReverseSwing = -dz
+      }
+      if (peakReverseSwing > 0.08 && dz > peakSecondForward) {
+        peakSecondForward = dz
+      }
+      if (Math.abs(dz) > 0.03) {
+        const sign = dz > 0 ? 1 : -1
+        if (prevSign !== 0 && sign !== prevSign) {
+          swingSignFlips += 1
+        }
+        prevSign = sign
+      }
+    }
+  }
+  assert.ok(
+    peakForwardFling >= 0.44,
+    `Flail must fling far outward when the arm thrusts forward (got +${peakForwardFling.toFixed(3)}m)`,
+  )
+  assert.ok(
+    peakReverseSwing >= 0.2 && peakReverseSwing < peakForwardFling * 0.8,
+    `First return swing should be shorter/slower than initial fling (reverse=${peakReverseSwing.toFixed(3)}m vs fling=${peakForwardFling.toFixed(3)}m)`,
+  )
+  assert.ok(
+    peakSecondForward <= peakReverseSwing * 0.4,
+    `Second swing should decay rapidly under heavy weight (second=${peakSecondForward.toFixed(3)}m vs reverse=${peakReverseSwing.toFixed(3)}m)`,
+  )
+  assert.ok(
+    swingSignFlips >= 1 && swingSignFlips <= 2,
+    `Heavy flail should swing back 1-2 times after initial fling (got ${swingSignFlips})`,
+  )
+  assert.ok(
+    Math.abs(heavyState.pos[3].z - heavyState.pos[0].z) < 0.025 &&
+      heavyState.pos[3].y < heavyState.pos[0].y - 0.49,
+    'Flail ball should settle dead vertical beneath the handle after 1-2 progressively slower swings',
+  )
 })

@@ -5,11 +5,11 @@ import type { Group, Mesh } from 'three'
 import { getCopy, pickLocalized } from '../game/i18n.ts'
 import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { CombatUnitSnapshot, TroopClass } from '../game/types.ts'
-import { isLoopingAnimationCategory, resolveUnitCharacterModel } from './characterModels.ts'
+import { isLoopingAnimationCategory } from './characterModels.ts'
 import type { CharacterAnimationClip } from './characterModels.ts'
 import { computeLodFlankerCount, getLodProfile } from './lod.ts'
 import type { LodProfile } from './lod.ts'
-import { ShadowReaperModel } from './ShadowReaperModel.tsx'
+import { CharacterModel } from './CharacterModel.tsx'
 
 export interface ActivePopup {
   text: string
@@ -245,7 +245,6 @@ export function TroopSquad3D({
 }: TroopSquad3DProps) {
   const copy = getCopy(language)
   const lod = getLodProfile(graphics)
-  const characterModelId = resolveUnitCharacterModel(unit)
   const isAlive = unit.troops > 0
   const commanderClip: CharacterAnimationClip = !isAlive
     ? 'Death'
@@ -373,8 +372,9 @@ export function TroopSquad3D({
           )}
 
           {/* Lead Commander */}
-          {characterModelId === 'shadow-reaper' ? (
-            <ShadowReaperModel
+          {unit.glbPath ? (
+            <CharacterModel
+              glbPath={unit.glbPath}
               clip={commanderClip}
               loop={isLoopingAnimationCategory(commanderClip)}
               playSeq={actionKey}

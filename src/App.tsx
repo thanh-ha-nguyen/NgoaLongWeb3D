@@ -41,9 +41,23 @@ import type {
   GameAction,
 } from './game/types.ts'
 import type { UpgradePulse } from './scene/CitadelAmbience.tsx'
-import { SHOWCASE_BATTLE_STAGE_ID } from './scene/characterModels.ts'
-import type { CharacterAnimationClip, PublicGlbModelEntry } from './scene/characterModels.ts'
-import type { CharacterModelStats } from './scene/ShadowReaperModel.tsx'
+import {
+  SHOWCASE_AUTO_CYCLE_MS,
+  SHOWCASE_BATTLE_STAGE_ID,
+  isShowcaseAutoCycleClip,
+  pickNextShowcaseAutoClip,
+  resolveShowcaseModelMeta,
+} from './scene/characterModels.ts'
+import type {
+  CharacterAnimationClip,
+  CharacterClipVariant,
+  PublicGlbModelEntry,
+} from './scene/characterModels.ts'
+import type {
+  CharacterModelStats,
+  CharacterPlaybackState,
+  CharacterScrubRequest,
+} from './scene/CharacterModel.tsx'
 import { pickNextCutsceneStyle, shouldPlayCutscene } from './scene/skillCutscenes.ts'
 import type {
   ActiveCutsceneState,
@@ -121,11 +135,22 @@ export default function App() {
   const [availableModels, setAvailableModels] = useState<PublicGlbModelEntry[]>([])
   const [selectedModelId, setSelectedModelId] = useState<string>('')
   const [showcaseClip, setShowcaseClip] = useState<CharacterAnimationClip>('Idle')
+  const [showcaseRandomClips, setShowcaseRandomClips] = useState(false)
+  const [showcaseClipVariant, setShowcaseClipVariant] = useState<CharacterClipVariant>('random')
   const [showcaseLoop, setShowcaseLoop] = useState(true)
   const [showcasePaused, setShowcasePaused] = useState(false)
   const [showcaseSpeed, setShowcaseSpeed] = useState<number>(1)
   const [showcasePlaySeq, setShowcasePlaySeq] = useState(0)
+  const [showcaseScrubRequest, setShowcaseScrubRequest] = useState<CharacterScrubRequest | null>(
+    null,
+  )
+  const [showcasePlaybackState, setShowcasePlaybackState] = useState<CharacterPlaybackState>({
+    clipName: '',
+    time: 0,
+    duration: 1,
+  })
   const [showcaseAutoRotate, setShowcaseAutoRotate] = useState(false)
+  const [showcaseHudHidden, setShowcaseHudHidden] = useState(false)
   const [showcaseResetTrigger, setShowcaseResetTrigger] = useState(0)
   const [showcaseStats, setShowcaseStats] = useState<CharacterModelStats>({
     visibleMeshes: 0,
@@ -390,6 +415,39 @@ export default function App() {
   }, [activeBattle, battlePhase, currentBattleEvent, eventIndex, triggerImpactFeedback])
 
   useEffect(() => {
+    if (!showcaseOpen || activeBattle || !showcaseRandomClips || showcasePaused) return
+    const timer = window.setInterval(() => {
+      setShowcaseClip((prev) => pickNextShowcaseAutoClip(prev))
+      setShowcasePlaySeq((prev) => prev + 1)
+    }, SHOWCASE_AUTO_CYCLE_MS)
+    return () => window.clearInterval(timer)
+  }, [activeBattle, showcaseOpen, showcasePaused, showcaseRandomClips])
+
+  useEffect(() => {
+    if (!showcaseOpen || activeBattle) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return
+      }
+      if (event.key === 'h' || event.key === 'H') {
+        event.preventDefault()
+        soundEngine.playUiClick()
+        setShowcaseHudHidden((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showcaseOpen, activeBattle])
+
+  useEffect(() => {
     if (!activeCutscene) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.code === 'Space') {
@@ -530,10 +588,12 @@ export default function App() {
     soundEngine.unlock()
     soundEngine.playUiClick()
     const seed = Date.now() & 0xfffffff
-    const result = resolveShowcaseBattle(state, seed)
+    const modelMeta = selectedShowcaseModel ? resolveShowcaseModelMeta(selectedShowcaseModel) : null
+    const result = resolveShowcaseBattle(state, seed, modelMeta)
     appliedBattleRef.current = null
     lastCutsceneStyleRef.current = null
     setShowcaseOpen(false)
+    setShowcaseHudHidden(false)
     setCampaignOpen(false)
     setSettingsOpen(false)
     setOpenBuilding(null)
@@ -542,7 +602,7 @@ export default function App() {
     setEventIndex(-1)
     setBattlePhase('idle')
     setCutsceneStyle(null)
-  }, [state])
+  }, [selectedShowcaseModel, state])
 
   const handleChangeShowcaseGraphics = useCallback((quality: GraphicsQuality) => {
     soundEngine.playUiClick()
@@ -619,13 +679,16 @@ export default function App() {
             showcaseOpen={showcaseOpen}
             showcaseGlbPath={selectedShowcaseModel?.glbPath ?? null}
             showcaseClip={showcaseClip}
-            showcaseLoop={showcaseLoop}
+            showcaseClipVariant={showcaseClipVariant}
+            showcaseLoop={showcaseRandomClips ? false : showcaseLoop}
             showcasePaused={showcasePaused}
             showcaseSpeed={showcaseSpeed}
             showcasePlaySeq={showcasePlaySeq}
+            showcaseScrubRequest={showcaseScrubRequest}
             showcaseAutoRotate={showcaseAutoRotate}
             showcaseResetTrigger={showcaseResetTrigger}
             onShowcaseModelStats={setShowcaseStats}
+            onShowcasePlaybackState={setShowcasePlaybackState}
           />
         </Suspense>
       </div>
@@ -667,11 +730,15 @@ export default function App() {
             availableModels={availableModels}
             selectedModelId={selectedShowcaseModel?.id ?? ''}
             clip={showcaseClip}
+            randomClips={showcaseRandomClips}
+            clipVariant={showcaseClipVariant}
             loop={showcaseLoop}
             paused={showcasePaused}
             playbackSpeed={showcaseSpeed}
             autoRotate={showcaseAutoRotate}
+            hudHidden={showcaseHudHidden}
             modelStats={showcaseStats}
+            playbackState={showcasePlaybackState}
             onSelectModel={(nextId) => {
               soundEngine.playUiClick()
               setSelectedModelId(nextId)
@@ -679,7 +746,25 @@ export default function App() {
             }}
             onSelectClip={(nextClip) => {
               soundEngine.playUiClick()
+              setShowcaseRandomClips(false)
               setShowcaseClip(nextClip)
+              setShowcasePaused(false)
+              setShowcasePlaySeq((prev) => prev + 1)
+            }}
+            onSelectRandomClips={() => {
+              soundEngine.playUiClick()
+              setShowcaseRandomClips(true)
+              setShowcasePaused(false)
+              setShowcaseClip((prev) =>
+                isShowcaseAutoCycleClip(prev)
+                  ? pickNextShowcaseAutoClip(prev)
+                  : pickNextShowcaseAutoClip(null),
+              )
+              setShowcasePlaySeq((prev) => prev + 1)
+            }}
+            onSelectClipVariant={(nextVariant) => {
+              soundEngine.playUiClick()
+              setShowcaseClipVariant(nextVariant)
               setShowcasePaused(false)
               setShowcasePlaySeq((prev) => prev + 1)
             }}
@@ -698,6 +783,16 @@ export default function App() {
                 return SHOWCASE_SPEED_CYCLE[(idx + 1) % SHOWCASE_SPEED_CYCLE.length]
               })
             }}
+            onScrubFrame={(frame, totalFrames) => {
+              soundEngine.playUiClick()
+              const duration = showcasePlaybackState.duration || 1
+              const targetTime = totalFrames > 0 ? (frame / totalFrames) * duration : 0
+              setShowcasePaused(true)
+              setShowcaseScrubRequest((prev) => ({
+                time: targetTime,
+                seq: (prev?.seq ?? 0) + 1,
+              }))
+            }}
             onChangeGraphics={handleChangeShowcaseGraphics}
             onToggleAutoRotate={() => {
               soundEngine.playUiClick()
@@ -707,10 +802,16 @@ export default function App() {
               soundEngine.playUiClick()
               setShowcaseResetTrigger((prev) => prev + 1)
             }}
+            onToggleHudHidden={() => {
+              soundEngine.playUiClick()
+              setShowcaseHudHidden((prev) => !prev)
+            }}
             onLaunchBattleDemo={handleStartShowcaseBattle}
             onClose={() => {
               soundEngine.playUiClick()
               setShowcaseOpen(false)
+              setShowcaseHudHidden(false)
+              setShowcaseRandomClips(false)
               setResetTrigger((prev) => prev + 1)
             }}
           />

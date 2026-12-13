@@ -1,22 +1,13 @@
 import type { GraphicsQuality } from '../game/settings.ts'
-import type { CombatUnitSnapshot } from '../game/types.ts'
 import { getLodProfile } from './lod.ts'
 
-export type CharacterModelId = 'shadow-reaper'
+export type CharacterModelId = string
 
 export type CharacterAnimationClip = 'Idle' | 'Move' | 'Attack' | 'Skill' | 'Hit' | 'Death'
 
-export type GlbNodeLodTier = 'core' | 'lod1' | 'lod0'
+export type CharacterClipVariant = 'random' | 1 | 2 | 3
 
-export interface CharacterModelDef {
-  id: CharacterModelId
-  glbPath: string
-  nameVi: string
-  nameEn: string
-  titleVi: string
-  titleEn: string
-  clips: ReadonlyArray<CharacterAnimationClip>
-}
+export type GlbNodeLodTier = 'core' | 'lod1' | 'lod0'
 
 export const CHARACTER_ANIMATION_CLIPS: ReadonlyArray<CharacterAnimationClip> = [
   'Idle',
@@ -61,21 +52,49 @@ export function pickRandomAnimationClipName(
   return pool[idx] ?? candidates[0] ?? null
 }
 
-export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-shadow-reaper'
-
-export const CHARACTER_MODELS: Record<CharacterModelId, CharacterModelDef> = {
-  'shadow-reaper': {
-    id: 'shadow-reaper',
-    glbPath: '/models/shadow-reaper.glb',
-    nameVi: 'U Minh Ảnh Sát',
-    nameEn: 'Shadow Reaper',
-    titleVi: 'Hư Không Nguyệt Trảm',
-    titleEn: 'Void Crescent Wraith',
-    clips: CHARACTER_ANIMATION_CLIPS,
-  },
+export function pickAnimationClipName(
+  availableClipNames: ReadonlyArray<string>,
+  category: CharacterAnimationClip,
+  variant: CharacterClipVariant = 'random',
+  lastPlayedName: string | null = null,
+  rng: () => number = Math.random,
+): string | null {
+  if (variant !== 'random') {
+    const exact = `${category}_${variant}`
+    if (availableClipNames.includes(exact)) {
+      return exact
+    }
+  }
+  return pickRandomAnimationClipName(availableClipNames, category, lastPlayedName, rng)
 }
 
-const SHADOW_REAPER_GENERAL_IDS = new Set(['shadow-reaper', 'truong-bao', 'truong-giac'])
+export const SHOWCASE_AUTO_CYCLE_MS = 3000
+
+export const SHOWCASE_AUTO_CYCLE_CLIPS: ReadonlyArray<CharacterAnimationClip> = [
+  'Idle',
+  'Move',
+  'Attack',
+  'Skill',
+]
+
+export function isShowcaseAutoCycleClip(clip: CharacterAnimationClip): boolean {
+  return SHOWCASE_AUTO_CYCLE_CLIPS.includes(clip)
+}
+
+export function pickNextShowcaseAutoClip(
+  currentClip: CharacterAnimationClip | null = null,
+  rng: () => number = Math.random,
+): CharacterAnimationClip {
+  const pool =
+    currentClip && SHOWCASE_AUTO_CYCLE_CLIPS.includes(currentClip)
+      ? SHOWCASE_AUTO_CYCLE_CLIPS.filter((c) => c !== currentClip)
+      : SHOWCASE_AUTO_CYCLE_CLIPS
+  const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length))
+  return pool[idx] ?? 'Idle'
+}
+
+export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-battle'
+
 const NON_SHADOW_CASTING_PREFIXES = [
   'SlashArc',
   'AuraRay',
@@ -83,6 +102,7 @@ const NON_SHADOW_CASTING_PREFIXES = [
   'SmokeWisp',
   'CloakAsh',
   'CyanEye',
+  'MouthFire',
 ]
 
 export function classifyGlbNodeLod(nodeName: string): GlbNodeLodTier {
@@ -112,6 +132,10 @@ export function shouldCastShadowForGlbNode(nodeName: string, quality: GraphicsQu
 export interface PublicGlbModelEntry {
   id: string
   glbPath: string
+  nameVi?: string
+  nameEn?: string
+  titleVi?: string
+  titleEn?: string
 }
 
 export interface ShowcaseModelMeta {
@@ -133,33 +157,13 @@ export function formatModelSlugLabel(id: string): string {
 }
 
 export function resolveShowcaseModelMeta(entry: PublicGlbModelEntry): ShowcaseModelMeta {
-  const known = CHARACTER_MODELS[entry.id as CharacterModelId]
-  if (known) {
-    return {
-      id: known.id,
-      glbPath: entry.glbPath,
-      nameVi: known.nameVi,
-      nameEn: known.nameEn,
-      titleVi: known.titleVi,
-      titleEn: known.titleEn,
-    }
-  }
-  const label = formatModelSlugLabel(entry.id)
+  const fallbackName = formatModelSlugLabel(entry.id)
   return {
     id: entry.id,
     glbPath: entry.glbPath,
-    nameVi: label,
-    nameEn: label,
-    titleVi: 'GLB',
-    titleEn: 'GLB',
+    nameVi: entry.nameVi?.trim() || fallbackName,
+    nameEn: entry.nameEn?.trim() || fallbackName,
+    titleVi: entry.titleVi?.trim() || 'GLB',
+    titleEn: entry.titleEn?.trim() || 'GLB',
   }
-}
-
-export function resolveUnitCharacterModel(
-  unit: Pick<CombatUnitSnapshot, 'generalId' | 'isBoss'>,
-): CharacterModelId | null {
-  if (unit.isBoss === true || SHADOW_REAPER_GENERAL_IDS.has(unit.generalId)) {
-    return 'shadow-reaper'
-  }
-  return null
 }
