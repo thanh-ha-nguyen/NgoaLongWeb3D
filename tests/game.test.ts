@@ -1188,8 +1188,8 @@ test('showcase model metadata localizes Spectral Warden, auto-cycle excludes Hit
   })
   assert.equal(spectralMeta.nameVi, 'U Linh Giám Quân')
   assert.equal(spectralMeta.nameEn, 'Spectral Warden')
-  assert.equal(spectralMeta.titleVi, 'Trọng Bộ Binh U Hỏa')
-  assert.equal(spectralMeta.titleEn, 'Hellfire Heavy Infantry')
+  assert.equal(spectralMeta.titleVi, 'Bộ binh')
+  assert.equal(spectralMeta.titleEn, 'Infantry')
 
   assert.equal(SHOWCASE_AUTO_CYCLE_MS, 3000)
   assert.deepEqual(SHOWCASE_AUTO_CYCLE_CLIPS, ['Idle', 'Move', 'Attack', 'Skill'])

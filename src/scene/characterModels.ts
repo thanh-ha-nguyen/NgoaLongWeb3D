@@ -121,8 +121,8 @@ export const CHARACTER_MODELS: Record<CharacterModelId, CharacterModelDef> = {
     glbPath: '/models/spectral-warden.glb',
     nameVi: 'U Linh Giám Quân',
     nameEn: 'Spectral Warden',
-    titleVi: 'Trọng Bộ Binh U Hỏa',
-    titleEn: 'Hellfire Heavy Infantry',
+    titleVi: 'Bộ binh',
+    titleEn: 'Infantry',
     clips: CHARACTER_ANIMATION_CLIPS,
   },
 }
