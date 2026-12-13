@@ -341,12 +341,18 @@ export interface UiCopy {
     noModelsAvailable: string
     controlsAria: string
     clipsAria: string
+    variantAria: string
     playbackAria: string
+    frameAria: string
     lodAria: string
     cameraAria: string
     kicker: string
     meshStats: (visible: number, total: number, clips: number) => string
     clipsLabel: string
+    clipRandom: string
+    clipRandomTip: string
+    variantLabel: string
+    variantRandom: string
     clipLabels: Record<CharacterAnimationClip, string>
     playbackLabel: string
     playBtn: string
@@ -354,11 +360,19 @@ export interface UiCopy {
     loopOn: string
     loopOff: string
     speedLabel: (speed: number) => string
+    frameLabel: string
+    prevFrameBtn: string
+    nextFrameBtn: string
+    frameScrubAria: string
+    frameStatus: (clipName: string, frame: number, totalFrames: number) => string
     lodLabel: string
     cameraLabel: string
     autoRotateOn: string
     autoRotateOff: string
     resetCameraBtn: string
+    hideHudBtn: string
+    showHudBtn: string
+    toggleHudAria: string
     battleDemoBtn: string
     backToCitadelBtn: string
   }
@@ -720,12 +734,18 @@ export const UI_COPY: Record<Language, UiCopy> = {
       noModelsAvailable: 'Chưa có tệp GLB trong public/models',
       controlsAria: 'Bảng điều khiển hoạt ảnh và chi tiết 3D',
       clipsAria: 'Chọn hoạt ảnh nhân vật',
+      variantAria: 'Chọn biến thể hoạt ảnh',
       playbackAria: 'Điều khiển phát hoạt ảnh',
+      frameAria: 'Kiểm tra từng khung hình hoạt ảnh',
       lodAria: 'Chọn mức chi tiết LOD',
       cameraAria: 'Điều khiển góc nhìn 3D',
       kicker: 'TRƯNG BÀY MÔ HÌNH GLB 3D',
       meshStats: (visible, total, clips) => `${visible}/${total} lưới · ${clips} hoạt ảnh`,
       clipsLabel: 'Hoạt Ảnh',
+      clipRandom: 'Ngẫu nhiên',
+      clipRandomTip: 'Đổi ngẫu nhiên hoạt ảnh mỗi 3 giây (trừ Trúng Đòn & Tử Trận)',
+      variantLabel: 'Biến Thể',
+      variantRandom: 'Ngẫu nhiên',
       clipLabels: {
         Idle: 'Đứng Chờ',
         Move: 'Di Chuyển',
@@ -740,11 +760,20 @@ export const UI_COPY: Record<Language, UiCopy> = {
       loopOn: 'Lặp: Bật',
       loopOff: 'Lặp: Tắt',
       speedLabel: (speed) => `Tốc độ: ${speed}×`,
+      frameLabel: 'Khung Hình (24 fps)',
+      prevFrameBtn: '◀ 1',
+      nextFrameBtn: '1 ▶',
+      frameScrubAria: 'Thanh trượt chọn từng khung hình hoạt ảnh',
+      frameStatus: (clipName, frame, totalFrames) =>
+        clipName ? `${clipName} · ${frame}/${totalFrames}` : `${frame}/${totalFrames}`,
       lodLabel: 'Mức LOD',
       cameraLabel: 'Góc Nhìn',
       autoRotateOn: 'Xoay: Bật',
       autoRotateOff: 'Xoay: Tắt',
       resetCameraBtn: 'Góc Gốc',
+      hideHudBtn: 'Ẩn HUD (H)',
+      showHudBtn: 'Hiện HUD (H)',
+      toggleHudAria: 'Ẩn hoặc hiện toàn bộ giao diện trưng bày',
       battleDemoBtn: '⚔ Thử Chiến Đấu',
       backToCitadelBtn: 'Về Thành Chính',
     },
@@ -1105,12 +1134,18 @@ export const UI_COPY: Record<Language, UiCopy> = {
       noModelsAvailable: 'No GLB files in public/models',
       controlsAria: 'Animation and LOD controls',
       clipsAria: 'Character animation clips',
+      variantAria: 'Animation variant selector',
       playbackAria: 'Animation playback controls',
+      frameAria: 'Frame-by-frame animation scrubber',
       lodAria: 'Level of Detail quality tier',
       cameraAria: '3D camera controls',
       kicker: '3D GLB CHARACTER SHOWCASE',
       meshStats: (visible, total, clips) => `${visible}/${total} meshes · ${clips} clips`,
       clipsLabel: 'Animations',
+      clipRandom: 'Random',
+      clipRandomTip: 'Cycle random animation sets every 3s (excludes Hit & Death)',
+      variantLabel: 'Variant',
+      variantRandom: 'Random',
       clipLabels: {
         Idle: 'Idle',
         Move: 'Move',
@@ -1125,11 +1160,20 @@ export const UI_COPY: Record<Language, UiCopy> = {
       loopOn: 'Loop: On',
       loopOff: 'Loop: Off',
       speedLabel: (speed) => `Speed: ${speed}×`,
+      frameLabel: 'Frame Step (24 fps)',
+      prevFrameBtn: '◀ 1',
+      nextFrameBtn: '1 ▶',
+      frameScrubAria: 'Scrub animation frame by frame',
+      frameStatus: (clipName, frame, totalFrames) =>
+        clipName ? `${clipName} · ${frame}/${totalFrames}` : `${frame}/${totalFrames}`,
       lodLabel: 'LOD Tier',
       cameraLabel: 'Camera',
       autoRotateOn: 'Orbit: On',
       autoRotateOff: 'Orbit: Off',
       resetCameraBtn: 'Reset View',
+      hideHudBtn: 'Hide HUD (H)',
+      showHudBtn: 'Show HUD (H)',
+      toggleHudAria: 'Toggle showcase HUD visibility',
       battleDemoBtn: '⚔ Battle Demo',
       backToCitadelBtn: 'Back to Citadel',
     },

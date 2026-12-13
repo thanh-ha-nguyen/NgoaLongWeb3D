@@ -2013,9 +2013,59 @@ progress.army-progress::-moz-progress-bar {
   gap: 0.36rem;
 }
 
-.showcase-dock .game-btn[aria-pressed='true'] {
+.showcase-dock .game-btn[aria-pressed='true'],
+.showcase-hud-minimal-top .game-btn[aria-pressed='true'],
+.showcase-hud-minimal-clips .game-btn[aria-pressed='true'] {
   border-color: #d97aff;
   color: #fbe6ff;
   background: linear-gradient(180deg, rgba(108, 42, 158, 0.9), rgba(66, 22, 104, 0.92));
   box-shadow: 0 0 12px rgba(196, 86, 255, 0.35);
+}
+
+.showcase-dock .game-btn[data-playing-clip='true'],
+.showcase-hud-minimal-clips .game-btn[data-playing-clip='true'] {
+  border-color: rgba(98, 226, 255, 0.72);
+  color: #dff9ff;
+  box-shadow: 0 0 10px rgba(70, 214, 255, 0.28);
+}
+
+.showcase-frame-slider {
+  inline-size: 100%;
+  margin-block-start: 0.15rem;
+}
+
+.showcase-hud-minimal-top {
+  pointer-events: auto;
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.showcase-hud-minimal-clips {
+  pointer-events: auto;
+  margin-top: auto;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  flex-wrap: wrap;
+  padding: 0.46rem 0.65rem;
+  border-radius: 12px;
+  background: linear-gradient(175deg, rgba(16, 13, 30, 0.78), rgba(24, 17, 42, 0.74));
+  border: 1px solid rgba(176, 118, 255, 0.34);
+  box-shadow: var(--shadow-deep);
+  backdrop-filter: blur(8px);
+}
+
+.showcase-hud-restore {
+  pointer-events: auto;
+  min-block-size: 38px;
+  padding: 0.38rem 0.78rem;
+  background: linear-gradient(160deg, rgba(18, 14, 34, 0.84), rgba(28, 18, 48, 0.8));
+  border-color: rgba(176, 118, 255, 0.5);
+  box-shadow: var(--shadow-deep);
+  backdrop-filter: blur(8px);
 }
