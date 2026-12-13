@@ -22,6 +22,7 @@ const MIME_TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary',
 }
 
 function ensureBuiltDist(): void {
@@ -213,10 +214,13 @@ test('verifies production build chunk budgets (<500 kB) and on-demand lazy chunk
     'react-vendor-',
     'three-core-',
     'three-render-',
+    'three-gltf-',
     'r3f-ecosystem-',
     'GameViewport-',
     'CitadelScene-',
     'BattleArenaScene-',
+    'CharacterShowcaseScene-',
+    'CharacterShowcaseHUD-',
     'BattleHUD-',
     'SkillCutsceneOverlay-',
     'BuildingModal-',
@@ -232,8 +236,11 @@ test('verifies production build chunk budgets (<500 kB) and on-demand lazy chunk
   for (const deferredPrefix of [
     'three-core-',
     'three-render-',
+    'three-gltf-',
     'r3f-ecosystem-',
     'BattleArenaScene-',
+    'CharacterShowcaseScene-',
+    'CharacterShowcaseHUD-',
     'BattleHUD-',
     'SkillCutsceneOverlay-',
     'BuildingModal-',
@@ -265,7 +272,10 @@ test('verifies production build chunk budgets (<500 kB) and on-demand lazy chunk
     }
 
     for (const lazyPrefix of [
+      'three-gltf-',
       'BattleArenaScene-',
+      'CharacterShowcaseScene-',
+      'CharacterShowcaseHUD-',
       'BattleHUD-',
       'SkillCutsceneOverlay-',
       'BuildingModal-',

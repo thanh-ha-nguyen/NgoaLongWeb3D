@@ -27,7 +27,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Detect docs-only changes
+      - name: Detect docs-only or artist-only changes
         id: changes
         shell: bash
         env:
@@ -47,11 +47,13 @@ jobs:
             else
               echo "Unable to determine valid base commit for push event; running full CI."
               echo "docs_only=false" >> "$GITHUB_OUTPUT"
+              echo "artist_only=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
 
           docs_only=true
+          artist_only=true
           file_count=0
           while IFS= read -r file; do
             if [ -z "$file" ]; then
@@ -61,8 +63,12 @@ jobs:
             case "$file" in
               *.md|docs/*|.github/ISSUE_TEMPLATE/*)
                 ;;
+              assets/*|.agents/skills/team-artist/*)
+                docs_only=false
+                ;;
               *)
                 docs_only=false
+                artist_only=false
                 break
                 ;;
             esac
@@ -70,10 +76,12 @@ jobs:
 
           if [ "$file_count" -eq 0 ]; then
             docs_only=false
+            artist_only=false
           fi
 
-          echo "Changed files: ${file_count}, docs_only=${docs_only}"
+          echo "Changed files: ${file_count}, docs_only=${docs_only}, artist_only=${artist_only}"
           echo "docs_only=${docs_only}" >> "$GITHUB_OUTPUT"
+          echo "artist_only=${artist_only}" >> "$GITHUB_OUTPUT"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -98,14 +106,18 @@ jobs:
         if: steps.changes.outputs.docs_only == 'true'
         run: pnpm format:check
 
+      - name: Run artist asset checks (artist-only)
+        if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.artist_only == 'true'
+        run: pnpm format:check && pnpm lint
+
       - name: Run unit tests
-        if: steps.changes.outputs.docs_only != 'true'
+        if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.artist_only != 'true'
         run: pnpm test
 
       - name: Run quality checks
-        if: steps.changes.outputs.docs_only != 'true'
+        if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.artist_only != 'true'
         run: pnpm check
 
       - name: Build production bundle
-        if: steps.changes.outputs.docs_only != 'true'
+        if: steps.changes.outputs.docs_only != 'true' && steps.changes.outputs.artist_only != 'true'
         run: pnpm build

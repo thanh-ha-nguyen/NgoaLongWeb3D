@@ -23,10 +23,16 @@ import {
   getMainHallCap,
   getTavernTalkCost,
 } from './game/data.ts'
-import { gameReducer, loadGameState, resolveStageBattle, saveGameState } from './game/gameState.ts'
+import {
+  gameReducer,
+  loadGameState,
+  resolveShowcaseBattle,
+  resolveStageBattle,
+  saveGameState,
+} from './game/gameState.ts'
 import { formatLevel, getCopy, pickLocalized } from './game/i18n.ts'
 import { loadSettings, saveSettings } from './game/settings.ts'
-import type { CutsceneMode, GameSettings } from './game/settings.ts'
+import type { CutsceneMode, GameSettings, GraphicsQuality } from './game/settings.ts'
 import type {
   BattleEvent,
   BattleResult,
@@ -35,6 +41,9 @@ import type {
   GameAction,
 } from './game/types.ts'
 import type { UpgradePulse } from './scene/CitadelAmbience.tsx'
+import { SHOWCASE_BATTLE_STAGE_ID } from './scene/characterModels.ts'
+import type { CharacterAnimationClip, PublicGlbModelEntry } from './scene/characterModels.ts'
+import type { CharacterModelStats } from './scene/ShadowReaperModel.tsx'
 import { pickNextCutsceneStyle, shouldPlayCutscene } from './scene/skillCutscenes.ts'
 import type {
   ActiveCutsceneState,
@@ -44,6 +53,7 @@ import type {
 
 const GameViewport = lazy(() => import('./scene/GameViewport.tsx'))
 const BattleHUD = lazy(() => import('./components/BattleHUD.tsx'))
+const CharacterShowcaseHUD = lazy(() => import('./components/CharacterShowcaseHUD.tsx'))
 const SkillCutsceneOverlay = lazy(() => import('./components/SkillCutsceneOverlay.tsx'))
 const BuildingModal = lazy(() => import('./components/BuildingModal.tsx'))
 const CampaignModal = lazy(() => import('./components/CampaignModal.tsx'))
@@ -82,6 +92,7 @@ function computePlaybackUnits(result: BattleResult, eventIndex: number): CombatU
 }
 
 const CUTSCENE_MODE_CYCLE: CutsceneMode[] = ['all', 'allies-boss', 'off']
+const SHOWCASE_SPEED_CYCLE = [0.5, 1, 1.5] as const
 const NEXT_SEASON_MAP = {
   spring: 'summer',
   summer: 'autumn',
@@ -101,6 +112,26 @@ export default function App() {
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const [autoRotate, setAutoRotate] = useState(false)
   const [resetTrigger, setResetTrigger] = useState(0)
+
+  const [showcaseOpen, setShowcaseOpen] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('view') === 'character',
+  )
+  const [availableModels, setAvailableModels] = useState<PublicGlbModelEntry[]>([])
+  const [selectedModelId, setSelectedModelId] = useState<string>('')
+  const [showcaseClip, setShowcaseClip] = useState<CharacterAnimationClip>('Idle')
+  const [showcaseLoop, setShowcaseLoop] = useState(true)
+  const [showcasePaused, setShowcasePaused] = useState(false)
+  const [showcaseSpeed, setShowcaseSpeed] = useState<number>(1)
+  const [showcasePlaySeq, setShowcasePlaySeq] = useState(0)
+  const [showcaseAutoRotate, setShowcaseAutoRotate] = useState(false)
+  const [showcaseResetTrigger, setShowcaseResetTrigger] = useState(0)
+  const [showcaseStats, setShowcaseStats] = useState<CharacterModelStats>({
+    visibleMeshes: 0,
+    totalMeshes: 0,
+    clipNames: [],
+  })
 
   const [upgradePulse, setUpgradePulse] = useState<UpgradePulse | null>(null)
   const [toasts, setToasts] = useState<ToastItem[]>([])
@@ -129,6 +160,34 @@ export default function App() {
   useEffect(() => {
     saveGameState(state)
   }, [state])
+
+  useEffect(() => {
+    if (!showcaseOpen) return
+    let cancelled = false
+    const manifestUrl = `${import.meta.env.BASE_URL}models/manifest.json`
+    fetch(manifestUrl, { cache: 'no-store' })
+      .then((res) => (res.ok ? (res.json() as Promise<PublicGlbModelEntry[]>) : []))
+      .then((entries) => {
+        if (cancelled) return
+        const list = Array.isArray(entries) ? entries : []
+        setAvailableModels(list)
+        setSelectedModelId((prev) =>
+          list.some((item) => item.id === prev) ? prev : (list[0]?.id ?? ''),
+        )
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailableModels([])
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [showcaseOpen])
+
+  const selectedShowcaseModel =
+    availableModels.find((m) => m.id === selectedModelId) ?? availableModels[0] ?? null
 
   useEffect(() => {
     saveSettings(settings)
@@ -346,7 +405,9 @@ export default function App() {
     if (!activeBattle || !isBattleFinished) return
     if (appliedBattleRef.current === activeBattle) return
     appliedBattleRef.current = activeBattle
-    dispatch({ type: 'APPLY_BATTLE_RESULT', result: activeBattle })
+    if (activeBattle.stageId !== SHOWCASE_BATTLE_STAGE_ID) {
+      dispatch({ type: 'APPLY_BATTLE_RESULT', result: activeBattle })
+    }
     if (activeBattle.victory) {
       soundEngine.playVictory()
     } else {
@@ -454,7 +515,9 @@ export default function App() {
     soundEngine.playUiClick()
     if (activeBattle && appliedBattleRef.current !== activeBattle) {
       appliedBattleRef.current = activeBattle
-      dispatch({ type: 'APPLY_BATTLE_RESULT', result: activeBattle })
+      if (activeBattle.stageId !== SHOWCASE_BATTLE_STAGE_ID) {
+        dispatch({ type: 'APPLY_BATTLE_RESULT', result: activeBattle })
+      }
     }
     setActiveBattle(null)
     setEventIndex(-1)
@@ -462,6 +525,29 @@ export default function App() {
     setCutsceneStyle(null)
     setResetTrigger((prev) => prev + 1)
   }, [activeBattle])
+
+  const handleStartShowcaseBattle = useCallback(() => {
+    soundEngine.unlock()
+    soundEngine.playUiClick()
+    const seed = Date.now() & 0xfffffff
+    const result = resolveShowcaseBattle(state, seed)
+    appliedBattleRef.current = null
+    lastCutsceneStyleRef.current = null
+    setShowcaseOpen(false)
+    setCampaignOpen(false)
+    setSettingsOpen(false)
+    setOpenBuilding(null)
+    setActiveBattle(result)
+    setBattleSessionSeq((prev) => prev + 1)
+    setEventIndex(-1)
+    setBattlePhase('idle')
+    setCutsceneStyle(null)
+  }, [state])
+
+  const handleChangeShowcaseGraphics = useCallback((quality: GraphicsQuality) => {
+    soundEngine.playUiClick()
+    setSettings((prev) => ({ ...prev, graphics: quality }))
+  }, [])
 
   const handleOpenCampaignAfterBattle = useCallback(() => {
     handleReturnToCitadel()
@@ -500,7 +586,13 @@ export default function App() {
         <Suspense
           fallback={
             <SceneLoadingShell
-              label={activeBattle ? copy.scene.loadingBattleLabel : copy.scene.loadingSceneLabel}
+              label={
+                activeBattle
+                  ? copy.scene.loadingBattleLabel
+                  : showcaseOpen
+                    ? copy.scene.loadingShowcaseLabel
+                    : copy.scene.loadingSceneLabel
+              }
             />
           }
         >
@@ -524,6 +616,16 @@ export default function App() {
             activeCutscene={activeCutscene}
             impactShakeSeq={impactShakeSeq}
             impactIntensity={impactIntensity}
+            showcaseOpen={showcaseOpen}
+            showcaseGlbPath={selectedShowcaseModel?.glbPath ?? null}
+            showcaseClip={showcaseClip}
+            showcaseLoop={showcaseLoop}
+            showcasePaused={showcasePaused}
+            showcaseSpeed={showcaseSpeed}
+            showcasePlaySeq={showcasePlaySeq}
+            showcaseAutoRotate={showcaseAutoRotate}
+            showcaseResetTrigger={showcaseResetTrigger}
+            onShowcaseModelStats={setShowcaseStats}
           />
         </Suspense>
       </div>
@@ -555,6 +657,62 @@ export default function App() {
             cutscene={activeCutscene}
             language={settings.language}
             onInterrupt={handleInterruptCutscene}
+          />
+        </Suspense>
+      ) : showcaseOpen ? (
+        <Suspense fallback={null}>
+          <CharacterShowcaseHUD
+            language={settings.language}
+            graphics={settings.graphics}
+            availableModels={availableModels}
+            selectedModelId={selectedShowcaseModel?.id ?? ''}
+            clip={showcaseClip}
+            loop={showcaseLoop}
+            paused={showcasePaused}
+            playbackSpeed={showcaseSpeed}
+            autoRotate={showcaseAutoRotate}
+            modelStats={showcaseStats}
+            onSelectModel={(nextId) => {
+              soundEngine.playUiClick()
+              setSelectedModelId(nextId)
+              setShowcaseStats({ visibleMeshes: 0, totalMeshes: 0, clipNames: [] })
+            }}
+            onSelectClip={(nextClip) => {
+              soundEngine.playUiClick()
+              setShowcaseClip(nextClip)
+              setShowcasePaused(false)
+              setShowcasePlaySeq((prev) => prev + 1)
+            }}
+            onTogglePaused={() => {
+              soundEngine.playUiClick()
+              setShowcasePaused((prev) => !prev)
+            }}
+            onToggleLoop={() => {
+              soundEngine.playUiClick()
+              setShowcaseLoop((prev) => !prev)
+            }}
+            onCycleSpeed={() => {
+              soundEngine.playUiClick()
+              setShowcaseSpeed((prev) => {
+                const idx = SHOWCASE_SPEED_CYCLE.indexOf(prev as 0.5 | 1 | 1.5)
+                return SHOWCASE_SPEED_CYCLE[(idx + 1) % SHOWCASE_SPEED_CYCLE.length]
+              })
+            }}
+            onChangeGraphics={handleChangeShowcaseGraphics}
+            onToggleAutoRotate={() => {
+              soundEngine.playUiClick()
+              setShowcaseAutoRotate((prev) => !prev)
+            }}
+            onResetCamera={() => {
+              soundEngine.playUiClick()
+              setShowcaseResetTrigger((prev) => prev + 1)
+            }}
+            onLaunchBattleDemo={handleStartShowcaseBattle}
+            onClose={() => {
+              soundEngine.playUiClick()
+              setShowcaseOpen(false)
+              setResetTrigger((prev) => prev + 1)
+            }}
           />
         </Suspense>
       ) : (
@@ -616,6 +774,23 @@ export default function App() {
                   </button>
                 )
               })}
+
+              <button
+                id="open-character-showcase-btn"
+                type="button"
+                className="game-btn is-compact is-gold"
+                title={copy.citadel.characterShowcaseTip}
+                onClick={() => {
+                  soundEngine.playUiClick()
+                  setOpenBuilding(null)
+                  setCampaignOpen(false)
+                  setSettingsOpen(false)
+                  setShowcaseOpen(true)
+                  setShowcaseResetTrigger((prev) => prev + 1)
+                }}
+              >
+                {copy.citadel.characterShowcaseBtn}
+              </button>
 
               <button
                 id="toggle-autorotate-btn"

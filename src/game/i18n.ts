@@ -1,5 +1,6 @@
 import type { Language, CutsceneMode } from './settings.ts'
 import type { DamageChannel } from './types.ts'
+import type { CharacterAnimationClip } from '../scene/characterModels.ts'
 
 export const SUPPORTED_LANGUAGES: ReadonlyArray<{
   id: Language
@@ -28,6 +29,7 @@ export interface UiCopy {
   scene: {
     loadingSceneLabel: string
     loadingBattleLabel: string
+    loadingShowcaseLabel: string
   }
   topBar: {
     navAria: string
@@ -72,6 +74,8 @@ export interface UiCopy {
     autoRotateOff: string
     resetCameraBtn: string
     resetCameraTip: string
+    characterShowcaseBtn: string
+    characterShowcaseTip: string
   }
   settings: {
     kicker: string
@@ -330,6 +334,34 @@ export interface UiCopy {
     skipHintShort: string
     skipHintFull: string
   }
+  showcase: {
+    headerAria: string
+    modelSelectAria: string
+    modelSelectLabel: string
+    noModelsAvailable: string
+    controlsAria: string
+    clipsAria: string
+    playbackAria: string
+    lodAria: string
+    cameraAria: string
+    kicker: string
+    meshStats: (visible: number, total: number, clips: number) => string
+    clipsLabel: string
+    clipLabels: Record<CharacterAnimationClip, string>
+    playbackLabel: string
+    playBtn: string
+    pauseBtn: string
+    loopOn: string
+    loopOff: string
+    speedLabel: (speed: number) => string
+    lodLabel: string
+    cameraLabel: string
+    autoRotateOn: string
+    autoRotateOff: string
+    resetCameraBtn: string
+    battleDemoBtn: string
+    backToCitadelBtn: string
+  }
   toasts: {
     upgradeSuccess: (buildingName: string, nextLvStr: string) => string
     collectTaxSuccess: string
@@ -358,6 +390,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     scene: {
       loadingSceneLabel: 'Đang dựng Thành Chính 3D…',
       loadingBattleLabel: 'Đang khai mở Chiến Trường 3D…',
+      loadingShowcaseLabel: 'Đang nạp Mô Hình Nhân Vật 3D…',
     },
     topBar: {
       navAria: 'Thanh tài nguyên và điều hướng chính',
@@ -402,6 +435,8 @@ export const UI_COPY: Record<Language, UiCopy> = {
       autoRotateOff: 'Xoay: Tắt',
       resetCameraBtn: 'Góc Gốc',
       resetCameraTip: 'Đưa góc nhìn về toàn cảnh Thành Trì',
+      characterShowcaseBtn: 'Mô Hình 3D',
+      characterShowcaseTip: 'Xem mô hình 3D và hoạt ảnh nhân vật',
     },
     settings: {
       kicker: 'HỆ THỐNG & TRẢI NGHIỆM',
@@ -678,6 +713,39 @@ export const UI_COPY: Record<Language, UiCopy> = {
       skipHintShort: 'Space / Nhấn',
       skipHintFull: 'Space / Nhấn để bỏ qua',
     },
+    showcase: {
+      headerAria: 'Thông tin mô hình nhân vật 3D',
+      modelSelectAria: 'Chọn mô hình nhân vật 3D',
+      modelSelectLabel: 'Mô hình',
+      noModelsAvailable: 'Chưa có tệp GLB trong public/models',
+      controlsAria: 'Bảng điều khiển hoạt ảnh và chi tiết 3D',
+      clipsAria: 'Chọn hoạt ảnh nhân vật',
+      playbackAria: 'Điều khiển phát hoạt ảnh',
+      lodAria: 'Chọn mức chi tiết LOD',
+      cameraAria: 'Điều khiển góc nhìn 3D',
+      kicker: 'TRƯNG BÀY MÔ HÌNH GLB 3D',
+      meshStats: (visible, total, clips) => `${visible}/${total} lưới · ${clips} hoạt ảnh`,
+      clipsLabel: 'Hoạt Ảnh',
+      clipLabels: {
+        Idle: 'Đứng Chờ',
+        Attack: 'Chém Trăng',
+        Skill: 'Tuyệt Kỹ',
+        Hit: 'Trúng Đòn',
+      },
+      playbackLabel: 'Phát Lại',
+      playBtn: 'Phát',
+      pauseBtn: 'Tạm Dừng',
+      loopOn: 'Lặp: Bật',
+      loopOff: 'Lặp: Tắt',
+      speedLabel: (speed) => `Tốc độ: ${speed}×`,
+      lodLabel: 'Mức LOD',
+      cameraLabel: 'Góc Nhìn',
+      autoRotateOn: 'Xoay: Bật',
+      autoRotateOff: 'Xoay: Tắt',
+      resetCameraBtn: 'Góc Gốc',
+      battleDemoBtn: '⚔ Thử Chiến Đấu',
+      backToCitadelBtn: 'Về Thành Chính',
+    },
     toasts: {
       upgradeSuccess: (buildingName, nextLvStr) => `🏯 ${buildingName} thăng cấp ${nextLvStr}!`,
       collectTaxSuccess: '💰 Thu thuế ngân khố thành công!',
@@ -704,6 +772,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     scene: {
       loadingSceneLabel: 'Loading 3D Imperial Citadel…',
       loadingBattleLabel: 'Preparing 3D Battle Arena…',
+      loadingShowcaseLabel: 'Loading 3D Character Model…',
     },
     topBar: {
       navAria: 'Resources and main navigation bar',
@@ -748,6 +817,8 @@ export const UI_COPY: Record<Language, UiCopy> = {
       autoRotateOff: 'Orbit: Off',
       resetCameraBtn: 'Reset View',
       resetCameraTip: 'Reset camera to Citadel overview',
+      characterShowcaseBtn: '3D Model',
+      characterShowcaseTip: 'Inspect 3D character model and animations',
     },
     settings: {
       kicker: 'SYSTEM & EXPERIENCE',
@@ -1024,6 +1095,39 @@ export const UI_COPY: Record<Language, UiCopy> = {
       skillAria: (skillName) => `Skill ${skillName}. Click to skip`,
       skipHintShort: 'Space / Click',
       skipHintFull: 'Space / Click to skip',
+    },
+    showcase: {
+      headerAria: '3D Character model header',
+      modelSelectAria: 'Select 3D character model',
+      modelSelectLabel: 'Model',
+      noModelsAvailable: 'No GLB files in public/models',
+      controlsAria: 'Animation and LOD controls',
+      clipsAria: 'Character animation clips',
+      playbackAria: 'Animation playback controls',
+      lodAria: 'Level of Detail quality tier',
+      cameraAria: '3D camera controls',
+      kicker: '3D GLB CHARACTER SHOWCASE',
+      meshStats: (visible, total, clips) => `${visible}/${total} meshes · ${clips} clips`,
+      clipsLabel: 'Animations',
+      clipLabels: {
+        Idle: 'Idle',
+        Attack: 'Attack',
+        Skill: 'Skill',
+        Hit: 'Hit',
+      },
+      playbackLabel: 'Playback',
+      playBtn: 'Play',
+      pauseBtn: 'Pause',
+      loopOn: 'Loop: On',
+      loopOff: 'Loop: Off',
+      speedLabel: (speed) => `Speed: ${speed}×`,
+      lodLabel: 'LOD Tier',
+      cameraLabel: 'Camera',
+      autoRotateOn: 'Orbit: On',
+      autoRotateOff: 'Orbit: Off',
+      resetCameraBtn: 'Reset View',
+      battleDemoBtn: '⚔ Battle Demo',
+      backToCitadelBtn: 'Back to Citadel',
     },
     toasts: {
       upgradeSuccess: (buildingName, nextLvStr) => `🏯 ${buildingName} upgraded to ${nextLvStr}!`,

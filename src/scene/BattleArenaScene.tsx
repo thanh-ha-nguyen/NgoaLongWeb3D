@@ -604,8 +604,14 @@ export function BattleArenaScene({
           unit={unit}
           position={unitPositions.get(unit.uid) ?? [0, 0, 0]}
           isActor={currentEvent?.actorUid === unit.uid}
+          isAttacking={currentEvent?.actorUid === unit.uid && currentEvent.kind === 'normal'}
           isSkillCasting={currentEvent?.kind === 'skill' && currentEvent.actorUid === unit.uid}
           isHit={hitSet.has(unit.uid)}
+          actionKey={
+            currentEvent
+              ? `${currentEvent.round}-${currentEvent.actorUid}-${currentEvent.kind}`
+              : 'idle'
+          }
           showPlate={showPlates && !activeCutscene}
           popup={popupsByUid.get(unit.uid)}
           graphics={graphics}

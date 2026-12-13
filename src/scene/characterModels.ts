@@ -1,0 +1,129 @@
+import type { GraphicsQuality } from '../game/settings.ts'
+import type { CombatUnitSnapshot } from '../game/types.ts'
+import { getLodProfile } from './lod.ts'
+
+export type CharacterModelId = 'shadow-reaper'
+
+export type CharacterAnimationClip = 'Idle' | 'Attack' | 'Skill' | 'Hit'
+
+export type GlbNodeLodTier = 'core' | 'lod1' | 'lod0'
+
+export interface CharacterModelDef {
+  id: CharacterModelId
+  glbPath: string
+  nameVi: string
+  nameEn: string
+  titleVi: string
+  titleEn: string
+  clips: ReadonlyArray<CharacterAnimationClip>
+}
+
+export const CHARACTER_ANIMATION_CLIPS: ReadonlyArray<CharacterAnimationClip> = [
+  'Idle',
+  'Attack',
+  'Skill',
+  'Hit',
+]
+
+export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-shadow-reaper'
+
+export const CHARACTER_MODELS: Record<CharacterModelId, CharacterModelDef> = {
+  'shadow-reaper': {
+    id: 'shadow-reaper',
+    glbPath: '/models/shadow-reaper.glb',
+    nameVi: 'U Minh Ảnh Sát',
+    nameEn: 'Shadow Reaper',
+    titleVi: 'Hư Không Nguyệt Trảm',
+    titleEn: 'Void Crescent Wraith',
+    clips: CHARACTER_ANIMATION_CLIPS,
+  },
+}
+
+const SHADOW_REAPER_GENERAL_IDS = new Set(['shadow-reaper', 'truong-bao', 'truong-giac'])
+const NON_SHADOW_CASTING_PREFIXES = [
+  'SlashArc',
+  'AuraRay',
+  'GroundShadow',
+  'SmokeWisp',
+  'CloakAsh',
+  'CyanEye',
+]
+
+export function classifyGlbNodeLod(nodeName: string): GlbNodeLodTier {
+  if (nodeName.endsWith('_LOD0')) return 'lod0'
+  if (nodeName.endsWith('_LOD1')) return 'lod1'
+  return 'core'
+}
+
+export function shouldShowGlbNodeForLod(nodeName: string, quality: GraphicsQuality): boolean {
+  const tier = classifyGlbNodeLod(nodeName)
+  if (tier === 'core') return true
+  const profile = getLodProfile(quality)
+  if (tier === 'lod1') return profile.showBuildingTrims
+  return profile.showBuildingFineProps
+}
+
+export function shouldCastShadowForGlbNode(nodeName: string, quality: GraphicsQuality): boolean {
+  for (const prefix of NON_SHADOW_CASTING_PREFIXES) {
+    if (nodeName.startsWith(prefix)) return false
+  }
+  const profile = getLodProfile(quality)
+  const tier = classifyGlbNodeLod(nodeName)
+  if (tier === 'core') return true
+  return profile.castShadowsOnProps
+}
+
+export interface PublicGlbModelEntry {
+  id: string
+  glbPath: string
+}
+
+export interface ShowcaseModelMeta {
+  id: string
+  glbPath: string
+  nameVi: string
+  nameEn: string
+  titleVi: string
+  titleEn: string
+}
+
+export function formatModelSlugLabel(id: string): string {
+  const leaf = id.split('/').pop() ?? id
+  const words = leaf
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+  return words.join(' ') || id
+}
+
+export function resolveShowcaseModelMeta(entry: PublicGlbModelEntry): ShowcaseModelMeta {
+  const known = CHARACTER_MODELS[entry.id as CharacterModelId]
+  if (known) {
+    return {
+      id: known.id,
+      glbPath: entry.glbPath,
+      nameVi: known.nameVi,
+      nameEn: known.nameEn,
+      titleVi: known.titleVi,
+      titleEn: known.titleEn,
+    }
+  }
+  const label = formatModelSlugLabel(entry.id)
+  return {
+    id: entry.id,
+    glbPath: entry.glbPath,
+    nameVi: label,
+    nameEn: label,
+    titleVi: 'GLB',
+    titleEn: 'GLB',
+  }
+}
+
+export function resolveUnitCharacterModel(
+  unit: Pick<CombatUnitSnapshot, 'generalId' | 'isBoss'>,
+): CharacterModelId | null {
+  if (unit.isBoss === true || SHADOW_REAPER_GENERAL_IDS.has(unit.generalId)) {
+    return 'shadow-reaper'
+  }
+  return null
+}

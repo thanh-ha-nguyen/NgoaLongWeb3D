@@ -5,8 +5,11 @@ import type { Group, Mesh } from 'three'
 import { getCopy, pickLocalized } from '../game/i18n.ts'
 import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { CombatUnitSnapshot, TroopClass } from '../game/types.ts'
+import { resolveUnitCharacterModel } from './characterModels.ts'
+import type { CharacterAnimationClip } from './characterModels.ts'
 import { computeLodFlankerCount, getLodProfile } from './lod.ts'
 import type { LodProfile } from './lod.ts'
+import { ShadowReaperModel } from './ShadowReaperModel.tsx'
 
 export interface ActivePopup {
   text: string
@@ -17,8 +20,10 @@ export interface TroopSquad3DProps {
   unit: CombatUnitSnapshot
   position: [number, number, number]
   isActor: boolean
+  isAttacking?: boolean
   isSkillCasting: boolean
   isHit: boolean
+  actionKey?: string
   showPlate?: boolean
   popup?: ActivePopup
   graphics?: GraphicsQuality
@@ -229,8 +234,10 @@ export function TroopSquad3D({
   unit,
   position,
   isActor,
+  isAttacking = false,
   isSkillCasting,
   isHit,
+  actionKey = 'idle',
   showPlate = true,
   popup,
   graphics = 'high',
@@ -238,6 +245,14 @@ export function TroopSquad3D({
 }: TroopSquad3DProps) {
   const copy = getCopy(language)
   const lod = getLodProfile(graphics)
+  const characterModelId = resolveUnitCharacterModel(unit)
+  const commanderClip: CharacterAnimationClip = isSkillCasting
+    ? 'Skill'
+    : isHit
+      ? 'Hit'
+      : isAttacking
+        ? 'Attack'
+        : 'Idle'
   const squadRef = useRef<Group>(null)
   const auraRef = useRef<Mesh>(null)
   const flagRef = useRef<Mesh>(null)
@@ -354,14 +369,26 @@ export function TroopSquad3D({
           )}
 
           {/* Lead Commander */}
-          <ChibiSoldier
-            troopClass={unit.troopClass}
-            pos={[0.08, 0.08, 0]}
-            scale={unit.isBoss ? 1.38 : 1.14}
-            isCommander
-            factionColor={factionColor}
-            lod={lod}
-          />
+          {characterModelId === 'shadow-reaper' ? (
+            <ShadowReaperModel
+              clip={commanderClip}
+              loop={commanderClip === 'Idle'}
+              playSeq={actionKey}
+              graphics={graphics}
+              position={[0.08, 0.08, 0]}
+              rotation={[0, Math.PI / 2, 0]}
+              scale={unit.isBoss ? 1.18 : 0.98}
+            />
+          ) : (
+            <ChibiSoldier
+              troopClass={unit.troopClass}
+              pos={[0.08, 0.08, 0]}
+              scale={unit.isBoss ? 1.38 : 1.14}
+              isCommander
+              factionColor={factionColor}
+              lod={lod}
+            />
+          )}
 
           {/* Flanker Soldiers */}
           {flankerOffsets.slice(0, flankerCount).map((offset, idx) => (

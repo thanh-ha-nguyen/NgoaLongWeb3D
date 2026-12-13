@@ -1876,3 +1876,146 @@ progress.army-progress::-moz-progress-bar {
     gap: 0.45rem;
   }
 }
+
+/* 3D Character Showcase HUD */
+.showcase-top-bar {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  padding: 0.72rem 1rem;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(18, 14, 34, 0.92), rgba(28, 18, 48, 0.88));
+  border: 1px solid rgba(176, 118, 255, 0.42);
+  box-shadow: var(--shadow-deep);
+  backdrop-filter: blur(10px);
+}
+
+.showcase-title-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.showcase-kicker {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  color: #cf9eff;
+}
+
+.showcase-name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.showcase-model-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.showcase-select {
+  appearance: none;
+  min-block-size: 34px;
+  padding: 0.28rem 1.85rem 0.28rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(176, 118, 255, 0.5);
+  background:
+    linear-gradient(180deg, rgba(44, 24, 72, 0.92), rgba(22, 14, 40, 0.94)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23e7caff' d='M2.5 4.5 6 8l3.5-3.5z'/%3E%3C/svg%3E")
+      no-repeat right 0.55rem center;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.showcase-select:focus-visible {
+  outline: 2px solid #e29bff;
+  outline-offset: 2px;
+}
+
+.showcase-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.08rem, 2.2vw, 1.42rem);
+  color: var(--text-primary);
+}
+
+.showcase-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+
+.showcase-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.54rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(14, 11, 26, 0.8);
+  border: 1px solid rgba(176, 118, 255, 0.28);
+}
+
+.showcase-chip.is-accent {
+  color: #f3c8ff;
+  border-color: rgba(226, 108, 255, 0.52);
+  background: rgba(68, 26, 98, 0.72);
+}
+
+.showcase-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.showcase-dock {
+  pointer-events: auto;
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.65rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 12px;
+  background: linear-gradient(175deg, rgba(16, 13, 30, 0.92), rgba(24, 17, 42, 0.88));
+  border: 1px solid rgba(176, 118, 255, 0.36);
+  box-shadow: var(--shadow-deep);
+  backdrop-filter: blur(10px);
+}
+
+.showcase-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.showcase-group-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #cba6ff;
+}
+
+.showcase-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+}
+
+.showcase-dock .game-btn[aria-pressed='true'] {
+  border-color: #d97aff;
+  color: #fbe6ff;
+  background: linear-gradient(180deg, rgba(108, 42, 158, 0.9), rgba(66, 22, 104, 0.92));
+  box-shadow: 0 0 12px rgba(196, 86, 255, 0.35);
+}
