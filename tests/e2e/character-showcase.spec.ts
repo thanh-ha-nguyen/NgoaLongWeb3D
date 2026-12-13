@@ -20,12 +20,12 @@ function parseVisibleMeshCount(text: string): number {
   return Number.parseInt(match[1], 10)
 }
 
-test('loads animated Shadow Reaper GLB in Character Showcase, toggles clips/LOD, and runs Battle Demo cleanly', async ({
+test('loads animated character GLB in Character Showcase, toggles clips/LOD, and runs Battle Demo cleanly', async ({
   page,
 }) => {
   test.skip(
-    !existsSync(path.resolve('public/models/shadow-reaper.glb')),
-    'public/models/shadow-reaper.glb is git-ignored and generated in deploy-pages.yml',
+    !existsSync(path.resolve('public/models/spectral-warden.glb')),
+    'public/models/spectral-warden.glb is git-ignored and generated in deploy-pages.yml',
   )
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
@@ -40,7 +40,7 @@ test('loads animated Shadow Reaper GLB in Character Showcase, toggles clips/LOD,
     pageErrors.push(err.message)
   })
   page.on('response', (res) => {
-    if (new URL(res.url()).pathname === '/models/shadow-reaper.glb') {
+    if (new URL(res.url()).pathname === '/models/spectral-warden.glb') {
       glbStatus = res.status()
     }
   })
@@ -51,15 +51,15 @@ test('loads animated Shadow Reaper GLB in Character Showcase, toggles clips/LOD,
   // Open Character Showcase from Citadel dock (Vietnamese default)
   await page.locator('#open-character-showcase-btn').click()
   await expect(page.locator('.showcase-top-bar')).toBeVisible()
-  await expect(page.locator('.showcase-title')).toHaveText('U Minh Ảnh Sát')
-  await expect(page.locator('.showcase-top-bar')).not.toContainText('Shadow Reaper')
+  await expect(page.locator('.showcase-title')).toHaveText('U Linh Giám Quân')
+  await expect(page.locator('.showcase-top-bar')).not.toContainText('Spectral Warden')
   await expectHealthyCanvas(page)
 
   // Verify GLB loaded via HTTP 200, dropdown populated from manifest, and stats populated
-  await expect(page.locator('#showcase-model-select')).toHaveValue('shadow-reaper')
+  await expect(page.locator('#showcase-model-select')).toHaveValue('spectral-warden')
   await expect.poll(() => glbStatus).toBe(200)
   const statsLocator = page.getByTestId('showcase-mesh-stats')
-  await expect(statsLocator).toContainText('4 hoạt ảnh')
+  await expect(statsLocator).toContainText('18 hoạt ảnh')
 
   const highCount = parseVisibleMeshCount((await statsLocator.textContent()) ?? '')
   expect(highCount).toBeGreaterThan(40)
@@ -105,9 +105,9 @@ test('loads animated Shadow Reaper GLB in Character Showcase, toggles clips/LOD,
 
   await page.goto('/?view=character')
   await expect(page.locator('.showcase-top-bar')).toBeVisible()
-  await expect(page.locator('.showcase-title')).toHaveText('Shadow Reaper')
-  await expect(page.locator('.showcase-top-bar')).not.toContainText('U Minh Ảnh Sát')
-  await expect(statsLocator).toContainText('4 clips')
+  await expect(page.locator('.showcase-title')).toHaveText('Spectral Warden')
+  await expect(page.locator('.showcase-top-bar')).not.toContainText('U Linh Giám Quân')
+  await expect(statsLocator).toContainText('18 clips')
 
   // Launch Battle Demo directly from Character Showcase
   await page.locator('#showcase-battle-demo-btn').click()

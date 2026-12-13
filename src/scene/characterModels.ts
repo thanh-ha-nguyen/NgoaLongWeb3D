@@ -2,23 +2,13 @@ import type { GraphicsQuality } from '../game/settings.ts'
 import type { CombatUnitSnapshot } from '../game/types.ts'
 import { getLodProfile } from './lod.ts'
 
-export type CharacterModelId = 'shadow-reaper'
+export type CharacterModelId = string
 
 export type CharacterAnimationClip = 'Idle' | 'Move' | 'Attack' | 'Skill' | 'Hit' | 'Death'
 
 export type CharacterClipVariant = 'random' | 1 | 2 | 3
 
 export type GlbNodeLodTier = 'core' | 'lod1' | 'lod0'
-
-export interface CharacterModelDef {
-  id: CharacterModelId
-  glbPath: string
-  nameVi: string
-  nameEn: string
-  titleVi: string
-  titleEn: string
-  clips: ReadonlyArray<CharacterAnimationClip>
-}
 
 export const CHARACTER_ANIMATION_CLIPS: ReadonlyArray<CharacterAnimationClip> = [
   'Idle',
@@ -106,18 +96,6 @@ export function pickNextShowcaseAutoClip(
 
 export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-shadow-reaper'
 
-export const CHARACTER_MODELS: Record<CharacterModelId, CharacterModelDef> = {
-  'shadow-reaper': {
-    id: 'shadow-reaper',
-    glbPath: '/models/shadow-reaper.glb',
-    nameVi: 'U Minh Ảnh Sát',
-    nameEn: 'Shadow Reaper',
-    titleVi: 'Hư Không Nguyệt Trảm',
-    titleEn: 'Void Crescent Wraith',
-    clips: CHARACTER_ANIMATION_CLIPS,
-  },
-}
-
 const SHADOW_REAPER_GENERAL_IDS = new Set(['shadow-reaper', 'truong-bao', 'truong-giac'])
 const NON_SHADOW_CASTING_PREFIXES = [
   'SlashArc',
@@ -181,15 +159,14 @@ export function formatModelSlugLabel(id: string): string {
 }
 
 export function resolveShowcaseModelMeta(entry: PublicGlbModelEntry): ShowcaseModelMeta {
-  const known = CHARACTER_MODELS[entry.id as CharacterModelId]
   const fallbackName = formatModelSlugLabel(entry.id)
   return {
     id: entry.id,
     glbPath: entry.glbPath,
-    nameVi: entry.nameVi?.trim() || known?.nameVi || fallbackName,
-    nameEn: entry.nameEn?.trim() || known?.nameEn || fallbackName,
-    titleVi: entry.titleVi?.trim() || known?.titleVi || 'GLB',
-    titleEn: entry.titleEn?.trim() || known?.titleEn || 'GLB',
+    nameVi: entry.nameVi?.trim() || fallbackName,
+    nameEn: entry.nameEn?.trim() || fallbackName,
+    titleVi: entry.titleVi?.trim() || 'GLB',
+    titleEn: entry.titleEn?.trim() || 'GLB',
   }
 }
 

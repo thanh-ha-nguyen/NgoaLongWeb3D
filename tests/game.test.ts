@@ -47,7 +47,6 @@ import type {
 } from '../src/game/types.ts'
 import {
   CHARACTER_ANIMATION_CLIPS,
-  CHARACTER_MODELS,
   SHOWCASE_AUTO_CYCLE_CLIPS,
   SHOWCASE_AUTO_CYCLE_MS,
   SHOWCASE_BATTLE_STAGE_ID,
@@ -1032,17 +1031,17 @@ test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and 
   assert.equal(migratedExisting.tavernTalkCount, 4)
 })
 
-test('public/models/shadow-reaper.glb has valid glTF2 binary header, 4 embedded animations, and LOD nodes', (t) => {
+test('public/models/spectral-warden.glb has valid glTF2 binary header, 18 embedded animations, and LOD nodes', (t) => {
   const testDir = path.dirname(fileURLToPath(import.meta.url))
-  const glbPath = path.resolve(testDir, '..', 'public', 'models', 'shadow-reaper.glb')
+  const glbPath = path.resolve(testDir, '..', 'public', 'models', 'spectral-warden.glb')
   if (!existsSync(glbPath)) {
-    t.skip('public/models/shadow-reaper.glb is git-ignored and generated in deploy-pages.yml')
+    t.skip('public/models/spectral-warden.glb is git-ignored and generated in deploy-pages.yml')
     return
   }
   const buf = readFileSync(glbPath)
 
   assert.ok(buf.byteLength > 10_000, 'GLB file should be non-trivial')
-  assert.ok(buf.byteLength < 900 * 1024, `GLB file ${buf.byteLength} should stay under 900 kB`)
+  assert.ok(buf.byteLength < 5 * 1024 * 1024, `GLB file ${buf.byteLength} should stay under 5 MB`)
   assert.equal(buf.toString('ascii', 0, 4), 'glTF')
   assert.equal(buf.readUInt32LE(4), 2)
   assert.equal(buf.readUInt32LE(8), buf.byteLength)
@@ -1085,7 +1084,6 @@ test('public/models/shadow-reaper.glb has valid glTF2 binary header, 4 embedded 
     nodeNames.some((n) => n.endsWith('_Core')),
     'Expected _Core nodes in GLB',
   )
-  assert.equal(CHARACTER_MODELS['shadow-reaper'].glbPath, '/models/shadow-reaper.glb')
 })
 
 test('characterModels LOD classifiers and unit resolver behave deterministically across tiers', () => {
