@@ -50,6 +50,9 @@ import {
   CHARACTER_MODELS,
   SHOWCASE_BATTLE_STAGE_ID,
   classifyGlbNodeLod,
+  collectCategoryClipNames,
+  isLoopingAnimationCategory,
+  pickRandomAnimationClipName,
   resolveUnitCharacterModel,
   shouldCastShadowForGlbNode,
   shouldShowGlbNodeForLod,
@@ -1051,11 +1054,16 @@ test('public/models/shadow-reaper.glb has valid glTF2 binary header, 4 embedded 
   assert.ok((gltfJson.textures?.length ?? 0) >= 4, 'GLB should define procedural PBR/VFX textures')
 
   const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
-  for (const clipName of CHARACTER_ANIMATION_CLIPS) {
-    const clip = animByName.get(clipName)
-    assert.ok(clip, `Missing animation clip: ${clipName}`)
-    assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
-    assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+  const availableNames = gltfJson.animations.map((a) => a.name ?? '').filter(Boolean)
+  for (const category of CHARACTER_ANIMATION_CLIPS) {
+    const matchedNames = collectCategoryClipNames(availableNames, category)
+    assert.ok(matchedNames.length > 0, `Missing animation clip(s) for category: ${category}`)
+    for (const clipName of matchedNames) {
+      const clip = animByName.get(clipName)
+      assert.ok(clip, `Missing animation clip: ${clipName}`)
+      assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
+      assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+    }
   }
 
   const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
@@ -1119,4 +1127,50 @@ test('resolveShowcaseBattle produces deterministic BattleResult with Shadow Reap
   assert.ok(bossUnit)
   assert.equal(bossUnit.isBoss, true)
   assert.equal(bossUnit.side, 'enemy')
+})
+
+test('character animation categories support 3 variants per category with non-repeating random selection', () => {
+  assert.deepEqual(CHARACTER_ANIMATION_CLIPS, ['Idle', 'Move', 'Attack', 'Skill', 'Hit', 'Death'])
+  assert.equal(isLoopingAnimationCategory('Idle'), true)
+  assert.equal(isLoopingAnimationCategory('Move'), true)
+  assert.equal(isLoopingAnimationCategory('Attack'), false)
+  assert.equal(isLoopingAnimationCategory('Skill'), false)
+  assert.equal(isLoopingAnimationCategory('Hit'), false)
+  assert.equal(isLoopingAnimationCategory('Death'), false)
+
+  const all18Clips = CHARACTER_ANIMATION_CLIPS.flatMap((cat) => [
+    `${cat}_1`,
+    `${cat}_2`,
+    `${cat}_3`,
+  ])
+
+  for (const category of CHARACTER_ANIMATION_CLIPS) {
+    const variants = collectCategoryClipNames(all18Clips, category)
+    assert.deepEqual(variants, [`${category}_1`, `${category}_2`, `${category}_3`])
+
+    // Avoiding immediate repeat when lastPlayedName is provided
+    const pickedFromRemaining = pickRandomAnimationClipName(
+      all18Clips,
+      category,
+      `${category}_1`,
+      () => 0,
+    )
+    assert.equal(pickedFromRemaining, `${category}_2`)
+
+    const pickedLast = pickRandomAnimationClipName(
+      all18Clips,
+      category,
+      `${category}_2`,
+      () => 0.99,
+    )
+    assert.equal(pickedLast, `${category}_3`)
+  }
+
+  // Fallback to legacy un-suffixed single clip
+  assert.deepEqual(collectCategoryClipNames(['Idle', 'Attack'], 'Idle'), ['Idle'])
+  assert.equal(
+    pickRandomAnimationClipName(['Idle', 'Attack'], 'Idle', 'Idle', () => 0),
+    'Idle',
+  )
+  assert.equal(pickRandomAnimationClipName(['Idle'], 'Death'), null)
 })

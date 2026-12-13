@@ -42,7 +42,15 @@ You are the **on-demand Game Artist** for **NgoaLongWeb3D**. You work strictly i
    - Place user-provided 2D sprites/references under `assets/models/<slug>/references/`.
    - If any 3D art-style choice is ambiguous, ask the user using `ask_question` with both English and Vietnamese text.
 2. **Author `.blend` via Blender MCP**:
-   - Build geometry, materials, PBR textures (packed into the `.blend`), and NLA/Action animation clips (`Idle`, `Attack`, `Skill`, `Hit`, etc.) in Blender via MCP.
+   - Build geometry, materials, PBR textures (packed into the `.blend`), and NLA/Action animation clips in Blender via MCP.
+   - **Mandatory 18-Clip Animation Set (for animated character/unit/boss models)**: Author **3 distinct variants** for each of the **6 categories**:
+     - `Idle_1`, `Idle_2`, `Idle_3` (idle)
+     - `Move_1`, `Move_2`, `Move_3` (move)
+     - `Attack_1`, `Attack_2`, `Attack_3` (normal attack)
+     - `Skill_1`, `Skill_2`, `Skill_3` (skilled attack)
+     - `Hit_1`, `Hit_2`, `Hit_3` (got damage)
+     - `Death_1`, `Death_2`, `Death_3` (death)
+     - At runtime, the engine randomly picks a variant per category (re-rolling after each `Idle`/`Move` cycle, returning to `Idle` after `Attack`/`Skill`/`Hit`, and clamping `Death` on its final frame).
    - Apply transforms, verify outward normals, enforce `_Core` / `_LOD1` / `_LOD0` naming, and save `assets/models/<slug>/<slug>.blend` with compression enabled (`bpy.ops.wm.save_as_mainfile(compress=True)`).
    - Document the asset in `assets/models/<slug>/SPEC.md`.
 3. **Export `.glb` Locally**:
