@@ -3,11 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimationMixer, LoopOnce } from 'three'
 import type { AnimationAction, Object3D } from 'three'
 import type { GraphicsQuality } from '../game/settings.ts'
-import {
-  CHARACTER_MODELS,
-  isLoopingAnimationCategory,
-  pickAnimationClipName,
-} from './characterModels.ts'
+import { isLoopingAnimationCategory, pickAnimationClipName } from './characterModels.ts'
 import type { CharacterAnimationClip, CharacterClipVariant } from './characterModels.ts'
 import { resetFlailChainPhysics, updateFlailChainPhysics } from './flailPhysics.ts'
 import {
@@ -54,7 +50,7 @@ export interface ShadowReaperModelProps {
 }
 
 export function ShadowReaperModel({
-  glbPath = CHARACTER_MODELS['shadow-reaper'].glbPath,
+  glbPath = '/models/spectral-warden.glb',
   clip = 'Idle',
   clipVariant = 'random',
   loop = true,
