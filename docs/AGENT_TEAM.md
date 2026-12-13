@@ -32,6 +32,8 @@ flowchart LR
   Demo --> Gate3{"Human Checkpoint 3:<br/>Approve Tag & GitHub Release"}
 ```
 
+- **Live Playtest Checkpoint (GitHub Pages)**: Every non-docs merge to `main` automatically deploys the production build to [`https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/`](https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/) via [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) (also triggerable manually via `workflow_dispatch`), providing a live browser checkpoint between **Checkpoint 2** (PR Merge) and **Checkpoint 3** (Tag & Release).
+
 ### Guardrails Across All Agents
 
 1. **Gameplay-Only 2D Exploration**: The Planner investigates in-game mechanics only (buildings, resource loops, generals, formations, combat, campaigns, PvE modes like _Tháp Thí Luyện_, _Quán Rượu_, _Quốc Gia_). Account creation, ZingID login, account management, and billing/top-up are strictly out of scope.
