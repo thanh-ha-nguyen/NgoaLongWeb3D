@@ -4,6 +4,7 @@ import { ALL_STAGES, EQUIPMENT_TEMPLATES, GENERALS } from '../game/data.ts'
 import { formatLevel, getCopy, pickLocalized } from '../game/i18n.ts'
 import type { CutsceneMode, Language } from '../game/settings.ts'
 import type { BattleEvent, BattleResult, CombatUnitSnapshot } from '../game/types.ts'
+import { CHARACTER_MODELS, SHOWCASE_BATTLE_STAGE_ID } from '../scene/characterModels.ts'
 
 interface BattleHUDProps {
   result: BattleResult
@@ -66,9 +67,16 @@ export function BattleHUD({
     ? GENERALS[result.rewards.unlockedGeneralId]
     : undefined
 
-  const stageTitle = stage
-    ? pickLocalized(language, stage.nameVi, stage.nameEn)
-    : copy.battle.enemyFallbackLabel
+  const stageTitle =
+    result.stageId === SHOWCASE_BATTLE_STAGE_ID
+      ? pickLocalized(
+          language,
+          CHARACTER_MODELS['shadow-reaper'].nameVi,
+          CHARACTER_MODELS['shadow-reaper'].nameEn,
+        )
+      : stage
+        ? pickLocalized(language, stage.nameVi, stage.nameEn)
+        : copy.battle.enemyFallbackLabel
 
   const currentActor = currentEvent
     ? liveUnits.find((u) => u.uid === currentEvent.actorUid)

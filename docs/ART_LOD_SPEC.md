@@ -134,11 +134,14 @@ Before signing off on any LOD asset change or future addition, verify in live We
 
 ---
 
-## 7. Future `.glb` LOD Extension Seam (`v0.4.0+`)
+## 7. Animated `.glb` Character Assets (`Shadow Reaper` & LOD Seam)
 
-When external `.glb` / Draco models are introduced (e.g., `Quán Rượu`, `Tháp Thí Luyện`, Three Kingdoms faction props):
+The repository includes an articulated glTF 2.0 binary character asset at `public/models/shadow-reaper.glb`, generated deterministically via `scripts/generate-shadow-reaper-glb.mjs` (`pnpm generate:models`) and loaded on demand via `src/scene/glbLoader.ts` (`three-gltf` lazy Vite chunk):
 
-1. Keep `src/scene/lod.ts` pure Node-importable TypeScript (zero Three.js or DOM imports).
-2. Name exported GLB mesh nodes or sub-scenes with explicit LOD suffixes (`<Asset>_LOD0` for `high`, `<Asset>_LOD1` for `medium`, `<Asset>_LOD2` for `low`) or bind via `getLodProfile(graphics).quality`.
-3. Clamp runtime material texture dimensions to `lod.textureSize` (`256` / `128`, or strip diffuse maps to solid palette `MeshStandardMaterial` when `lod.textureSize === 0`).
-4. Apply `castShadow = lod.castShadowsOnProps` to non-structural ornament nodes during GLTF scene traversal (`scene.traverse`) so draw calls and shadow-map cost stay bounded identically to procedural meshes.
+1. **Pure Registry & LOD Rules (`src/scene/characterModels.ts`)**: Keep `src/scene/characterModels.ts` and `src/scene/lod.ts` pure Node-importable TypeScript (zero Three.js or DOM imports).
+2. **Explicit Node LOD Suffixes**:
+   - Core structural silhouette nodes (`*_Core` or un-suffixed rig joints): always visible across `high`, `medium`, and `low` (`castShadow = true`).
+   - Medium detail nodes (`*_LOD1`, e.g., secondary cloak panels, inner aura rays, skull brow ridges, glowing cyan eyes, mid slash wave, ground shadow disc): visible on `high` and `medium`, hidden on `low`.
+   - High detail ornaments (`*_LOD0`, e.g., shoulder smoke wisps, outer aura rays, blade filigree veins, outer violet slash trail, cloak ash): visible on `high` only.
+3. **Embedded PBR Textures & `AnimationClip`s**: Embeds 6 procedural PNG textures (`128×128` forged armor & velvet cloth normal maps plus feathered RGBA VFX maps for aura rays, halo, crescent slash wave, and shadow mist) alongside 4 `AnimationClip`s: `Idle` (`2.0s`), `Attack` (`1.15s` with sweeping 3D crescent slash ribbon), `Skill` (`1.50s` cross-crescent tempest), and `Hit` (`0.55s` knockback recoil).
+4. **Material, IBL & Shadow Scaling (`applyLodToGlbRoot`)**: Clones materials per mounted instance, enables additive VFX blending and studio IBL (`installStudioEnvironment`), enforces `flatShading = (lod.textureSize === 0)` while stripping `normalMap` on `low`, and binds `castShadow = lod.castShadowsOnProps` on `_LOD0`/`_LOD1` ornament nodes (excluding VFX/shadow-disc prefixes) while keeping `_Core` silhouette shadow casting enabled.

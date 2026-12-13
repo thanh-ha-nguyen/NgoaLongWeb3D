@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import {
   buildEnemyCombatUnits,
   buildPlayerCombatUnits,
@@ -25,6 +28,7 @@ import {
   getGeneralMaxTroops,
   loadGameState,
   migrateLoadedState,
+  resolveShowcaseBattle,
   resolveStageBattle,
 } from '../src/game/gameState.ts'
 import {
@@ -41,6 +45,15 @@ import type {
   CombatUnitSnapshot,
   FactionId,
 } from '../src/game/types.ts'
+import {
+  CHARACTER_ANIMATION_CLIPS,
+  CHARACTER_MODELS,
+  SHOWCASE_BATTLE_STAGE_ID,
+  classifyGlbNodeLod,
+  resolveUnitCharacterModel,
+  shouldCastShadowForGlbNode,
+  shouldShowGlbNodeForLod,
+} from '../src/scene/characterModels.ts'
 import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
   FACTION_CUTSCENE_THEMES,
@@ -1008,4 +1021,102 @@ test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and 
   assert.equal(migratedExisting.buildings.tavern, 7)
   assert.deepEqual(migratedExisting.heroSouls, { 'dieu-thuyen': 5 })
   assert.equal(migratedExisting.tavernTalkCount, 4)
+})
+
+test('public/models/shadow-reaper.glb has valid glTF2 binary header, 4 embedded animations, and LOD nodes', (t) => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url))
+  const glbPath = path.resolve(testDir, '..', 'public', 'models', 'shadow-reaper.glb')
+  if (!existsSync(glbPath)) {
+    t.skip('public/models/shadow-reaper.glb is git-ignored and generated in deploy-pages.yml')
+    return
+  }
+  const buf = readFileSync(glbPath)
+
+  assert.ok(buf.byteLength > 10_000, 'GLB file should be non-trivial')
+  assert.ok(buf.byteLength < 900 * 1024, `GLB file ${buf.byteLength} should stay under 900 kB`)
+  assert.equal(buf.toString('ascii', 0, 4), 'glTF')
+  assert.equal(buf.readUInt32LE(4), 2)
+  assert.equal(buf.readUInt32LE(8), buf.byteLength)
+
+  const jsonChunkLength = buf.readUInt32LE(12)
+  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'First GLB chunk must be JSON')
+  const gltfJson = JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLength)) as {
+    nodes: Array<{ name?: string }>
+    images?: unknown[]
+    textures?: unknown[]
+    animations: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>
+  }
+
+  assert.ok((gltfJson.images?.length ?? 0) >= 4, 'GLB should embed procedural PNG images')
+  assert.ok((gltfJson.textures?.length ?? 0) >= 4, 'GLB should define procedural PBR/VFX textures')
+
+  const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
+  for (const clipName of CHARACTER_ANIMATION_CLIPS) {
+    const clip = animByName.get(clipName)
+    assert.ok(clip, `Missing animation clip: ${clipName}`)
+    assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
+    assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+  }
+
+  const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
+  assert.ok(
+    nodeNames.some((n) => n.endsWith('_LOD0')),
+    'Expected _LOD0 nodes in GLB',
+  )
+  assert.ok(
+    nodeNames.some((n) => n.endsWith('_LOD1')),
+    'Expected _LOD1 nodes in GLB',
+  )
+  assert.ok(
+    nodeNames.some((n) => n.endsWith('_Core')),
+    'Expected _Core nodes in GLB',
+  )
+  assert.equal(CHARACTER_MODELS['shadow-reaper'].glbPath, '/models/shadow-reaper.glb')
+})
+
+test('characterModels LOD classifiers and unit resolver behave deterministically across tiers', () => {
+  assert.equal(classifyGlbNodeLod('BladeOuterLeft_Core'), 'core')
+  assert.equal(classifyGlbNodeLod('CyanEyeLeft_LOD1'), 'lod1')
+  assert.equal(classifyGlbNodeLod('SmokeWisp1Left_LOD0'), 'lod0')
+
+  assert.equal(shouldShowGlbNodeForLod('BladeOuterLeft_Core', 'low'), true)
+  assert.equal(shouldShowGlbNodeForLod('CyanEyeLeft_LOD1', 'low'), false)
+  assert.equal(shouldShowGlbNodeForLod('CyanEyeLeft_LOD1', 'medium'), true)
+  assert.equal(shouldShowGlbNodeForLod('SmokeWisp1Left_LOD0', 'medium'), false)
+  assert.equal(shouldShowGlbNodeForLod('SmokeWisp1Left_LOD0', 'high'), true)
+
+  assert.equal(shouldCastShadowForGlbNode('BladeOuterLeft_Core', 'low'), true)
+  assert.equal(shouldCastShadowForGlbNode('HoodCrest_LOD1', 'medium'), false)
+  assert.equal(shouldCastShadowForGlbNode('HoodCrest_LOD1', 'high'), true)
+  assert.equal(shouldCastShadowForGlbNode('SlashArc_Core', 'high'), false)
+  assert.equal(shouldCastShadowForGlbNode('AuraRay_Left0_LOD1', 'high'), false)
+  assert.equal(shouldCastShadowForGlbNode('GroundShadow_Disc_LOD1', 'high'), false)
+
+  assert.equal(
+    resolveUnitCharacterModel({ generalId: 'shadow-reaper', isBoss: true }),
+    'shadow-reaper',
+  )
+  assert.equal(
+    resolveUnitCharacterModel({ generalId: 'truong-giac', isBoss: false }),
+    'shadow-reaper',
+  )
+  assert.equal(resolveUnitCharacterModel({ generalId: 'quan-binh', isBoss: false }), null)
+})
+
+test('resolveShowcaseBattle produces deterministic BattleResult with Shadow Reaper boss and zero rewards', () => {
+  const state = createInitialState()
+  const simA = resolveShowcaseBattle(state, 42)
+  const simB = resolveShowcaseBattle(state, 42)
+
+  assert.equal(simA.stageId, SHOWCASE_BATTLE_STAGE_ID)
+  assert.deepEqual(simA, simB)
+  assert.ok(simA.events.length > 0)
+  assert.equal(simA.rewards.silver, 0)
+  assert.equal(simA.rewards.merit, 0)
+  assert.equal(simA.rewards.exp, 0)
+
+  const bossUnit = simA.initialUnits.find((u) => u.generalId === 'shadow-reaper')
+  assert.ok(bossUnit)
+  assert.equal(bossUnit.isBoss, true)
+  assert.equal(bossUnit.side, 'enemy')
 })

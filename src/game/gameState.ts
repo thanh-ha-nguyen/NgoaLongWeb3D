@@ -32,6 +32,7 @@ import type {
   ActivityEntry,
   BattleResult,
   BattleRewards,
+  CombatUnitSnapshot,
   EquipmentItem,
   FormationId,
   GameAction,
@@ -1025,6 +1026,108 @@ export function resolveStageBattle(state: GameState, stageId: string, seed = 184
   return {
     ...sim,
     rewards,
+  }
+}
+
+export function resolveShowcaseBattle(state: GameState, seed = 184): BattleResult {
+  const playerUnits = buildPlayerCombatUnits(state)
+  const enemyUnits: CombatUnitSnapshot[] = [
+    {
+      uid: 'enemy:shadow-reaper-boss',
+      generalId: 'shadow-reaper',
+      side: 'enemy',
+      faction: 'qun',
+      nameVi: 'U Minh Ảnh Sát',
+      nameEn: 'Shadow Reaper',
+      level: 10,
+      troopClass: 'strategist',
+      slot: 4,
+      troops: 760,
+      maxTroops: 760,
+      morale: 75,
+      physicalAtk: 145,
+      physicalDef: 82,
+      tacticAtk: 175,
+      tacticDef: 88,
+      strategyAtk: 195,
+      strategyDef: 92,
+      isBoss: true,
+      stunTurns: 0,
+      defDownTurns: 0,
+      atkUpTurns: 0,
+      skill: {
+        id: 'void-crescent-cleave',
+        nameVi: 'U Minh Nguyệt Trảm',
+        nameEn: 'Void Crescent Cleave',
+        descriptionVi:
+          'Chém trăng khuyết tím toàn quân địch (145% Mưu Công) và giảm phòng thủ 2 lượt.',
+        descriptionEn:
+          'Sweeps all foes with void crescent blades (145% Strategy DMG) and lowers DEF.',
+        channel: 'strategy',
+        target: 'all-enemies',
+        powerPct: 145,
+        statusApplied: { type: 'def-down', duration: 2 },
+      },
+    },
+    {
+      uid: 'enemy:void-guard-1',
+      generalId: 'linh-khan-vang',
+      side: 'enemy',
+      faction: 'qun',
+      nameVi: 'Ảnh Vệ Tiền Phong',
+      nameEn: 'Shadow Vanguard',
+      level: 6,
+      troopClass: 'infantry',
+      slot: 3,
+      troops: 360,
+      maxTroops: 360,
+      morale: 20,
+      physicalAtk: 105,
+      physicalDef: 64,
+      tacticAtk: 95,
+      tacticDef: 55,
+      strategyAtk: 55,
+      strategyDef: 50,
+      stunTurns: 0,
+      defDownTurns: 0,
+      atkUpTurns: 0,
+      skill: GENERALS['chau-thuong'].skill,
+    },
+    {
+      uid: 'enemy:void-guard-2',
+      generalId: 'linh-khan-vang-2',
+      side: 'enemy',
+      faction: 'qun',
+      nameVi: 'U Ảnh Cung Thủ',
+      nameEn: 'Dusk Archer',
+      level: 6,
+      troopClass: 'archer',
+      slot: 7,
+      troops: 310,
+      maxTroops: 310,
+      morale: 25,
+      physicalAtk: 120,
+      physicalDef: 48,
+      tacticAtk: 128,
+      tacticDef: 46,
+      strategyAtk: 60,
+      strategyDef: 44,
+      stunTurns: 0,
+      defDownTurns: 0,
+      atkUpTurns: 0,
+      skill: GENERALS['chau-thuong'].skill,
+    },
+  ]
+
+  const sim = simulateBattle(playerUnits, enemyUnits, 'showcase-shadow-reaper', seed)
+  return {
+    ...sim,
+    rewards: {
+      silver: 0,
+      merit: 0,
+      exp: 0,
+      firstClearBonus: 0,
+    },
   }
 }
 

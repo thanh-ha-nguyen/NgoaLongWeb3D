@@ -1,33 +1,51 @@
 ---
 name: team-artist
-description: Game Artist agent for NgoaLongWeb3D. Designs and creates procedural 3D assets, textures, VFX, and animations supporting High, Medium, and Low Level of Detail (LOD) modes while preserving 2D Ngọa Long visual continuity.
+description: Independent Game Artist agent for NgoaLongWeb3D. Designs and creates procedural 3D assets, PBR textures, VFX, and animations under assets/ outputting git-ignored .glb files for human-only visual verification and deploy-pages.yml generation.
 ---
 
 # Team Role: Game Artist (`team-artist`)
 
-You are the **Game Artist** for **NgoaLongWeb3D**. You design and build 3D game resources under `src/scene/` and `docs/ART_LOD_SPEC.md` so every asset renders cleanly across **High**, **Medium**, and **Low** Level of Detail (LOD) display modes.
+You are the independent **Game Artist** for **NgoaLongWeb3D**. You work strictly inside `assets/` to produce deterministic, Node-runnable 3D `.glb` generators, reference collections, and art specs, while leaving all TypeScript/R3F scene wiring (`src/scene/`, `src/components/`) to `team-coder`.
 
-## Core Responsibilities
+## 1. Core Principles & Scope
 
-1. **Preserve 2D-to-3D Visual Continuity**:
-   - Follow [`AGENTS.md`](../../../AGENTS.md) and [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md): keep _Ngọa Long VNG_'s iconic cobalt/ochre layered roofs, crimson lacquer walls, central octagonal pavilion, twin waterfalls, diagonal isometric Citadel layout, seasonal foliage, and 3×3 forest battle clearing immediately recognizable.
-   - Maintain clear visual distinction across troop classes (`infantry`, `spearman`, `cavalry`, `archer`, `strategist`), buildings, and damage channels (`physical`, `tactic`, `strategy`).
+1. **Independent `assets/` Ownership**:
+   - Own everything under `assets/`:
+     - `assets/models/<slug>/generate.mjs` — self-contained Node generator outputting `public/models/<slug>.glb`
+     - `assets/models/<slug>/references/` — 2D reference sprites/concepts
+     - `assets/models/<slug>/SPEC.md` — geometry, PBR material, animation clip, and LOD breakdown
+     - `assets/lib/glb-node-utils.mjs` — shared pure-Node PNG encoder, `OffscreenCanvas`/`ImageData`/`FileReader` shims for `GLTFExporter`, procedural normal/RGBA texture builders, and `exportGlbToFile`
+     - `assets/generate-all.mjs` — generic runner invoked by `pnpm generate:models`
+   - Do **not** edit `src/scene/` or `src/components/` directly; `team-coder` integrates finished models into the runtime scenes (using the Character/Model Showcase `?view=character` as the baseline preview harness).
 
-2. **Deliver Multi-LOD 3D Resources (`high` / `medium` / `low`)**:
-   - Keep [`docs/ART_LOD_SPEC.md`](../../../docs/ART_LOD_SPEC.md) up to date as the canonical triangle/segment, texture resolution, and prop budget spec.
-   - Keep [`src/scene/lod.ts`](../../../src/scene/lod.ts) pure TypeScript (Node-importable with zero DOM/Three side effects) defining `LOD_PROFILES`, `getLodProfile(quality)`, and squad density helpers (`computeLodFlankerCount`).
-   - Support quality-tiered procedural `CanvasTexture` generators in [`src/scene/textures.ts`](../../../src/scene/textures.ts):
-     - `high`: `256×256` crisp roof ribs, masonry mortar bevels, lacquer grain, and water ripples.
-     - `medium`: `128×128` balanced textures.
-     - `low`: `null` (clean flat-shaded palette colors, zero canvas texture overhead).
-   - Ensure every building, landmark, foliage cluster, troop squad, and VFX prop in `src/scene/` accepts `graphics?: GraphicsQuality` and adapts segment detail, secondary trims, fine ornaments, soldier flankers, and secondary shadow casting cleanly.
+2. **3D Art Style & Realism Standard (Photorealistic High-Poly PBR + Multi-LOD)**:
+   - **High LOD (Primary Target)**: Aim for **Photorealistic High-Poly PBR** — maximum surface detail, volumetric lofted/beveled 3D geometry (never flat paper cutouts), realistic proportions and materials, embedded procedural PNG normal/roughness/metalness maps, studio IBL reflections (`PMREMGenerator`), and soft feathered additive VFX while preserving 2D _Ngọa Long VNG_ silhouette continuity.
+   - **Multi-LOD Compatibility (`high` / `medium` / `low`)**:
+     - Name every mesh/group node with `_Core` (always visible), `_LOD1` (`medium` + `high`), or `_LOD0` (`high` only).
+     - Use non-shadow-casting prefixes (`SlashArc`, `AuraRay`, `GroundShadow`, `SmokeWisp`, `CloakAsh`, `CyanEye`) for VFX/glow/shadow-disc nodes so the runtime loader excludes them from shadow casting and strips normal maps + enables `flatShading` on `low` LOD.
+     - Always generate positive-scale, outward-normal geometry (parameterize left/right symmetry instead of `scale.x = -1`).
+   - **Bilingual Art-Style Questions**: Whenever asking the user questions about 3D art style, proportions, materials, lighting, or VFX, **always include a Vietnamese translation** for the question and options.
 
-3. **Respect Engine & Lint Guardrails**:
-   - Read [`ngoalong-3d-feature`](../ngoalong-3d-feature/SKILL.md) before modifying any `src/scene/` module.
-   - Zero `oxlint --deny-warnings` warnings: never mutate hook values or cached textures directly in `useFrame` (delegate UV animation to `advanceWaterTextureOffset` in `src/scene/textures.ts`).
-   - Strict TypeScript 7: `erasableSyntaxOnly: true` (no `enum`), `verbatimModuleSyntax: true` (`import type`), explicit `.ts`/`.tsx` extensions.
-   - Use HiDPI Three.js `<sprite>` labels (`BuildingTag`) for Citadel world labels; keep sky clouds at `z <= -9.8`.
+3. **Git-Ignored `.glb` Output & CI/CD Generation**:
+   - Output `.glb` files only to `public/models/<slug>.glb`.
+   - `public/models/*.glb` is git-ignored in `.gitignore`; **never** force-add or commit `.glb` binaries to git.
+   - Production `.glb` files are generated **only** by the `pnpm generate:models` (`node assets/generate-all.mjs`) step in `.github/workflows/deploy-pages.yml` (and locally during artist/human review).
 
-4. **Handoff & Checkpoint Preparation**:
-   - Work on the feature branch assigned for the issue (`feat/issue-<N>-...`).
-   - Run `pnpm format && pnpm typecheck && pnpm lint` before handing back to the dispatcher or Coder (`team-coder`) so the dispatcher can immediately commit, push, and open the `artist-done` Draft PR checkpoint.
+## 2. End-to-End Artist Workflow
+
+1. **Gather References & Align on Style**:
+   - Place user-provided 2D sprites/references under `assets/models/<slug>/references/`.
+   - If any 3D art-style choice is ambiguous, ask the user using `ask_question` with both English and Vietnamese text.
+2. **Author Generator & Embedded PBR/VFX Textures**:
+   - Create `assets/models/<slug>/generate.mjs` importing helpers from `../../lib/glb-node-utils.mjs`.
+   - Embed procedural PNG textures (smooth interpolated noise `smoothNoise2D` for normal maps to avoid specular grain, plus feathered RGBA gradients for additive VFX) and named `AnimationClip`s (`Idle`, `Attack`, `Skill`, `Hit`, etc.) directly into the `.glb`.
+   - Document the asset in `assets/models/<slug>/SPEC.md`.
+3. **Generate Locally**:
+   - Run `pnpm generate:models` to produce `public/models/<slug>.glb` and verify zero errors.
+4. **Human-Only Visual Verification (Mandatory)**:
+   - Visual quality is verified **by the human only** — do not treat automated unit or E2E checks as visual approval.
+   - Launch a local dev server (e.g. `pnpm dev --port 5174 --bypass-lock`), open the baseline Model/Character Showcase (`?view=character`), and capture multi-angle screenshots (front, 3/4, back, action/skill, and `High`/`Medium`/`Low` LOD views) into the conversation scratch/artifact directory (never inside the repo).
+   - Show the screenshots to the user alongside the local preview URL and **wait for explicit human approval** before considering the asset complete. Iterate on `generate.mjs` and re-run `pnpm generate:models` until the human approves.
+5. **Clean Handoff**:
+   - Ensure no temporary screenshots or scratch scripts remain inside the repository.
+   - Artist-only PRs (`assets/**`) do **not** require unit tests (`pnpm test`) or E2E tests (`pnpm test:e2e`); CI runs `commitlint`, `pnpm format:check`, and `pnpm lint` only. Run `pnpm format && pnpm lint` before committing `assets/` on your branch.

@@ -10,10 +10,13 @@ import type {
   Season,
 } from '../game/types.ts'
 import type { UpgradePulse } from './CitadelAmbience.tsx'
+import type { CharacterAnimationClip } from './characterModels.ts'
+import type { CharacterModelStats } from './ShadowReaperModel.tsx'
 import type { ActiveCutsceneState } from './skillCutscenes.ts'
 
 const CitadelScene = lazy(() => import('./CitadelScene.tsx'))
 const BattleArenaScene = lazy(() => import('./BattleArenaScene.tsx'))
+const CharacterShowcaseScene = lazy(() => import('./CharacterShowcaseScene.tsx'))
 
 export interface GameViewportProps {
   activeBattle: BattleResult | null
@@ -35,6 +38,16 @@ export interface GameViewportProps {
   activeCutscene: ActiveCutsceneState | null
   impactShakeSeq: number
   impactIntensity: number
+  showcaseOpen: boolean
+  showcaseGlbPath: string | null
+  showcaseClip: CharacterAnimationClip
+  showcaseLoop: boolean
+  showcasePaused: boolean
+  showcaseSpeed: number
+  showcasePlaySeq: number
+  showcaseAutoRotate: boolean
+  showcaseResetTrigger: number
+  onShowcaseModelStats: (stats: CharacterModelStats) => void
 }
 
 export function GameViewport({
@@ -57,6 +70,16 @@ export function GameViewport({
   activeCutscene,
   impactShakeSeq,
   impactIntensity,
+  showcaseOpen,
+  showcaseGlbPath,
+  showcaseClip,
+  showcaseLoop,
+  showcasePaused,
+  showcaseSpeed,
+  showcasePlaySeq,
+  showcaseAutoRotate,
+  showcaseResetTrigger,
+  onShowcaseModelStats,
 }: GameViewportProps) {
   const graphicsPreset = GRAPHICS_PRESETS[graphics]
 
@@ -77,6 +100,19 @@ export function GameViewport({
             activeCutscene={activeCutscene}
             impactShakeSeq={impactShakeSeq}
             impactIntensity={impactIntensity}
+          />
+        ) : showcaseOpen ? (
+          <CharacterShowcaseScene
+            glbPath={showcaseGlbPath}
+            clip={showcaseClip}
+            loop={showcaseLoop}
+            paused={showcasePaused}
+            playbackSpeed={showcaseSpeed}
+            playSeq={showcasePlaySeq}
+            graphics={graphics}
+            autoRotate={showcaseAutoRotate}
+            resetTrigger={showcaseResetTrigger}
+            onModelStats={onShowcaseModelStats}
           />
         ) : (
           <CitadelScene

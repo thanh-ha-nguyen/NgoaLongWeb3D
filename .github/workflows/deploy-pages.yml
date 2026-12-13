@@ -45,6 +45,9 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
+      - name: Generate 3D GLB models
+        run: pnpm generate:models
+
       - name: Build production bundle
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
