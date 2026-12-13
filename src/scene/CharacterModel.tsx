@@ -33,7 +33,7 @@ export interface CharacterScrubRequest {
 }
 
 export interface CharacterModelProps {
-  glbPath?: string
+  glbPath?: string | null
   clip?: CharacterAnimationClip
   clipVariant?: CharacterClipVariant
   loop?: boolean
@@ -50,7 +50,7 @@ export interface CharacterModelProps {
 }
 
 export function CharacterModel({
-  glbPath = '/models/spectral-warden.glb',
+  glbPath = null,
   clip = 'Idle',
   clipVariant = 'random',
   loop = true,
@@ -65,7 +65,8 @@ export function CharacterModel({
   onModelStats,
   onPlaybackState,
 }: CharacterModelProps) {
-  const [sceneRoot, setSceneRoot] = useState<Object3D | null>(null)
+  const [loadedScene, setLoadedScene] = useState<{ path: string; root: Object3D } | null>(null)
+  const sceneRoot = glbPath && loadedScene?.path === glbPath ? loadedScene.root : null
   const sceneRef = useRef<Object3D | null>(null)
   const mixerRef = useRef<AnimationMixer | null>(null)
   const actionsRef = useRef<Map<string, AnimationAction>>(new Map())
@@ -100,6 +101,9 @@ export function CharacterModel({
   }, [graphics])
 
   useEffect(() => {
+    if (!glbPath) {
+      return
+    }
     let cancelled = false
 
     loadGlbAsset(glbPath)
@@ -121,7 +125,7 @@ export function CharacterModel({
         actionsRef.current = actions
         clipNamesRef.current = names
         activeActionRef.current = null
-        setSceneRoot(cloned)
+        setLoadedScene({ path: glbPath, root: cloned })
 
         onModelStatsRef.current?.({
           ...lodStats,

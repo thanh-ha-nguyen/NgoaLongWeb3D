@@ -21,6 +21,8 @@ import {
   getTaxYield,
   getTechUpgradeCost,
 } from './data.ts'
+import { SHOWCASE_BATTLE_STAGE_ID } from '../scene/characterModels.ts'
+import type { ShowcaseModelMeta } from '../scene/characterModels.ts'
 import {
   buildEnemyCombatUnits,
   buildPlayerCombatUnits,
@@ -1029,16 +1031,20 @@ export function resolveStageBattle(state: GameState, stageId: string, seed = 184
   }
 }
 
-export function resolveShowcaseBattle(state: GameState, seed = 184): BattleResult {
+export function resolveShowcaseBattle(
+  state: GameState,
+  seed = 184,
+  showcaseModel?: ShowcaseModelMeta | null,
+): BattleResult {
   const playerUnits = buildPlayerCombatUnits(state)
   const enemyUnits: CombatUnitSnapshot[] = [
     {
-      uid: 'enemy:shadow-reaper-boss',
-      generalId: 'shadow-reaper',
+      uid: 'enemy:showcase-boss',
+      generalId: showcaseModel?.id ?? 'showcase-boss',
       side: 'enemy',
       faction: 'qun',
-      nameVi: 'U Minh Ảnh Sát',
-      nameEn: 'Shadow Reaper',
+      nameVi: showcaseModel?.nameVi ?? 'Thủ Lĩnh Thử Nghiệm',
+      nameEn: showcaseModel?.nameEn ?? 'Showcase Boss',
       level: 10,
       troopClass: 'strategist',
       slot: 4,
@@ -1051,18 +1057,17 @@ export function resolveShowcaseBattle(state: GameState, seed = 184): BattleResul
       tacticDef: 88,
       strategyAtk: 195,
       strategyDef: 92,
+      glbPath: showcaseModel?.glbPath,
       isBoss: true,
       stunTurns: 0,
       defDownTurns: 0,
       atkUpTurns: 0,
       skill: {
-        id: 'void-crescent-cleave',
-        nameVi: 'U Minh Nguyệt Trảm',
-        nameEn: 'Void Crescent Cleave',
-        descriptionVi:
-          'Chém trăng khuyết tím toàn quân địch (145% Mưu Công) và giảm phòng thủ 2 lượt.',
-        descriptionEn:
-          'Sweeps all foes with void crescent blades (145% Strategy DMG) and lowers DEF.',
+        id: 'showcase-boss-cleave',
+        nameVi: 'Cuồng Phong Loạn Trảm',
+        nameEn: 'Tempest Cleave',
+        descriptionVi: 'Quét cuồng phong toàn quân địch (145% Mưu Công) và giảm phòng thủ 2 lượt.',
+        descriptionEn: 'Sweeps all foes with a tempest cleave (145% Strategy DMG) and lowers DEF.',
         channel: 'strategy',
         target: 'all-enemies',
         powerPct: 145,
@@ -1070,12 +1075,12 @@ export function resolveShowcaseBattle(state: GameState, seed = 184): BattleResul
       },
     },
     {
-      uid: 'enemy:void-guard-1',
+      uid: 'enemy:showcase-guard-1',
       generalId: 'linh-khan-vang',
       side: 'enemy',
       faction: 'qun',
-      nameVi: 'Ảnh Vệ Tiền Phong',
-      nameEn: 'Shadow Vanguard',
+      nameVi: 'Chiến Binh Tiền Phong',
+      nameEn: 'Vanguard Infantry',
       level: 6,
       troopClass: 'infantry',
       slot: 3,
@@ -1094,12 +1099,12 @@ export function resolveShowcaseBattle(state: GameState, seed = 184): BattleResul
       skill: GENERALS['chau-thuong'].skill,
     },
     {
-      uid: 'enemy:void-guard-2',
+      uid: 'enemy:showcase-guard-2',
       generalId: 'linh-khan-vang-2',
       side: 'enemy',
       faction: 'qun',
-      nameVi: 'U Ảnh Cung Thủ',
-      nameEn: 'Dusk Archer',
+      nameVi: 'Cung Thủ Hậu Phương',
+      nameEn: 'Rearguard Archer',
       level: 6,
       troopClass: 'archer',
       slot: 7,
@@ -1119,7 +1124,7 @@ export function resolveShowcaseBattle(state: GameState, seed = 184): BattleResul
     },
   ]
 
-  const sim = simulateBattle(playerUnits, enemyUnits, 'showcase-shadow-reaper', seed)
+  const sim = simulateBattle(playerUnits, enemyUnits, SHOWCASE_BATTLE_STAGE_ID, seed)
   return {
     ...sim,
     rewards: {
