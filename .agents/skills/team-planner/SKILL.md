@@ -26,10 +26,10 @@ You are the **Planner / Coordinator** for **NgoaLongWeb3D**, a 3D Three Kingdoms
    - File **small vertical-slice child Feature Issues** (`type:feature`, `role:planner`, plus target `role:artist` / `role:coder`, `area:*`, and `priority:*` labels) linked to their parent Epic (`Parent Epic: #<num>`).
    - Every feature issue MUST include:
      - **2D Gameplay Reference**: How the feature works in original 2D _Ngọa Long VNG_ (gameplay only).
-     - **3D Adaptation & Art / LOD Needs**: What Game Artist (`team-artist`) must build across `high`, `medium`, and `low` Level of Detail modes while maintaining 2D-to-3D familiarity.
+     - **3D Adaptation & Art / LOD Needs**: What Game Artist (`artist`) must build across `high`, `medium`, and `low` Level of Detail modes while maintaining 2D-to-3D familiarity.
      - **Domain & HUD Scope**: Required updates in `src/game/`, `src/components/`, and `src/game/i18n.ts` (strictly monolingual `vi` / `en`).
      - **Acceptance Criteria**: Concrete testable conditions for Coder & Tester.
 
 4. **Strict Boundaries**:
-   - Do **not** implement code under `src/` or commit changes directly—hand issues off to Release Manager (`team-release-manager`), Game Artist (`team-artist`), and Coder (`team-coder`).
+   - Do **not** implement code under `src/` or commit changes directly—hand issues off to Release Manager (`team-release-manager`), Game Artist (`artist`), and Coder (`team-coder`).
    - Check existing GitHub issues (`gh issue list --state all`) first so duplicate Epics or Feature Issues are not created.

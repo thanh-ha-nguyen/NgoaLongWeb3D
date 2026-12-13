@@ -1,9 +1,13 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
-import { AnimationMixer, LoopOnce, LoopRepeat } from 'three'
+import { AnimationMixer, LoopOnce } from 'three'
 import type { AnimationAction, Object3D } from 'three'
 import type { GraphicsQuality } from '../game/settings.ts'
-import { CHARACTER_MODELS } from './characterModels.ts'
+import {
+  CHARACTER_MODELS,
+  isLoopingAnimationCategory,
+  pickRandomAnimationClipName,
+} from './characterModels.ts'
 import type { CharacterAnimationClip } from './characterModels.ts'
 import {
   advanceAnimationMixer,
@@ -51,8 +55,16 @@ export function ShadowReaperModel({
   const mixerRef = useRef<AnimationMixer | null>(null)
   const actionsRef = useRef<Map<string, AnimationAction>>(new Map())
   const activeActionRef = useRef<AnimationAction | null>(null)
+  const activeClipNameRef = useRef<string | null>(null)
+  const clipCategoryRef = useRef<CharacterAnimationClip>(clip)
+  const loopRef = useRef<boolean>(loop)
   const clipNamesRef = useRef<string[]>([])
   const onModelStatsRef = useRef(onModelStats)
+
+  useEffect(() => {
+    clipCategoryRef.current = clip
+    loopRef.current = loop
+  }, [clip, loop])
   const graphicsRef = useRef(graphics)
 
   useEffect(() => {
@@ -127,22 +139,25 @@ export function ShadowReaperModel({
     const mixer = mixerRef.current
     if (!mixer || !sceneRoot) return
 
-    const targetAction = actionsRef.current.get(clip) ?? actionsRef.current.get('Idle') ?? null
-    if (!targetAction) return
+    const chosenName =
+      pickRandomAnimationClipName(clipNamesRef.current, clip, activeClipNameRef.current) ??
+      pickRandomAnimationClipName(clipNamesRef.current, 'Idle', activeClipNameRef.current)
+    const targetAction = chosenName ? (actionsRef.current.get(chosenName) ?? null) : null
+    if (!targetAction || !chosenName) return
 
     const prevAction = activeActionRef.current
     if (prevAction && prevAction !== targetAction) {
       prevAction.fadeOut(0.14)
     }
 
-    const shouldLoop = clip === 'Idle' ? true : loop
     targetAction.reset()
     targetAction.enabled = true
-    targetAction.setLoop(shouldLoop ? LoopRepeat : LoopOnce, shouldLoop ? Infinity : 1)
-    targetAction.clampWhenFinished = !shouldLoop
+    targetAction.setLoop(LoopOnce, 1)
+    targetAction.clampWhenFinished = true
     targetAction.fadeIn(prevAction && prevAction !== targetAction ? 0.14 : 0.04)
     targetAction.play()
     activeActionRef.current = targetAction
+    activeClipNameRef.current = chosenName
 
     // Immediately sample the first pose even if paused
     advanceAnimationMixer(mixer, 0.001, 1)
@@ -153,16 +168,34 @@ export function ShadowReaperModel({
     if (!mixer) return
 
     const handleFinished = () => {
-      const idleAction = actionsRef.current.get('Idle')
+      const currentCategory = clipCategoryRef.current
+      if (currentCategory === 'Death') {
+        return
+      }
+
+      const shouldContinueLooping = isLoopingAnimationCategory(currentCategory) || loopRef.current
+      const nextCategory: CharacterAnimationClip = shouldContinueLooping ? currentCategory : 'Idle'
+      const nextName =
+        pickRandomAnimationClipName(
+          clipNamesRef.current,
+          nextCategory,
+          activeClipNameRef.current,
+        ) ?? pickRandomAnimationClipName(clipNamesRef.current, 'Idle', activeClipNameRef.current)
+      const nextAction = nextName ? (actionsRef.current.get(nextName) ?? null) : null
       const current = activeActionRef.current
-      if (!idleAction || !current || current === idleAction) return
-      current.fadeOut(0.18)
-      idleAction.reset()
-      idleAction.enabled = true
-      idleAction.setLoop(LoopRepeat, Infinity)
-      idleAction.fadeIn(0.18)
-      idleAction.play()
-      activeActionRef.current = idleAction
+      if (!nextAction || !nextName) return
+
+      if (current && current !== nextAction) {
+        current.fadeOut(0.18)
+      }
+      nextAction.reset()
+      nextAction.enabled = true
+      nextAction.setLoop(LoopOnce, 1)
+      nextAction.clampWhenFinished = true
+      nextAction.fadeIn(current && current !== nextAction ? 0.18 : 0.02)
+      nextAction.play()
+      activeActionRef.current = nextAction
+      activeClipNameRef.current = nextName
     }
 
     mixer.addEventListener('finished', handleFinished)

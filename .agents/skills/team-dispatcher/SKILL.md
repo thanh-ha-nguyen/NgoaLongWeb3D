@@ -98,7 +98,7 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
 0. **Resume Interrupted Draft PR or Orphan Checkpoint Branch (Highest Priority, Unless Paused)**:
    - Candidate triggers: any open PR with `isDraft == true`, OR an **`In progress`** issue `#<N>` from Step 0.3 with a remote `origin/feat/issue-<N>-*` or `origin/fix/issue-<N>-*` branch ahead of `origin/main` (for example, quota exhausted right between `git push` and `gh pr create --draft`).
    - **Pause-via-Board-Drag Guard**: Inspect the linked issue `#<N>`'s live status and labels from Step 0 before touching its branch. If `#<N>` is in **`Backlog`** (`status.id == 2` / `category == "backlog"`) or carries **`status:blocked`**, skip resuming it (the user paused it on the Project board) and continue scanning for the next eligible open PR.
-   - If `#<N>` is in **`Todo`** (`status.id == 3` / `category == "planned"`, i.e., user re-queued a paused Draft PR on the board), **PATCH** status to `"In progress"` **first**, swap `status:ready` → `status:in-progress`, and then apply the next-phase label (`phase:coder` after `artist-done`, `phase:tester` after `coder-done`, or `phase:artist` if no artist commit exists yet and `role:artist`/`area:3d-lod` applies):
+   - If `#<N>` is in **`Todo`** (`status.id == 3` / `category == "planned"`, i.e., user re-queued a paused Draft PR on the board), **PATCH** status to `"In progress"` **first**, swap `status:ready` → `status:in-progress`, and then apply the next-phase label (`phase:coder` after `artist-done`, `phase:tester` after `coder-done`, or `phase:artist` if no `.blend`/artist commit exists yet and `role:artist`/`area:3d-lod` applies):
      ```bash
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In progress"
      gh issue edit <N> --remove-label "status:ready,phase:artist,phase:coder,phase:tester" --add-label "status:in-progress,<next-phase>"
@@ -169,17 +169,15 @@ If open PR count `>= 5` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
    - Bugs: `fix/issue-<N>-<slug>`
    - Features: `feat/issue-<N>-<slug>`
 6. **Execute Subagents Sequentially with Immediate Phase Checkpointing** (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"` — **never** run two write-enabled subagents at the same time in a shared workspace):
-   - **Phase 1 — Game Artist (`team_artist`, when applicable)**:
-     - Run first if the issue has `role:artist`, `area:3d-lod`, or requires 3D meshes, textures, VFX, or `high`/`medium`/`low` LOD updates (`.agents/skills/team-artist/SKILL.md`).
-     - Immediately run `pnpm format && pnpm typecheck && pnpm lint`, create a valid Conventional Commit (for example `feat(scene): ...` — never `wip:`), push immediately (`git push -u origin <branch>`), open a **Draft PR** (`gh pr create --draft --base main --title "<type>(<scope>): <summary> (#<N>)" --body "Closes #<N> ..."` using `Fixes #<N>` for bugs), record `HEAD_SHA=$(git rev-parse HEAD)`, post:
-       ```markdown
-       Checkpoint: Game Artist phase complete. Remaining phases: Coder -> Tester -> QA sign-off.
-       <!-- dispatch-checkpoint: issue=<N> phase=artist-done head=<HEAD_SHA> -->
-       ```
-     - Keep issue `#<N>` in **`In progress`** (`status:in-progress`) and swap the live phase label to `phase:coder`:
-       ```bash
-       gh issue edit <N> --remove-label "phase:artist" --add-label "phase:coder"
-       ```
+   - **Phase 1 — Game Artist (`artist` — On-Demand Only, Never Auto-Dispatched)**:
+     - `artist` (`.agents/skills/artist/SKILL.md`) uses **Blender MCP** connected to a live Blender GUI and is **never auto-dispatched**.
+     - If the issue has `role:artist` or `area:3d-lod` and the required `.blend` asset(s) do **not** yet exist under `assets/models/<slug>/<slug>.blend` (and no `phase=artist-done` checkpoint exists):
+       - Do **not** invoke `artist`. Mark the issue blocked (`status:blocked`, removing `status:in-progress` and `phase:*`), comment asking the user to run `artist` on-demand with Blender open, and move on to the next eligible issue:
+         ```bash
+         gh issue edit <N> --remove-label "status:ready,status:in-progress,phase:artist,phase:coder,phase:tester" --add-label "status:blocked"
+         gh issue comment <N> --body "Blocked: requires 3D assets via on-demand \`artist\` (Blender MCP). Please open Blender with MCP enabled, run \`artist\` for #<N>, and move the issue back to **Todo** once \`.blend\` assets are committed."
+         ```
+     - If the required `.blend` asset(s) already exist (or `phase=artist-done` is present), skip Phase 1 and proceed directly to Phase 2 (`team_coder`, swapping `phase:artist` → `phase:coder` if needed).
    - **Phase 2 — Coder (`team_coder`)**:
      - Implement domain logic, UI/scene wiring, monolingual `vi`/`en` i18n (`src/game/i18n.ts`), and Node unit tests (`tests/game.test.ts`), following `.agents/skills/team-coder/SKILL.md` and `modern-web-guidance`.
      - Immediately run `pnpm format && pnpm test && pnpm check`, create a valid Conventional Commit (`feat(...)` or `fix(...)`), push (`git push -u origin <branch>`), open the **Draft PR** (`gh pr create --draft ...`) if Phase 1 was skipped and no Draft PR exists yet, record `HEAD_SHA=$(git rev-parse HEAD)`, post:

@@ -5,7 +5,7 @@ import type { Group, Mesh } from 'three'
 import { getCopy, pickLocalized } from '../game/i18n.ts'
 import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { CombatUnitSnapshot, TroopClass } from '../game/types.ts'
-import { resolveUnitCharacterModel } from './characterModels.ts'
+import { isLoopingAnimationCategory, resolveUnitCharacterModel } from './characterModels.ts'
 import type { CharacterAnimationClip } from './characterModels.ts'
 import { computeLodFlankerCount, getLodProfile } from './lod.ts'
 import type { LodProfile } from './lod.ts'
@@ -246,17 +246,21 @@ export function TroopSquad3D({
   const copy = getCopy(language)
   const lod = getLodProfile(graphics)
   const characterModelId = resolveUnitCharacterModel(unit)
-  const commanderClip: CharacterAnimationClip = isSkillCasting
-    ? 'Skill'
-    : isHit
-      ? 'Hit'
-      : isAttacking
-        ? 'Attack'
-        : 'Idle'
+  const isAlive = unit.troops > 0
+  const commanderClip: CharacterAnimationClip = !isAlive
+    ? 'Death'
+    : isSkillCasting
+      ? 'Skill'
+      : isHit
+        ? 'Hit'
+        : isAttacking
+          ? 'Attack'
+          : isActor
+            ? 'Move'
+            : 'Idle'
   const squadRef = useRef<Group>(null)
   const auraRef = useRef<Mesh>(null)
   const flagRef = useRef<Mesh>(null)
-  const isAlive = unit.troops > 0
   const facingDir = unit.side === 'player' ? 1 : -1
   const factionColor = unit.side === 'player' ? '#b82b24' : '#2a68b3'
   const poleSegments = Math.max(4, Math.floor(lod.cylinderSegments * 0.55))
@@ -372,7 +376,7 @@ export function TroopSquad3D({
           {characterModelId === 'shadow-reaper' ? (
             <ShadowReaperModel
               clip={commanderClip}
-              loop={commanderClip === 'Idle'}
+              loop={isLoopingAnimationCategory(commanderClip)}
               playSeq={actionKey}
               graphics={graphics}
               position={[0.08, 0.08, 0]}

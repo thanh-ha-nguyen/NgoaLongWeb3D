@@ -4,7 +4,7 @@ import { getLodProfile } from './lod.ts'
 
 export type CharacterModelId = 'shadow-reaper'
 
-export type CharacterAnimationClip = 'Idle' | 'Attack' | 'Skill' | 'Hit'
+export type CharacterAnimationClip = 'Idle' | 'Move' | 'Attack' | 'Skill' | 'Hit' | 'Death'
 
 export type GlbNodeLodTier = 'core' | 'lod1' | 'lod0'
 
@@ -20,10 +20,46 @@ export interface CharacterModelDef {
 
 export const CHARACTER_ANIMATION_CLIPS: ReadonlyArray<CharacterAnimationClip> = [
   'Idle',
+  'Move',
   'Attack',
   'Skill',
   'Hit',
+  'Death',
 ]
+
+export function isLoopingAnimationCategory(clip: CharacterAnimationClip): boolean {
+  return clip === 'Idle' || clip === 'Move'
+}
+
+export function collectCategoryClipNames(
+  availableClipNames: ReadonlyArray<string>,
+  category: CharacterAnimationClip,
+): string[] {
+  const prefix = `${category}_`
+  const variants = availableClipNames.filter((name) => name.startsWith(prefix))
+  if (variants.length > 0) {
+    return variants
+  }
+  return availableClipNames.includes(category) ? [category] : []
+}
+
+export function pickRandomAnimationClipName(
+  availableClipNames: ReadonlyArray<string>,
+  category: CharacterAnimationClip,
+  lastPlayedName: string | null = null,
+  rng: () => number = Math.random,
+): string | null {
+  const candidates = collectCategoryClipNames(availableClipNames, category)
+  if (candidates.length === 0) return null
+  if (candidates.length === 1) return candidates[0] ?? null
+
+  const pool =
+    lastPlayedName && candidates.includes(lastPlayedName)
+      ? candidates.filter((name) => name !== lastPlayedName)
+      : candidates
+  const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length))
+  return pool[idx] ?? candidates[0] ?? null
+}
 
 export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-shadow-reaper'
 
