@@ -43,7 +43,7 @@ You are the **on-demand Game Artist** for **NgoaLongWeb3D**. You work strictly i
    - If any 3D art-style choice is ambiguous, ask the user using `ask_question` with both English and Vietnamese text.
 2. **Author `.blend` via Blender MCP**:
    - Build geometry, materials, PBR textures (packed into the `.blend`), and NLA/Action animation clips (`Idle`, `Attack`, `Skill`, `Hit`, etc.) in Blender via MCP.
-   - Apply transforms, verify outward normals, enforce `_Core` / `_LOD1` / `_LOD0` naming, and save `assets/models/<slug>/<slug>.blend`.
+   - Apply transforms, verify outward normals, enforce `_Core` / `_LOD1` / `_LOD0` naming, and save `assets/models/<slug>/<slug>.blend` with compression enabled (`bpy.ops.wm.save_as_mainfile(compress=True)`).
    - Document the asset in `assets/models/<slug>/SPEC.md`.
 3. **Export `.glb` Locally**:
    - Run `pnpm generate:models` (or export via `assets/lib/export-glb.py`) to produce `public/models/<slug>.glb` and verify zero export errors.
@@ -53,4 +53,5 @@ You are the **on-demand Game Artist** for **NgoaLongWeb3D**. You work strictly i
    - Show the screenshots to the user alongside the local preview URL and **wait for explicit human approval** before considering the asset complete. Iterate in Blender via MCP and re-run `pnpm generate:models` until the human approves.
 5. **Clean Handoff**:
    - Ensure no temporary screenshots or scratch scripts remain inside the repository.
+   - **Git LFS Storage Hygiene**: Every pushed `.blend` revision adds its full file size to Git LFS storage. Iterate locally and wait for human visual approval before committing/pushing `.blend` files, and squash/amend intermediate `.blend` commits on your branch before pushing.
    - Artist-only PRs (`assets/**`) do **not** require unit tests (`pnpm test`) or E2E tests (`pnpm test:e2e`); CI runs `commitlint`, `pnpm format:check`, and `pnpm lint` only. Run `pnpm format && pnpm lint` before committing `assets/` on your branch.
