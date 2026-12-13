@@ -48,15 +48,21 @@ import type {
 import {
   CHARACTER_ANIMATION_CLIPS,
   CHARACTER_MODELS,
+  SHOWCASE_AUTO_CYCLE_CLIPS,
+  SHOWCASE_AUTO_CYCLE_MS,
   SHOWCASE_BATTLE_STAGE_ID,
   classifyGlbNodeLod,
   collectCategoryClipNames,
   isLoopingAnimationCategory,
+  isShowcaseAutoCycleClip,
+  pickNextShowcaseAutoClip,
   pickRandomAnimationClipName,
+  resolveShowcaseModelMeta,
   resolveUnitCharacterModel,
   shouldCastShadowForGlbNode,
   shouldShowGlbNodeForLod,
 } from '../src/scene/characterModels.ts'
+import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
 import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
   FACTION_CUTSCENE_THEMES,
@@ -1173,4 +1179,188 @@ test('character animation categories support 3 variants per category with non-re
     'Idle',
   )
   assert.equal(pickRandomAnimationClipName(['Idle'], 'Death'), null)
+})
+
+test('showcase model metadata localizes Spectral Warden, auto-cycle excludes Hit/Death with 3s delay, and frame controls omit f suffix', () => {
+  const spectralMeta = resolveShowcaseModelMeta({
+    id: 'spectral-warden',
+    glbPath: '/models/spectral-warden.glb',
+  })
+  assert.equal(spectralMeta.nameVi, 'U Linh Giám Quân')
+  assert.equal(spectralMeta.nameEn, 'Spectral Warden')
+  assert.equal(spectralMeta.titleVi, 'Trọng Bộ Binh U Hỏa')
+  assert.equal(spectralMeta.titleEn, 'Hellfire Heavy Infantry')
+
+  assert.equal(SHOWCASE_AUTO_CYCLE_MS, 3000)
+  assert.deepEqual(SHOWCASE_AUTO_CYCLE_CLIPS, ['Idle', 'Move', 'Attack', 'Skill'])
+  assert.equal(isShowcaseAutoCycleClip('Idle'), true)
+  assert.equal(isShowcaseAutoCycleClip('Move'), true)
+  assert.equal(isShowcaseAutoCycleClip('Attack'), true)
+  assert.equal(isShowcaseAutoCycleClip('Skill'), true)
+  assert.equal(isShowcaseAutoCycleClip('Hit'), false)
+  assert.equal(isShowcaseAutoCycleClip('Death'), false)
+
+  for (const current of CHARACTER_ANIMATION_CLIPS) {
+    for (const roll of [0, 0.34, 0.67, 0.99]) {
+      const next = pickNextShowcaseAutoClip(current, () => roll)
+      assert.ok(SHOWCASE_AUTO_CYCLE_CLIPS.includes(next))
+      assert.notEqual(next, 'Hit')
+      assert.notEqual(next, 'Death')
+      if (isShowcaseAutoCycleClip(current)) {
+        assert.notEqual(next, current)
+      }
+    }
+  }
+
+  for (const lang of ['vi', 'en'] as const) {
+    const sc = getCopy(lang).showcase
+    assert.equal(sc.prevFrameBtn, '◀ 1')
+    assert.equal(sc.nextFrameBtn, '1 ▶')
+    assert.equal(sc.frameStatus('Attack_1', 12, 46), 'Attack_1 · 12/46')
+    assert.equal(sc.frameStatus('', 0, 24), '0/24')
+    assert.ok(!sc.prevFrameBtn.includes('f'))
+    assert.ok(!sc.nextFrameBtn.includes('f'))
+    assert.ok(!sc.frameStatus('Idle_1', 5, 48).includes('f'))
+  }
+})
+
+test('flail Verlet physics obeys gravity, link length conservation, inertia, floor collision, and torso clearance', () => {
+  const lengths = [0.165, 0.151, 0.19] as const
+  const baseParams = {
+    lengths,
+    scale: 1,
+    floorY: 0,
+    bodyCenterX: 0,
+    bodyCenterZ: 0,
+    bodyMinY: 0.18,
+    bodyMaxY: 1.65,
+    bodyRadius: 0.31,
+    handleDir: { x: -1, y: 0, z: 0 },
+  }
+
+  // 1. Released horizontally at y=1.2, gravity swings the heavy ball downward while preserving link lengths
+  const state = createFlailVerletState(
+    { x: -0.65, y: 1.2, z: 0 },
+    { x: -0.65 - lengths[0], y: 1.2, z: 0 },
+    { x: -0.65 - lengths[0] - lengths[1], y: 1.2, z: 0 },
+    { x: -0.65 - lengths[0] - lengths[1] - lengths[2], y: 1.2, z: 0 },
+  )
+
+  for (let i = 0; i < 180; i++) {
+    stepFlailVerletChain(state, { x: -0.65, y: 1.2, z: 0 }, 1 / 60, baseParams)
+  }
+
+  assert.ok(state.pos[1].y < state.pos[0].y, 'Chain_1 should hang below anchor under gravity')
+  assert.ok(state.pos[2].y < state.pos[1].y, 'Chain_2 should hang below Chain_1 under gravity')
+  assert.ok(state.pos[3].y < state.pos[2].y, 'FlailHead should hang below Chain_2 under gravity')
+
+  for (let i = 0; i < 3; i++) {
+    const a = state.pos[i]
+    const b = state.pos[i + 1]
+    const dist = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
+    assert.ok(
+      Math.abs(dist - lengths[i]) < 0.004,
+      `Link ${i} length should stay conserved (${dist.toFixed(4)} vs ${lengths[i]})`,
+    )
+  }
+
+  // 2. Rapid forward acceleration (+Z) makes heavy ball lag behind anchor (inertial trail)
+  const swingState = createFlailVerletState(
+    { x: -0.7, y: 1.1, z: 0 },
+    { x: -0.7, y: 1.1 - lengths[0], z: 0 },
+    { x: -0.7, y: 1.1 - lengths[0] - lengths[1], z: 0 },
+    { x: -0.7, y: 1.1 - lengths[0] - lengths[1] - lengths[2], z: 0 },
+  )
+  for (let i = 1; i <= 10; i++) {
+    stepFlailVerletChain(swingState, { x: -0.7, y: 1.1, z: i * 0.08 }, 1 / 60, baseParams)
+  }
+  assert.ok(
+    swingState.pos[3].z < swingState.pos[0].z - 0.12,
+    'Heavy flail ball should trail behind rapidly accelerating handle',
+  )
+
+  // 3. Low drop near ground never penetrates floorY + ball clearance
+  const dropState = createFlailVerletState(
+    { x: -0.7, y: 0.28, z: 0.2 },
+    { x: -0.7, y: 0.2, z: 0.2 },
+    { x: -0.7, y: 0.1, z: 0.2 },
+    { x: -0.7, y: 0.02, z: 0.2 },
+  )
+  for (let i = 0; i < 60; i++) {
+    stepFlailVerletChain(dropState, { x: -0.7, y: 0.22, z: 0.2 }, 1 / 60, baseParams)
+  }
+  assert.ok(dropState.pos[3].y >= 0.14, 'Flail ball must never sink beneath ground pedestal')
+
+  // 4. Body capsule collision keeps flail ball outside armored torso cylinder
+  const bodyState = createFlailVerletState(
+    { x: -0.45, y: 1.1, z: 0 },
+    { x: -0.25, y: 1.0, z: 0 },
+    { x: -0.1, y: 0.9, z: 0 },
+    { x: 0.0, y: 0.85, z: 0 },
+  )
+  stepFlailVerletChain(bodyState, { x: -0.45, y: 1.1, z: 0 }, 1 / 60, baseParams)
+  const radialDist = Math.hypot(bodyState.pos[3].x, bodyState.pos[3].z)
+  assert.ok(
+    radialDist >= baseParams.bodyRadius,
+    `Flail ball should stay clear of torso capsule (r=${radialDist.toFixed(3)})`,
+  )
+
+  // 5. Active arm thrust flings the flail far outward, then heavy weight damps it back in 1-2 slowing swings
+  const heavyState = createFlailVerletState(
+    { x: -0.7, y: 1.2, z: 0 },
+    { x: -0.7, y: 1.2 - lengths[0], z: 0 },
+    { x: -0.7, y: 1.2 - lengths[0] - lengths[1], z: 0 },
+    { x: -0.7, y: 1.2 - lengths[0] - lengths[1] - lengths[2], z: 0 },
+  )
+  let peakForwardFling = 0
+  let peakReverseSwing = 0
+  let peakSecondForward = 0
+  let swingSignFlips = 0
+  let prevSign = 0
+  for (let i = 1; i <= 120; i++) {
+    // Realistic 12-frame forward arm swing arc, then handle brakes and holds steady
+    const t = Math.min(1, i / 12)
+    const anchorZ = 0.85 * (1 - (1 - t) * (1 - t))
+    const anchorY = 1.2 + 0.18 * Math.sin(t * Math.PI)
+    stepFlailVerletChain(heavyState, { x: -0.7, y: anchorY, z: anchorZ }, 1 / 60, baseParams)
+
+    if (i > 14) {
+      const dz = heavyState.pos[3].z - heavyState.pos[0].z
+      if (dz > peakForwardFling && peakReverseSwing === 0) peakForwardFling = dz
+      if (peakForwardFling > 0.25 && -dz > peakReverseSwing) {
+        peakReverseSwing = -dz
+      }
+      if (peakReverseSwing > 0.08 && dz > peakSecondForward) {
+        peakSecondForward = dz
+      }
+      if (Math.abs(dz) > 0.03) {
+        const sign = dz > 0 ? 1 : -1
+        if (prevSign !== 0 && sign !== prevSign) {
+          swingSignFlips += 1
+        }
+        prevSign = sign
+      }
+    }
+  }
+  assert.ok(
+    peakForwardFling >= 0.44,
+    `Flail must fling far outward when the arm thrusts forward (got +${peakForwardFling.toFixed(3)}m)`,
+  )
+  assert.ok(
+    peakReverseSwing >= 0.2 && peakReverseSwing < peakForwardFling * 0.8,
+    `First return swing should be shorter/slower than initial fling (reverse=${peakReverseSwing.toFixed(3)}m vs fling=${peakForwardFling.toFixed(3)}m)`,
+  )
+  assert.ok(
+    peakSecondForward <= peakReverseSwing * 0.4,
+    `Second swing should decay rapidly under heavy weight (second=${peakSecondForward.toFixed(3)}m vs reverse=${peakReverseSwing.toFixed(3)}m)`,
+  )
+  assert.ok(
+    swingSignFlips >= 1 && swingSignFlips <= 2,
+    `Heavy flail should swing back 1-2 times after initial fling (got ${swingSignFlips})`,
+  )
+  assert.ok(
+    Math.abs(heavyState.pos[3].z - heavyState.pos[0].z) < 0.025 &&
+      heavyState.pos[3].y < heavyState.pos[0].y - 0.49,
+    'Flail ball should settle dead vertical beneath the handle after 1-2 progressively slower swings',
+  )
 })

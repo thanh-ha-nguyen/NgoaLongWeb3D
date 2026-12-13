@@ -10,8 +10,12 @@ import type {
   Season,
 } from '../game/types.ts'
 import type { UpgradePulse } from './CitadelAmbience.tsx'
-import type { CharacterAnimationClip } from './characterModels.ts'
-import type { CharacterModelStats } from './ShadowReaperModel.tsx'
+import type { CharacterAnimationClip, CharacterClipVariant } from './characterModels.ts'
+import type {
+  CharacterModelStats,
+  CharacterPlaybackState,
+  CharacterScrubRequest,
+} from './ShadowReaperModel.tsx'
 import type { ActiveCutsceneState } from './skillCutscenes.ts'
 
 const CitadelScene = lazy(() => import('./CitadelScene.tsx'))
@@ -41,13 +45,16 @@ export interface GameViewportProps {
   showcaseOpen: boolean
   showcaseGlbPath: string | null
   showcaseClip: CharacterAnimationClip
+  showcaseClipVariant: CharacterClipVariant
   showcaseLoop: boolean
   showcasePaused: boolean
   showcaseSpeed: number
   showcasePlaySeq: number
+  showcaseScrubRequest: CharacterScrubRequest | null
   showcaseAutoRotate: boolean
   showcaseResetTrigger: number
   onShowcaseModelStats: (stats: CharacterModelStats) => void
+  onShowcasePlaybackState: (state: CharacterPlaybackState) => void
 }
 
 export function GameViewport({
@@ -73,13 +80,16 @@ export function GameViewport({
   showcaseOpen,
   showcaseGlbPath,
   showcaseClip,
+  showcaseClipVariant,
   showcaseLoop,
   showcasePaused,
   showcaseSpeed,
   showcasePlaySeq,
+  showcaseScrubRequest,
   showcaseAutoRotate,
   showcaseResetTrigger,
   onShowcaseModelStats,
+  onShowcasePlaybackState,
 }: GameViewportProps) {
   const graphicsPreset = GRAPHICS_PRESETS[graphics]
 
@@ -105,14 +115,17 @@ export function GameViewport({
           <CharacterShowcaseScene
             glbPath={showcaseGlbPath}
             clip={showcaseClip}
+            clipVariant={showcaseClipVariant}
             loop={showcaseLoop}
             paused={showcasePaused}
             playbackSpeed={showcaseSpeed}
             playSeq={showcasePlaySeq}
+            scrubRequest={showcaseScrubRequest}
             graphics={graphics}
             autoRotate={showcaseAutoRotate}
             resetTrigger={showcaseResetTrigger}
             onModelStats={onShowcaseModelStats}
+            onPlaybackState={onShowcasePlaybackState}
           />
         ) : (
           <CitadelScene
