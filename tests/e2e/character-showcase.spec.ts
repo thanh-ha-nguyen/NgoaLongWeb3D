@@ -1,7 +1,50 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+
+interface ManifestModelEntry {
+  id: string
+  glbPath: string
+  nameVi?: string
+  nameEn?: string
+}
+
+interface ResolvedShowcaseModel {
+  id: string
+  glbPath: string
+  nameVi: string
+  nameEn: string
+}
+
+function formatSlugLabel(id: string): string {
+  return (
+    id
+      .split('/')
+      .pop()
+      ?.split(/[-_]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ') || id
+  )
+}
+
+function readFirstShowcaseModel(): ResolvedShowcaseModel | null {
+  const manifestPath = path.resolve('public/models/manifest.json')
+  if (!existsSync(manifestPath)) return null
+  const entries = JSON.parse(readFileSync(manifestPath, 'utf8')) as ManifestModelEntry[]
+  const first = entries[0]
+  if (!first) return null
+  const glbFile = path.resolve('public', first.glbPath.replace(/^\/+/, ''))
+  if (!existsSync(glbFile)) return null
+  const fallback = formatSlugLabel(first.id)
+  return {
+    id: first.id,
+    glbPath: first.glbPath,
+    nameVi: first.nameVi?.trim() || fallback,
+    nameEn: first.nameEn?.trim() || fallback,
+  }
+}
 
 async function expectHealthyCanvas(page: Page) {
   const canvas = page.locator('canvas').first()
@@ -23,10 +66,12 @@ function parseVisibleMeshCount(text: string): number {
 test('loads animated character GLB in Character Showcase, toggles clips/LOD, and runs Battle Demo cleanly', async ({
   page,
 }) => {
+  const modelMeta = readFirstShowcaseModel()
   test.skip(
-    !existsSync(path.resolve('public/models/spectral-warden.glb')),
-    'public/models/spectral-warden.glb is git-ignored and generated in deploy-pages.yml',
+    !modelMeta,
+    'public/models/manifest.json and GLB assets are git-ignored and generated in deploy-pages.yml',
   )
+  if (!modelMeta) return
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
   let glbStatus: number | null = null
@@ -40,7 +85,7 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
     pageErrors.push(err.message)
   })
   page.on('response', (res) => {
-    if (new URL(res.url()).pathname === '/models/spectral-warden.glb') {
+    if (new URL(res.url()).pathname === modelMeta.glbPath) {
       glbStatus = res.status()
     }
   })
@@ -51,15 +96,17 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
   // Open Character Showcase from Citadel dock (Vietnamese default)
   await page.locator('#open-character-showcase-btn').click()
   await expect(page.locator('.showcase-top-bar')).toBeVisible()
-  await expect(page.locator('.showcase-title')).toHaveText('U Linh Giám Quân')
-  await expect(page.locator('.showcase-top-bar')).not.toContainText('Spectral Warden')
+  await expect(page.locator('.showcase-title')).toHaveText(modelMeta.nameVi)
+  if (modelMeta.nameEn !== modelMeta.nameVi) {
+    await expect(page.locator('.showcase-top-bar')).not.toContainText(modelMeta.nameEn)
+  }
   await expectHealthyCanvas(page)
 
   // Verify GLB loaded via HTTP 200, dropdown populated from manifest, and stats populated
-  await expect(page.locator('#showcase-model-select')).toHaveValue('spectral-warden')
+  await expect(page.locator('#showcase-model-select')).toHaveValue(modelMeta.id)
   await expect.poll(() => glbStatus).toBe(200)
   const statsLocator = page.getByTestId('showcase-mesh-stats')
-  await expect(statsLocator).toContainText('18 hoạt ảnh')
+  await expect(statsLocator).toContainText(/\d+ hoạt ảnh/)
 
   const highCount = parseVisibleMeshCount((await statsLocator.textContent()) ?? '')
   expect(highCount).toBeGreaterThan(40)
@@ -105,9 +152,11 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
 
   await page.goto('/?view=character')
   await expect(page.locator('.showcase-top-bar')).toBeVisible()
-  await expect(page.locator('.showcase-title')).toHaveText('Spectral Warden')
-  await expect(page.locator('.showcase-top-bar')).not.toContainText('U Linh Giám Quân')
-  await expect(statsLocator).toContainText('18 clips')
+  await expect(page.locator('.showcase-title')).toHaveText(modelMeta.nameEn)
+  if (modelMeta.nameEn !== modelMeta.nameVi) {
+    await expect(page.locator('.showcase-top-bar')).not.toContainText(modelMeta.nameVi)
+  }
+  await expect(statsLocator).toContainText(/\d+ clips/)
 
   // Launch Battle Demo directly from Character Showcase
   await page.locator('#showcase-battle-demo-btn').click()
@@ -129,7 +178,7 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
     }
   }
   await expect(reportOverlay).toBeVisible()
-  await expect(reportOverlay).toContainText('Shadow Reaper')
+  await expect(reportOverlay).toContainText(modelMeta.nameEn)
 
   await page.locator('#battle-return-citadel-btn').click()
   await expect(page.locator('#open-campaign-btn')).toBeVisible()
@@ -142,10 +191,12 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
 test('character showcase localizes model name, omits f in frame controls, and keeps orbit + animation toggles when HUD is hidden', async ({
   page,
 }) => {
+  const modelMeta = readFirstShowcaseModel()
   test.skip(
-    !existsSync(path.resolve('public/models/spectral-warden.glb')),
-    'public/models/spectral-warden.glb is git-ignored and generated via pnpm generate:models',
+    !modelMeta,
+    'public/models/manifest.json and GLB assets are git-ignored and generated via pnpm generate:models',
   )
+  if (!modelMeta) return
 
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
@@ -161,9 +212,11 @@ test('character showcase localizes model name, omits f in frame controls, and ke
   await expect(page.locator('.showcase-top-bar')).toBeVisible()
 
   // Vietnamese default model name
-  await expect(page.locator('#showcase-model-select')).toHaveValue('spectral-warden')
-  await expect(page.locator('.showcase-title')).toHaveText('U Linh Giám Quân')
-  await expect(page.locator('.showcase-top-bar')).not.toContainText('Spectral Warden')
+  await expect(page.locator('#showcase-model-select')).toHaveValue(modelMeta.id)
+  await expect(page.locator('.showcase-title')).toHaveText(modelMeta.nameVi)
+  if (modelMeta.nameEn !== modelMeta.nameVi) {
+    await expect(page.locator('.showcase-top-bar')).not.toContainText(modelMeta.nameEn)
+  }
 
   // Frame playback controls omit "f"
   await expect(page.locator('#showcase-prev-frame-btn')).toHaveText('◀ 1')

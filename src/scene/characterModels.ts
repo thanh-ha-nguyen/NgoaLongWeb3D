@@ -1,5 +1,4 @@
 import type { GraphicsQuality } from '../game/settings.ts'
-import type { CombatUnitSnapshot } from '../game/types.ts'
 import { getLodProfile } from './lod.ts'
 
 export type CharacterModelId = string
@@ -94,9 +93,8 @@ export function pickNextShowcaseAutoClip(
   return pool[idx] ?? 'Idle'
 }
 
-export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-shadow-reaper'
+export const SHOWCASE_BATTLE_STAGE_ID = 'showcase-battle'
 
-const SHADOW_REAPER_GENERAL_IDS = new Set(['shadow-reaper', 'truong-bao', 'truong-giac'])
 const NON_SHADOW_CASTING_PREFIXES = [
   'SlashArc',
   'AuraRay',
@@ -168,13 +166,4 @@ export function resolveShowcaseModelMeta(entry: PublicGlbModelEntry): ShowcaseMo
     titleVi: entry.titleVi?.trim() || 'GLB',
     titleEn: entry.titleEn?.trim() || 'GLB',
   }
-}
-
-export function resolveUnitCharacterModel(
-  unit: Pick<CombatUnitSnapshot, 'generalId' | 'isBoss'>,
-): CharacterModelId | null {
-  if (unit.isBoss === true || SHADOW_REAPER_GENERAL_IDS.has(unit.generalId)) {
-    return 'shadow-reaper'
-  }
-  return null
 }

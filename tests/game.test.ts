@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -57,7 +57,6 @@ import {
   pickNextShowcaseAutoClip,
   pickRandomAnimationClipName,
   resolveShowcaseModelMeta,
-  resolveUnitCharacterModel,
   shouldCastShadowForGlbNode,
   shouldShowGlbNodeForLod,
 } from '../src/scene/characterModels.ts'
@@ -1031,62 +1030,78 @@ test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and 
   assert.equal(migratedExisting.tavernTalkCount, 4)
 })
 
-test('public/models/spectral-warden.glb has valid glTF2 binary header, 18 embedded animations, and LOD nodes', (t) => {
+test('generated public/models/*.glb assets have valid glTF2 binary headers, embedded animations, and LOD nodes', (t) => {
   const testDir = path.dirname(fileURLToPath(import.meta.url))
-  const glbPath = path.resolve(testDir, '..', 'public', 'models', 'spectral-warden.glb')
-  if (!existsSync(glbPath)) {
-    t.skip('public/models/spectral-warden.glb is git-ignored and generated in deploy-pages.yml')
+  const modelsDir = path.resolve(testDir, '..', 'public', 'models')
+  const glbFiles = existsSync(modelsDir)
+    ? readdirSync(modelsDir).filter((file) => file.endsWith('.glb'))
+    : []
+  if (glbFiles.length === 0) {
+    t.skip('public/models/*.glb files are git-ignored and generated in deploy-pages.yml')
     return
   }
-  const buf = readFileSync(glbPath)
 
-  assert.ok(buf.byteLength > 10_000, 'GLB file should be non-trivial')
-  assert.ok(buf.byteLength < 5 * 1024 * 1024, `GLB file ${buf.byteLength} should stay under 5 MB`)
-  assert.equal(buf.toString('ascii', 0, 4), 'glTF')
-  assert.equal(buf.readUInt32LE(4), 2)
-  assert.equal(buf.readUInt32LE(8), buf.byteLength)
+  for (const fileName of glbFiles) {
+    const glbPath = path.resolve(modelsDir, fileName)
+    const buf = readFileSync(glbPath)
 
-  const jsonChunkLength = buf.readUInt32LE(12)
-  assert.equal(buf.readUInt32LE(16), 0x4e4f534a, 'First GLB chunk must be JSON')
-  const gltfJson = JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLength)) as {
-    nodes: Array<{ name?: string }>
-    images?: unknown[]
-    textures?: unknown[]
-    animations: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>
-  }
+    assert.ok(buf.byteLength > 10_000, `${fileName} should be non-trivial`)
+    assert.ok(
+      buf.byteLength < 5 * 1024 * 1024,
+      `${fileName} (${buf.byteLength} bytes) should stay under 5 MB`,
+    )
+    assert.equal(buf.toString('ascii', 0, 4), 'glTF')
+    assert.equal(buf.readUInt32LE(4), 2)
+    assert.equal(buf.readUInt32LE(8), buf.byteLength)
 
-  assert.ok((gltfJson.images?.length ?? 0) >= 4, 'GLB should embed procedural PNG images')
-  assert.ok((gltfJson.textures?.length ?? 0) >= 4, 'GLB should define procedural PBR/VFX textures')
-
-  const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
-  const availableNames = gltfJson.animations.map((a) => a.name ?? '').filter(Boolean)
-  for (const category of CHARACTER_ANIMATION_CLIPS) {
-    const matchedNames = collectCategoryClipNames(availableNames, category)
-    assert.ok(matchedNames.length > 0, `Missing animation clip(s) for category: ${category}`)
-    for (const clipName of matchedNames) {
-      const clip = animByName.get(clipName)
-      assert.ok(clip, `Missing animation clip: ${clipName}`)
-      assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
-      assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+    const jsonChunkLength = buf.readUInt32LE(12)
+    assert.equal(buf.readUInt32LE(16), 0x4e4f534a, `${fileName} first GLB chunk must be JSON`)
+    const gltfJson = JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLength)) as {
+      nodes: Array<{ name?: string }>
+      images?: unknown[]
+      textures?: unknown[]
+      animations: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>
     }
-  }
 
-  const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
-  assert.ok(
-    nodeNames.some((n) => n.endsWith('_LOD0')),
-    'Expected _LOD0 nodes in GLB',
-  )
-  assert.ok(
-    nodeNames.some((n) => n.endsWith('_LOD1')),
-    'Expected _LOD1 nodes in GLB',
-  )
-  assert.ok(
-    nodeNames.some((n) => n.endsWith('_Core')),
-    'Expected _Core nodes in GLB',
-  )
+    assert.ok((gltfJson.images?.length ?? 0) >= 4, `${fileName} should embed procedural PNG images`)
+    assert.ok(
+      (gltfJson.textures?.length ?? 0) >= 4,
+      `${fileName} should define procedural PBR/VFX textures`,
+    )
+
+    const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
+    const availableNames = gltfJson.animations.map((a) => a.name ?? '').filter(Boolean)
+    for (const category of CHARACTER_ANIMATION_CLIPS) {
+      const matchedNames = collectCategoryClipNames(availableNames, category)
+      assert.ok(
+        matchedNames.length > 0,
+        `${fileName} missing animation clip(s) for category: ${category}`,
+      )
+      for (const clipName of matchedNames) {
+        const clip = animByName.get(clipName)
+        assert.ok(clip, `${fileName} missing animation clip: ${clipName}`)
+        assert.ok((clip.channels?.length ?? 0) > 0, `${clipName} must have animation channels`)
+        assert.ok((clip.samplers?.length ?? 0) > 0, `${clipName} must have animation samplers`)
+      }
+    }
+
+    const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
+    assert.ok(
+      nodeNames.some((n) => n.endsWith('_LOD0')),
+      `${fileName} expected _LOD0 nodes in GLB`,
+    )
+    assert.ok(
+      nodeNames.some((n) => n.endsWith('_LOD1')),
+      `${fileName} expected _LOD1 nodes in GLB`,
+    )
+    assert.ok(
+      nodeNames.some((n) => n.endsWith('_Core')),
+      `${fileName} expected _Core nodes in GLB`,
+    )
+  }
 })
 
-test('characterModels LOD classifiers and unit resolver behave deterministically across tiers', () => {
+test('characterModels LOD classifiers behave deterministically across tiers', () => {
   assert.equal(classifyGlbNodeLod('BladeOuterLeft_Core'), 'core')
   assert.equal(classifyGlbNodeLod('CyanEyeLeft_LOD1'), 'lod1')
   assert.equal(classifyGlbNodeLod('SmokeWisp1Left_LOD0'), 'lod0')
@@ -1103,19 +1118,9 @@ test('characterModels LOD classifiers and unit resolver behave deterministically
   assert.equal(shouldCastShadowForGlbNode('SlashArc_Core', 'high'), false)
   assert.equal(shouldCastShadowForGlbNode('AuraRay_Left0_LOD1', 'high'), false)
   assert.equal(shouldCastShadowForGlbNode('GroundShadow_Disc_LOD1', 'high'), false)
-
-  assert.equal(
-    resolveUnitCharacterModel({ generalId: 'shadow-reaper', isBoss: true }),
-    'shadow-reaper',
-  )
-  assert.equal(
-    resolveUnitCharacterModel({ generalId: 'truong-giac', isBoss: false }),
-    'shadow-reaper',
-  )
-  assert.equal(resolveUnitCharacterModel({ generalId: 'quan-binh', isBoss: false }), null)
 })
 
-test('resolveShowcaseBattle produces deterministic BattleResult with Shadow Reaper boss and zero rewards', () => {
+test('resolveShowcaseBattle produces deterministic BattleResult with generic or provided showcase boss and zero rewards', () => {
   const state = createInitialState()
   const simA = resolveShowcaseBattle(state, 42)
   const simB = resolveShowcaseBattle(state, 42)
@@ -1127,10 +1132,26 @@ test('resolveShowcaseBattle produces deterministic BattleResult with Shadow Reap
   assert.equal(simA.rewards.merit, 0)
   assert.equal(simA.rewards.exp, 0)
 
-  const bossUnit = simA.initialUnits.find((u) => u.generalId === 'shadow-reaper')
-  assert.ok(bossUnit)
-  assert.equal(bossUnit.isBoss, true)
-  assert.equal(bossUnit.side, 'enemy')
+  const fallbackBoss = simA.initialUnits.find((u) => u.isBoss === true)
+  assert.ok(fallbackBoss)
+  assert.equal(fallbackBoss.side, 'enemy')
+  assert.equal(fallbackBoss.generalId, 'showcase-boss')
+  assert.equal(fallbackBoss.glbPath, undefined)
+
+  const customSim = resolveShowcaseBattle(state, 42, {
+    id: 'sample-hero',
+    glbPath: '/models/sample-hero.glb',
+    nameVi: 'Tướng Mẫu',
+    nameEn: 'Sample Hero',
+    titleVi: 'Bộ binh',
+    titleEn: 'Infantry',
+  })
+  const customBoss = customSim.initialUnits.find((u) => u.isBoss === true)
+  assert.ok(customBoss)
+  assert.equal(customBoss.generalId, 'sample-hero')
+  assert.equal(customBoss.glbPath, '/models/sample-hero.glb')
+  assert.equal(customBoss.nameVi, 'Tướng Mẫu')
+  assert.equal(customBoss.nameEn, 'Sample Hero')
 })
 
 test('character animation categories support 3 variants per category with non-repeating random selection', () => {
@@ -1180,18 +1201,18 @@ test('character animation categories support 3 variants per category with non-re
 })
 
 test('showcase model metadata resolves dynamically from generated manifest entries, auto-cycle excludes Hit/Death with 3s delay, and frame controls omit f suffix', () => {
-  const spectralMeta = resolveShowcaseModelMeta({
-    id: 'spectral-warden',
-    glbPath: '/models/spectral-warden.glb',
-    nameVi: 'U Linh Giám Quân',
-    nameEn: 'Spectral Warden',
+  const localizedMeta = resolveShowcaseModelMeta({
+    id: 'sample-hero',
+    glbPath: '/models/sample-hero.glb',
+    nameVi: 'Anh Hùng Mẫu',
+    nameEn: 'Sample Hero',
     titleVi: 'Bộ binh',
     titleEn: 'Infantry',
   })
-  assert.equal(spectralMeta.nameVi, 'U Linh Giám Quân')
-  assert.equal(spectralMeta.nameEn, 'Spectral Warden')
-  assert.equal(spectralMeta.titleVi, 'Bộ binh')
-  assert.equal(spectralMeta.titleEn, 'Infantry')
+  assert.equal(localizedMeta.nameVi, 'Anh Hùng Mẫu')
+  assert.equal(localizedMeta.nameEn, 'Sample Hero')
+  assert.equal(localizedMeta.titleVi, 'Bộ binh')
+  assert.equal(localizedMeta.titleEn, 'Infantry')
 
   const slugFallbackMeta = resolveShowcaseModelMeta({
     id: 'iron-vanguard',

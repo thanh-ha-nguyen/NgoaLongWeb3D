@@ -46,6 +46,7 @@ import {
   SHOWCASE_BATTLE_STAGE_ID,
   isShowcaseAutoCycleClip,
   pickNextShowcaseAutoClip,
+  resolveShowcaseModelMeta,
 } from './scene/characterModels.ts'
 import type {
   CharacterAnimationClip,
@@ -587,7 +588,8 @@ export default function App() {
     soundEngine.unlock()
     soundEngine.playUiClick()
     const seed = Date.now() & 0xfffffff
-    const result = resolveShowcaseBattle(state, seed)
+    const modelMeta = selectedShowcaseModel ? resolveShowcaseModelMeta(selectedShowcaseModel) : null
+    const result = resolveShowcaseBattle(state, seed, modelMeta)
     appliedBattleRef.current = null
     lastCutsceneStyleRef.current = null
     setShowcaseOpen(false)
@@ -600,7 +602,7 @@ export default function App() {
     setEventIndex(-1)
     setBattlePhase('idle')
     setCutsceneStyle(null)
-  }, [state])
+  }, [selectedShowcaseModel, state])
 
   const handleChangeShowcaseGraphics = useCallback((quality: GraphicsQuality) => {
     soundEngine.playUiClick()
