@@ -134,14 +134,13 @@ Before signing off on any LOD asset change or future addition, verify in live We
 
 ---
 
-## 7. Animated `.glb` Character Assets (`Shadow Reaper` & LOD Seam)
+## 7. Animated `.glb` Character Assets & Multi-LOD Contract
 
-The repository includes an articulated glTF 2.0 binary character asset at `public/models/shadow-reaper.glb`, generated deterministically via `scripts/generate-shadow-reaper-glb.mjs` (`pnpm generate:models`) and loaded on demand via `src/scene/glbLoader.ts` (`three-gltf` lazy Vite chunk):
+Released animated character `.glb` assets live in `thanh-ha-nguyen/NgoaLongWeb3D-GameAssets` (named `<TT><LL><NNNN>`, e.g. `05070001`) and are synced into git-ignored `public/models/` via `pnpm pull:assets` (run locally or in `.github/workflows/deploy-pages.yml`), loaded on demand via `src/scene/glbLoader.ts` (`three-gltf` lazy Vite chunk):
 
 1. **Pure Registry & LOD Rules (`src/scene/characterModels.ts`)**: Keep `src/scene/characterModels.ts` and `src/scene/lod.ts` pure Node-importable TypeScript (zero Three.js or DOM imports).
-2. **Explicit Node LOD Suffixes**:
-   - Core structural silhouette nodes (`*_Core` or un-suffixed rig joints): always visible across `high`, `medium`, and `low` (`castShadow = true`).
-   - Medium detail nodes (`*_LOD1`, e.g., secondary cloak panels, inner aura rays, skull brow ridges, glowing cyan eyes, mid slash wave, ground shadow disc): visible on `high` and `medium`, hidden on `low`.
-   - High detail ornaments (`*_LOD0`, e.g., shoulder smoke wisps, outer aura rays, blade filigree veins, outer violet slash trail, cloak ash): visible on `high` only.
-3. **Packed PBR Textures & 18-Clip Animation Convention**: Animated `.blend`/`.glb` character models pack PBR textures alongside **6 animation categories × 3 variants** (`Idle_1..3`, `Move_1..3`, `Attack_1..3`, `Skill_1..3`, `Hit_1..3`, `Death_1..3`); runtime playback randomly selects a variant per category (re-rolling after each `Idle`/`Move` cycle, returning to `Idle` after `Attack`/`Skill`/`Hit`, and clamping `Death` on its final frame, with fallback to single un-suffixed names).
-4. **Material, IBL & Shadow Scaling (`applyLodToGlbRoot`)**: Clones materials per mounted instance, enables additive VFX blending and studio IBL (`installStudioEnvironment`), enforces `flatShading = (lod.textureSize === 0)` while stripping `normalMap` on `low`, and binds `castShadow = lod.castShadowsOnProps` on `_LOD0`/`_LOD1` ornament nodes (excluding VFX/shadow-disc prefixes) while keeping `_Core` silhouette shadow casting enabled.
+2. **Exclusive Skinned LOD Meshes (Primary) & Additive Suffixes (Fallback)**:
+   - **Exclusive Skinned LODs**: `LOD0_High` (`~20,000` tris on `high`), `LOD1_Medium` (`~9,000` tris on `medium`), and `LOD2_Low` (`~3,600` tris on `low`) share a single `Armature` skeleton and embedded `EXT_texture_webp` PBR material; `applyLodToGlbRoot` toggles the active LOD mesh exclusively.
+   - **Additive Suffix Fallback**: Legacy `*_Core` (always visible), `*_LOD1` (`medium` + `high`), and `*_LOD0` (`high` only) node suffixes remain supported deterministically via `classifyGlbNodeLod`.
+3. **Embedded PBR Textures & PascalCase Animation Convention**: Packed character `.glb` models embed WebP PBR textures alongside **6 animation categories** (`Idle_1..3`, `Move_1..2`, `Attack_1..3`, `Skill_1..3`, `Hit_1..3`, `Death_1..3`); runtime cloning uses `SkeletonUtils.clone` so skinned rigs animate cleanly, randomly selecting variants per category and clamping `Death` on its final frame.
+4. **Material, IBL & Shadow Scaling (`applyLodToGlbRoot`)**: Clones materials per mounted instance, enables studio IBL (`installStudioEnvironment`), enforces `flatShading = (lod.textureSize === 0)` while stripping `normalMap` on `low`, and scales shadow casting across LOD tiers.

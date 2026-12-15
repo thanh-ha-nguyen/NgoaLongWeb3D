@@ -1,19 +1,18 @@
 # NgoaLongWeb3D Multi-Agent Engineering Team
 
-This repository operates with a structured **5-agent engineering team** coordinated via Antigravity subagents, workspace skills, GitHub Issues/Milestones, feature branches, and Pull Requests.
+This repository operates with a structured **4-agent automated engineering team** (`team_dispatcher`, `team_planner`, `team_coder`, `team_tester`, `team_release_manager`) coordinated via Antigravity subagents, workspace skills, GitHub Issues/Milestones, feature branches, and Pull Requests.
 
 ---
 
 ## 1. Team Charter & Ownership Matrix
 
-| Role                        | Subagent / Skill       | Skill Path                                                                | Owned Directories & Artifacts                                                                     | Primary GitHub Labels                             | Hand-Off Inputs → Outputs                                                              |
-| :-------------------------- | :--------------------- | :------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------ | :------------------------------------------------ | :------------------------------------------------------------------------------------- |
-| **Autonomous Dispatcher**   | `team_dispatcher`      | [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md)           | Sprint queue polling, WIP cap (`5` PRs), bug triage promotion, sequential dispatch                | `status:in-progress`, `status:blocked`, `phase:*` | Open issues & PRs → Claimed slice, QA-signed-off PR, `status:in-review`                |
-| **Planner / Coordinator**   | `team_planner`         | [`team-planner`](../.agents/skills/team-planner/SKILL.md)                 | GitHub Epics & Feature Issues (strictly gameplay-only discovery)                                  | `type:epic`, `type:feature`, `role:planner`       | 2D _Ngọa Long VNG_ gameplay + codebase gap audit → Parent Epics & child Feature Issues |
-| **Release Manager**         | `team_release_manager` | [`team-release-manager`](../.agents/skills/team-release-manager/SKILL.md) | GitHub Milestones, `docs/releases/*.md`, `CHANGELOG.md`, `release-media`                          | `role:release`                                    | Triaged issues & `ROADMAP.md` → Milestone plan, demo MP4/GIF, release notes            |
-| **Game Artist (On-Demand)** | `artist`               | [`artist`](../.agents/skills/artist/SKILL.md)                             | `assets/models/<slug>/<slug>.blend` (Git LFS), `assets/lib/export-glb.py`, `docs/ART_LOD_SPEC.md` | `role:artist`, `area:3d-lod`                      | Feature 3D requirements → `.blend` High/Medium/Low LOD assets (via Blender MCP)        |
-| **Coder**                   | `team_coder`           | [`team-coder`](../.agents/skills/team-coder/SKILL.md)                     | `src/game/*`, `src/components/*`, scene wiring, `tests/game.test.ts`, PRs                         | `role:coder`                                      | Feature issue + Art LOD assets (or Bug issue) → Tested code & PR                       |
-| **Tester / QA**             | `team_tester`          | [`team-tester`](../.agents/skills/team-tester/SKILL.md)                   | `docs/test-plans/*.md`, `tests/e2e/*.spec.ts`, PR QA comments, Bug issues                         | `type:bug`, `role:tester`                         | Feature PR + Acceptance criteria → Test plan, E2E suite, QA sign-off / Bug issues      |
+| Role                      | Subagent / Skill       | Skill Path                                                                | Owned Directories & Artifacts                                                      | Primary GitHub Labels                             | Hand-Off Inputs → Outputs                                                              |
+| :------------------------ | :--------------------- | :------------------------------------------------------------------------ | :--------------------------------------------------------------------------------- | :------------------------------------------------ | :------------------------------------------------------------------------------------- |
+| **Autonomous Dispatcher** | `team_dispatcher`      | [`team-dispatcher`](../.agents/skills/team-dispatcher/SKILL.md)           | Sprint queue polling, WIP cap (`5` PRs), bug triage promotion, sequential dispatch | `status:in-progress`, `status:blocked`, `phase:*` | Open issues & PRs → Claimed slice, QA-signed-off PR, `status:in-review`                |
+| **Planner / Coordinator** | `team_planner`         | [`team-planner`](../.agents/skills/team-planner/SKILL.md)                 | GitHub Epics & Feature Issues (strictly gameplay-only discovery)                   | `type:epic`, `type:feature`, `role:planner`       | 2D _Ngọa Long VNG_ gameplay + codebase gap audit → Parent Epics & child Feature Issues |
+| **Release Manager**       | `team_release_manager` | [`team-release-manager`](../.agents/skills/team-release-manager/SKILL.md) | GitHub Milestones, `docs/releases/*.md`, `CHANGELOG.md`, `release-media`           | `role:release`                                    | Triaged issues & `ROADMAP.md` → Milestone plan, demo MP4/GIF, release notes            |
+| **Coder**                 | `team_coder`           | [`team-coder`](../.agents/skills/team-coder/SKILL.md)                     | `src/game/*`, `src/components/*`, scene wiring, `tests/game.test.ts`, PRs          | `role:coder`                                      | Feature issue + Art LOD assets (or Bug issue) → Tested code & PR                       |
+| **Tester / QA**           | `team_tester`          | [`team-tester`](../.agents/skills/team-tester/SKILL.md)                   | `docs/test-plans/*.md`, `tests/e2e/*.spec.ts`, PR QA comments, Bug issues          | `type:bug`, `role:tester`                         | Feature PR + Acceptance criteria → Test plan, E2E suite, QA sign-off / Bug issues      |
 
 ---
 
@@ -23,8 +22,7 @@ This repository operates with a structured **5-agent engineering team** coordina
 flowchart LR
   Planner["Planner / Coordinator<br/>(2D Gameplay -> Epics & Features)"] --> ReleaseMgr["Release Manager<br/>(Milestone Plan)"]
   ReleaseMgr --> Gate1{"Human Checkpoint 1:<br/>Approve Milestone Scope"}
-  Gate1 --> Artist["Game Artist<br/>(3D Assets & High/Med/Low LOD)"]
-  Artist --> Coder["Coder<br/>(Domain Logic, UI, Wiring, Unit Tests)"]
+  Gate1 --> Coder["Coder<br/>(Domain Logic, UI, Wiring, Unit Tests)"]
   Coder --> Tester["Tester / QA<br/>(Test Plan, Unit + Targeted E2E)"]
   Tester -->|"Bug Found (type:bug)"| Coder
   Tester -->|"QA Sign-Off"| Gate2{"Human Checkpoint 2:<br/>Approve PR Merge"}
@@ -58,11 +56,11 @@ flowchart LR
 | Category     | Labels                                                                                            |
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **Type**     | `type:epic`, `type:feature`, `type:bug`                                                           |
-| **Role**     | `role:planner`, `role:artist`, `role:coder`, `role:tester`, `role:release`                        |
+| **Role**     | `role:planner`, `role:coder`, `role:tester`, `role:release`                                       |
 | **Area**     | `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui`                          |
 | **Priority** | `priority:p0`, `priority:p1`, `priority:p2`                                                       |
 | **Status**   | `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` |
-| **Phase**    | `phase:artist`, `phase:coder`, `phase:tester`                                                     |
+| **Phase**    | `phase:coder`, `phase:tester`                                                                     |
 
 ### Native GitHub Issue Status & Project Board Sync
 
@@ -72,12 +70,12 @@ flowchart LR
 | :-------------------------- | :---------- | :-------------------- | :---------------------------------------------------------------------------------------------- |
 | **Backlog**                 | `backlog`   | `status:needs-triage` | Feature idea parked awaiting human approval (Checkpoint 1), or paused Draft PR                  |
 | **Todo**                    | `planned`   | `status:ready`        | Queued for the agent team (moving to **Todo** also clears `status:blocked` and `phase:*`)       |
-| **In progress**             | `started`   | `status:in-progress`  | Claimed by an agent on a branch or active **Draft PR** (`phase:artist` / `coder` / `tester`)    |
+| **In progress**             | `started`   | `status:in-progress`  | Claimed by an agent on a branch or active **Draft PR** (`phase:coder` / `phase:tester`)         |
 | **In review**               | `started`   | `status:in-review`    | Ready PR (`gh pr ready`) with QA sign-off awaiting human merge (Checkpoint 2); `phase:*` clear  |
 | **Done**                    | `completed` | — (closed)            | PR merged / issue closed; `issue-intake.yml` strips all `status:*`, `status:blocked`, `phase:*` |
 
 - **Board Auto-Add Scope**: The Project board uses GitHub's built-in `Auto-add to project` workflow filtered by `is:issue -label:type:epic`, keeping Features and Bugs automatically tracked while linked PRs appear inside each issue card and Epics remain off the Kanban board.
-- **Live Phase Badges**: While an issue is **`In progress`**, `team_dispatcher` transitions `phase:artist` → `phase:coder` → `phase:tester` after each checkpoint (always updating native status to `"In progress"` **before** adding `phase:*`). Moving an issue out of **`In progress`** (to `In review`, `Todo`, `Backlog`, or `Done`) automatically strips `phase:*` labels via `issue-intake.yml`.
+- **Live Phase Badges**: While an issue is **`In progress`**, `team_dispatcher` transitions `phase:coder` → `phase:tester` after each checkpoint (always updating native status to `"In progress"` **before** adding `phase:*`). Moving an issue out of **`In progress`** (to `In review`, `Todo`, `Backlog`, or `Done`) automatically strips `phase:*` labels via `issue-intake.yml`.
 - **Board Drag Controls**: Dragging a card from **`Backlog`** → **`Todo`** approves it for autonomous dispatch (**Human Checkpoint 1**). Dragging an active **`In progress`** card with a Draft PR back to **`Backlog`** clears its `phase:*` label and pauses autonomous resumption until you drag it back to **`Todo`** or **`In progress`**.
 
 ---
@@ -86,10 +84,10 @@ flowchart LR
 
 To run the team in a new Antigravity conversation:
 
-1. **Define the 5 subagents** (using `define_subagent` with `enable_write_tools: true`) pointing each role to `AGENTS.md`, `docs/AGENT_TEAM.md`, and its respective `.agents/skills/team-*/SKILL.md` file.
+1. **Define the 4 team subagents** (using `define_subagent` with `enable_write_tools: true`) pointing each role to `AGENTS.md`, `docs/AGENT_TEAM.md`, and its respective `.agents/skills/team-*/SKILL.md` file.
 2. **Run sequentially** via `invoke_subagent` (`Model: "inherit"`, `Workspace: "inherit"`):
    - **Planning phase**: invoke `team_planner` to audit/explore 2D gameplay and file Epics/Features, then invoke `team_release_manager` to triage into a Milestone (`vX.Y.Z`) and write `docs/releases/vX.Y.Z-plan.md`.
-   - **Implementation phase** (on branch `feat/issue-<N>-<slug>`): invoke `team_artist` for 3D High/Medium/Low LOD assets, then `team_coder` for domain/UI/scene wiring & unit tests, then `team_tester` for test plans, targeted Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
+   - **Implementation phase** (on branch `feat/issue-<N>-<slug>`; keep features needing new 3D models in **`Backlog`** until their asset PR is merged in `NgoaLongWeb3D-GameAssets` `main`): invoke `team_coder` for domain/UI/scene wiring (`pnpm pull:assets`) & unit tests, then `team_tester` for test plans, targeted Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
    - **Release phase** (after PR merges approved by the user): invoke `team_release_manager` to run the full E2E regression suite (`pnpm test:e2e` and `.github/workflows/e2e-release.yml`), record the `1280×720` demo onto `release-media`, cut the SemVer tag, and publish the release notes once approved.
 
 ---
@@ -103,7 +101,7 @@ When unattended scheduling is enabled via Antigravity cloud triggers (`0 */5 * *
    - **Feature requests** start in **`Backlog`** (`status:needs-triage`) and wait until you switch the green dropdown or drag the board card to **`Todo`** (**Human Checkpoint 1**), which automatically syncs `status:ready` and queues the issue.
    - Claiming an issue moves it to **`In progress`** (`status:in-progress` + `phase:*`), opening a **Draft PR** keeps it **`In progress`** across phase checkpoints until `gh pr ready` and QA sign-off move it to **`In review`** (`status:in-review`, clearing `phase:*`), and merging closes it as **`Done`** (stripping `status:*`, `status:blocked`, and `phase:*`). Dragging an **`In progress`** card back to **`Backlog`** pauses autonomous Draft PR resumption until moved back to **`Todo`** or **`In progress`**; switching a `status:blocked` issue back to **`Todo`** clears `status:blocked` and retries.
 2. **Cross-Run Phase Checkpointing & Quota-Interruption Resume**:
-   - Each scheduled run starts in a fresh conversation and isolated remote VM, so the dispatcher commits and pushes after every subagent phase (`artist-done` → `coder-done` → `tester-done`) to a **Draft PR** using valid Conventional Commits and `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` markers.
+   - Each scheduled run starts in a fresh conversation and isolated remote VM, so the dispatcher commits and pushes after every subagent phase (`coder-done` → `tester-done`) to a **Draft PR** using valid Conventional Commits and `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` markers.
    - If AI quota runs out mid-run (or an earlier run aborts after pushing a phase checkpoint), the next scheduled run automatically checks out the open non-paused Draft PR (or pushed remote branch) in Step 2.0 and resumes only the remaining phase(s) — even when the 5-PR WIP cap is reached — instead of resetting the issue and starting over.
 3. **WIP Cap & One-Slice-Per-Run Rule**:
    - Maximum **5 open PRs** (`MAX_WIP_OPEN_PRS = 5`, counting both Draft and Ready PRs, matching the board's `In review (0/5)` column limit) may await human attention at once. When `open PRs >= 5`, no new issues are claimed, while existing non-paused Draft PRs are still resumed and completed first.

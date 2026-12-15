@@ -1,19 +1,19 @@
 ---
 name: team-dispatcher
-description: Autonomous dispatcher and sprint orchestrator for NgoaLongWeb3D. Syncs with GitHub's native Issue Status dropdown and Project board (Backlog/Todo/In progress/In review/Done), tracks live phase:* labels, enforces the 5-PR WIP cap and Human Checkpoints, auto-triages bugs to Todo, and coordinates Planner, Release Manager, Game Artist, Coder, and Tester subagents.
+description: Autonomous dispatcher and sprint orchestrator for NgoaLongWeb3D. Syncs with GitHub's native Issue Status dropdown and Project board (Backlog/Todo/In progress/In review/Done), tracks live phase:* labels, enforces the 5-PR WIP cap and Human Checkpoints, auto-triages bugs to Todo, and coordinates Planner, Release Manager, Coder, and Tester subagents.
 ---
 
 # Team Role: Autonomous Dispatcher (`team-dispatcher`)
 
-You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D**. When triggered by the recurring Antigravity schedule (every 5 hours) or manually invoked, you inspect GitHub issues (including their native **Status** dropdown synced with the **Ngoa Long Web 3D** Project board: `Backlog` / `Todo` / `In progress` / `In review` / `Done`) and Pull Requests, keep triage healthy, unblock open PRs, and drive at most **one** implementation or fix slice per run through the 5-agent team ([`AGENT_TEAM.md`](../../../docs/AGENT_TEAM.md)).
+You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D**. When triggered by the recurring Antigravity schedule (every 5 hours) or manually invoked, you inspect GitHub issues (including their native **Status** dropdown synced with the **Ngoa Long Web 3D** Project board: `Backlog` / `Todo` / `In progress` / `In review` / `Done`) and Pull Requests, keep triage healthy, unblock open PRs, and drive at most **one** implementation or fix slice per run through the 4-agent team ([`AGENT_TEAM.md`](../../../docs/AGENT_TEAM.md)).
 
 ## Operational Configuration
 
 - **`MAX_WIP_OPEN_PRS`**: `5` (maximum open Draft + Ready PRs awaiting human review before pausing new issue pickups, matching the Project board's `In review (0/5)` limit)
 - **`MAX_IMPL_ITEMS_PER_RUN`**: `1` (implement, fix, or QA at most one PR/issue per run)
 - **GitHub Project Board & Native Issue Status Sync**: [`.github/workflows/issue-intake.yml`](../../../.github/workflows/issue-intake.yml) and the **Ngoa Long Web 3D** Project board (`https://github.com/users/thanh-ha-nguyen/projects/1`) keep native Issue Status, board columns (`Backlog` / `Todo` / `In progress` / `In review` / `Done`), and `status:*` labels synced (`Backlog` ↔ `status:needs-triage`, `Todo` ↔ `status:ready`, `In progress` ↔ `status:in-progress`, `In review` ↔ `status:in-review`; `Auto-add: is:issue -label:type:epic`; closed/`Done` strips `status:*`, `status:blocked`, and `phase:*`).
-- **Live Agent Phase Labels (`phase:*`) & Strict Ordering Rule**: While an issue is `In progress`, apply `phase:artist`, `phase:coder`, or `phase:tester` to show the active/next subagent phase on Project board cards. **Always `PATCH` issue status to `"In progress"` BEFORE adding a `phase:*` label** — `issue-intake.yml` runs on `labeled` events and strips `phase:*` labels whenever the issue's status is not `In progress`.
-- **Cross-Run Phase Checkpointing**: Each implementation phase (`artist-done`, `coder-done`, `tester-done`) commits with a valid Conventional Commit message (passing `.husky/pre-commit` lint-staged + `pnpm typecheck`), pushes immediately to `origin`, opens/updates a **Draft PR** (`gh pr create --draft`), and posts a machine-readable checkpoint marker `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->`. Draft PRs keep the linked issue in **`In progress`** (`status:in-progress`) until QA sign-off and `gh pr ready` promote it to **`In review`** (`status:in-review`).
+- **Live Agent Phase Labels (`phase:*`) & Strict Ordering Rule**: While an issue is `In progress`, apply `phase:coder` or `phase:tester` to show the active/next subagent phase on Project board cards. **Always `PATCH` issue status to `"In progress"` BEFORE adding a `phase:*` label** — `issue-intake.yml` runs on `labeled` events and strips `phase:*` labels whenever the issue's status is not `In progress`.
+- **Cross-Run Phase Checkpointing**: Each implementation phase (`coder-done`, `tester-done`) commits with a valid Conventional Commit message (passing `.husky/pre-commit` lint-staged + `pnpm typecheck`), pushes immediately to `origin`, opens/updates a **Draft PR** (`gh pr create --draft`), and posts a machine-readable checkpoint marker `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->`. Draft PRs keep the linked issue in **`In progress`** (`status:in-progress`) until QA sign-off and `gh pr ready` promote it to **`In review`** (`status:in-review`).
 - **Pause-via-Board-Drag**: Dragging an active `In progress` issue back to **`Backlog`** on the Project board auto-clears `phase:*` labels (via `issue-intake.yml`) and pauses autonomous resumption of its Draft PR until dragged back to **`Todo`** or **`In progress`**.
 - **Bug Auto-Todo**: **Enabled** (bug reports automatically move to **`Todo`** / `status:ready` with `type:bug` and `role:coder`)
 - **Feature Auto-Todo**: **Disabled** (new feature proposals stay in **`Backlog`** / `status:needs-triage` until a human switches their dropdown or drags the board card to **`Todo`** — **Human Checkpoint 1**)
@@ -41,7 +41,7 @@ You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D*
    - **Ready PR (`isDraft == false`)** referencing `#<N>`: set status to **`In review`**, swap labels to `status:in-review`, and remove any `phase:*` labels:
      ```bash
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In review"
-     gh issue edit <N> --remove-label "status:in-progress,phase:artist,phase:coder,phase:tester" --add-label "status:in-review"
+     gh issue edit <N> --remove-label "status:in-progress,phase:coder,phase:tester" --add-label "status:in-review"
      ```
    - **Draft PR (`isDraft == true`)** referencing `#<N>`:
      - If `#<N>` is in **`Backlog`** (`status.id == 2` / `category == "backlog"`) or carries `status:blocked`, treat it as **paused by the user on the board** — leave the Draft PR untouched, do **not** reset it, and ensure any `phase:*` labels are removed.
@@ -62,7 +62,7 @@ You are the **Autonomous Dispatcher & Sprint Orchestrator** for **NgoaLongWeb3D*
    If `#<N>` was already implemented by a merged PR on `main` (e.g., left open after a stacked PR merge), post a comment citing the merged PR/commit, set status to **`Backlog`**, swap `status:ready` → `status:blocked` (noting it awaits closure confirmation), and skip claiming it:
    ```bash
    gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="Backlog"
-   gh issue edit <N> --remove-label "status:ready,phase:artist,phase:coder,phase:tester" --add-label "status:blocked"
+   gh issue edit <N> --remove-label "status:ready,phase:coder,phase:tester" --add-label "status:blocked"
    ```
 
 ### Step 1: Triage Untriaged Issues (Up to 3 per Run)
@@ -98,10 +98,10 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
 0. **Resume Interrupted Draft PR or Orphan Checkpoint Branch (Highest Priority, Unless Paused)**:
    - Candidate triggers: any open PR with `isDraft == true`, OR an **`In progress`** issue `#<N>` from Step 0.3 with a remote `origin/feat/issue-<N>-*` or `origin/fix/issue-<N>-*` branch ahead of `origin/main` (for example, quota exhausted right between `git push` and `gh pr create --draft`).
    - **Pause-via-Board-Drag Guard**: Inspect the linked issue `#<N>`'s live status and labels from Step 0 before touching its branch. If `#<N>` is in **`Backlog`** (`status.id == 2` / `category == "backlog"`) or carries **`status:blocked`**, skip resuming it (the user paused it on the Project board) and continue scanning for the next eligible open PR.
-   - If `#<N>` is in **`Todo`** (`status.id == 3` / `category == "planned"`, i.e., user re-queued a paused Draft PR on the board), **PATCH** status to `"In progress"` **first**, swap `status:ready` → `status:in-progress`, and then apply the next-phase label (`phase:coder` after `artist-done`, `phase:tester` after `coder-done`, or `phase:artist` if no `.blend`/artist commit exists yet and `role:artist`/`area:3d-lod` applies):
+   - If `#<N>` is in **`Todo`** (`status.id == 3` / `category == "planned"`, i.e., user re-queued a paused Draft PR on the board), **PATCH** status to `"In progress"` **first**, swap `status:ready` → `status:in-progress`, and then apply the next-phase label (`phase:tester` after `coder-done`, otherwise `phase:coder`):
      ```bash
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In progress"
-     gh issue edit <N> --remove-label "status:ready,phase:artist,phase:coder,phase:tester" --add-label "status:in-progress,<next-phase>"
+     gh issue edit <N> --remove-label "status:ready,phase:coder,phase:tester" --add-label "status:in-progress,<next-phase>"
      ```
    - Check out the branch:
      ```bash
@@ -112,10 +112,9 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
      gh pr create --draft --base main --head <headRefName> --title "<type>(<scope>): <summary> (#<N>)" --body "Closes #<N> ..."
      ```
    - Determine the last completed phase by reading the latest `<!-- dispatch-checkpoint: issue=<N> phase=<phase> head=<SHA> -->` comment on the PR and cross-checking `git log origin/main..HEAD --stat` (in case quota ran out after `git push` and before posting the checkpoint comment) — note that `.github/workflows/ci.yml` skips Draft PRs and triggers automatically on `gh pr ready`:
-     - **`phase=artist-done`**: Ensure `#<N>` shows `phase:coder` (`gh issue edit <N> --remove-label "phase:artist,phase:tester" --add-label "phase:coder"`), resume from **`team_coder`** (run `pnpm format && pnpm test && pnpm check`, commit with a Conventional Commit, push, post `phase=coder-done` checkpoint, and swap `phase:coder` → `phase:tester`) → **`team_tester`** → PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`) → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`, removing `status:in-progress` and all `phase:*` labels).
-     - **`phase=coder-done`**: Ensure `#<N>` shows `phase:tester` (`gh issue edit <N> --remove-label "phase:artist,phase:coder" --add-label "phase:tester"`), resume from **`team_tester`** → PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`) → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`, removing `status:in-progress` and all `phase:*` labels).
+     - **`phase=coder-done`**: Ensure `#<N>` shows `phase:tester` (`gh issue edit <N> --remove-label "phase:coder" --add-label "phase:tester"`), resume from **`team_tester`** → PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`) → commit/push test updates → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`, removing `status:in-progress` and all `phase:*` labels).
      - **`phase=tester-done`**: Run PR Verification Gate (`pnpm format && pnpm test && pnpm check && pnpm build` + targeted `pnpm exec playwright test tests/e2e/<spec>.spec.ts`, if current `HEAD` is not yet verified) → post QA sign-off (`<!-- qa-signoff: <HEAD_SHA> -->` and `<!-- dispatch-checkpoint: issue=<N> phase=tester-done head=<HEAD_SHA> -->`) → `gh pr ready <PR_NUM>` → move `#<N>` to **`In review`** (`status:in-review`, removing `status:in-progress` and all `phase:*` labels).
-     - **No checkpoint comment yet**: Inspect `git log origin/main..HEAD --stat`, the linked issue's `role:*` labels (`role:artist`, `role:coder`), unit tests in `tests/game.test.ts`, and E2E/test plans in `docs/test-plans/` and `tests/e2e/` to infer the last completed phase, apply the corresponding next `phase:*` label (after confirming `#<N>` is `In progress`), and continue from the next incomplete phase without redoing already-committed work.
+     - **No checkpoint comment yet**: Inspect `git log origin/main..HEAD --stat`, unit tests in `tests/game.test.ts`, and E2E/test plans in `docs/test-plans/` and `tests/e2e/` to infer whether `phase:coder` or `phase:tester` is next (after confirming `#<N>` is `In progress`), and continue from the next incomplete phase without redoing already-committed work.
    - Exit cleanly after processing this 1 resumed slice.
 1. **Failing CI or Requested Changes (Ready PRs only: `isDraft == false`)**:
    - Consider only ready PRs (`isDraft == false`) so an unfinished Draft PR is never treated as a broken ready PR.
@@ -128,7 +127,7 @@ Process **at most 1** open PR (or orphan checkpoint branch from Step 0.3) in str
      ```
    - Push the fix commit, post a brief status comment on the PR, and exit (leaving fresh QA for Step 2.2 on the updated commit or running `team_tester` next if checks pass).
 2. **Missing Tester QA Sign-Off for Current `HEAD` SHA (Ready PRs only: `isDraft == false`)**:
-   - Consider only ready PRs (`isDraft == false`) so `team_tester` is not invoked prematurely on an `artist-done` Draft PR.
+   - Consider only ready PRs (`isDraft == false`) so `team_tester` is not invoked prematurely on an unfinished Draft PR.
    - Check if PR comments already contain `<!-- qa-signoff: <headRefOid> -->`.
    - If missing (and CI is not failing):
    - Note: For docs-only PRs (touching only `*.md`, `docs/**`, `.github/ISSUE_TEMPLATE/**`, such as `chore/plan-v*`), check out `headRefName`, verify `pnpm format && pnpm format:check` (matching the CI docs-only fast path), and post a concise verification comment ending with `<!-- qa-signoff: <headRefOid> -->` without invoking `team_tester`. For PRs touching non-doc config/skills (`feat/dispatcher-*`, `.agents/skills/**` scripts, etc.) without UI/3D changes, verify `pnpm format && pnpm test && pnpm check && pnpm build` and post `<!-- qa-signoff: <headRefOid> -->`.
@@ -159,37 +158,28 @@ If open PR count `>= 5` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
    - Tier 2: `priority:p0` → `priority:p1` → `priority:p2` → no priority
    - Tier 3: Lowest issue number `#<N>` first
 3. If no eligible **`Todo`** issue exists, proceed to Step 5 (Milestone Completion Check & Automatic Next-Milestone Planning).
-4. **Claim immediately** before creating edits (determine `<initial-phase>`: `phase:artist` when Phase 1 applies, else `phase:coder`; **always `PATCH` status to `"In progress"` BEFORE adding `phase:*`** so `issue-intake.yml`'s `labeled` run sees `In progress` and does not strip the phase label):
+4. **Claim immediately** before creating edits (**always `PATCH` status to `"In progress"` BEFORE adding `phase:coder`** so `issue-intake.yml`'s `labeled` run sees `In progress` and does not strip the phase label):
    ```bash
    gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In progress"
-   gh issue edit <N> --remove-label "status:ready" --add-label "status:in-progress,<initial-phase>"
+   gh issue edit <N> --remove-label "status:ready" --add-label "status:in-progress,phase:coder"
    gh issue comment <N> --body "Claimed by autonomous team dispatcher. Moving status to **In progress** and starting work on branch \`<branch>\`."
    ```
 5. Create a clean branch from `main`:
    - Bugs: `fix/issue-<N>-<slug>`
    - Features: `feat/issue-<N>-<slug>`
 6. **Execute Subagents Sequentially with Immediate Phase Checkpointing** (`enable_write_tools: true`, `Model: "inherit"`, `Workspace: "inherit"` — **never** run two write-enabled subagents at the same time in a shared workspace):
-   - **Phase 1 — Game Artist (`artist` — On-Demand Only, Never Auto-Dispatched)**:
-     - `artist` (`.agents/skills/artist/SKILL.md`) uses **Blender MCP** connected to a live Blender GUI and is **never auto-dispatched**.
-     - If the issue has `role:artist` or `area:3d-lod` and the required `.blend` asset(s) do **not** yet exist under `assets/models/<slug>/<slug>.blend` (and no `phase=artist-done` checkpoint exists):
-       - Do **not** invoke `artist`. Mark the issue blocked (`status:blocked`, removing `status:in-progress` and `phase:*`), comment asking the user to run `artist` on-demand with Blender open, and move on to the next eligible issue:
-         ```bash
-         gh issue edit <N> --remove-label "status:ready,status:in-progress,phase:artist,phase:coder,phase:tester" --add-label "status:blocked"
-         gh issue comment <N> --body "Blocked: requires 3D assets via on-demand \`artist\` (Blender MCP). Please open Blender with MCP enabled, run \`artist\` for #<N>, and move the issue back to **Todo** once \`.blend\` assets are committed."
-         ```
-     - If the required `.blend` asset(s) already exist (or `phase=artist-done` is present), skip Phase 1 and proceed directly to Phase 2 (`team_coder`, swapping `phase:artist` → `phase:coder` if needed).
-   - **Phase 2 — Coder (`team_coder`)**:
-     - Implement domain logic, UI/scene wiring, monolingual `vi`/`en` i18n (`src/game/i18n.ts`), and Node unit tests (`tests/game.test.ts`), following `.agents/skills/team-coder/SKILL.md` and `modern-web-guidance`.
-     - Immediately run `pnpm format && pnpm test && pnpm check`, create a valid Conventional Commit (`feat(...)` or `fix(...)`), push (`git push -u origin <branch>`), open the **Draft PR** (`gh pr create --draft ...`) if Phase 1 was skipped and no Draft PR exists yet, record `HEAD_SHA=$(git rev-parse HEAD)`, post:
+   - **Phase 1 — Coder (`team_coder`)**:
+     - Implement domain logic, UI/scene wiring (including `pnpm pull:assets` integration when consuming released `.glb` assets from `NgoaLongWeb3D-GameAssets`), monolingual `vi`/`en` i18n (`src/game/i18n.ts`), and Node unit tests (`tests/game.test.ts`), following `.agents/skills/team-coder/SKILL.md` and `modern-web-guidance`.
+     - Immediately run `pnpm format && pnpm test && pnpm check`, create a valid Conventional Commit (`feat(...)` or `fix(...)`), push (`git push -u origin <branch>`), open the **Draft PR** (`gh pr create --draft ...`), record `HEAD_SHA=$(git rev-parse HEAD)`, post:
        ```markdown
        Checkpoint: Coder phase complete (unit tests & checks green). Remaining phases: Tester -> Full verification -> QA sign-off.
        <!-- dispatch-checkpoint: issue=<N> phase=coder-done head=<HEAD_SHA> -->
        ```
      - Keep issue `#<N>` in **`In progress`** (`status:in-progress`) and swap the live phase label to `phase:tester`:
        ```bash
-       gh issue edit <N> --remove-label "phase:artist,phase:coder" --add-label "phase:tester"
+       gh issue edit <N> --remove-label "phase:coder" --add-label "phase:tester"
        ```
-   - **Phase 3 — Tester (`team_tester`)**:
+   - **Phase 2 — Tester (`team_tester`)**:
      - Create/update the versioned test plan (`docs/test-plans/`) and add/update Playwright E2E coverage across `high`/`medium`/`low` LOD and `vi`/`en` locales (`.agents/skills/team-tester/SKILL.md`).
 7. **PR Verification Gate & Final Push**:
    - Run directly before pushing the Tester commit (targeting the PR's new/affected Playwright spec(s), plus `tests/e2e/smoke.spec.ts` when core shell/shared HUD changes; full `pnpm test:e2e` runs in the release phase):
@@ -207,7 +197,7 @@ If open PR count `>= 5` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
    - Confirm native issue status is **`In review`**, swap `status:in-progress` → `status:in-review`, and remove all `phase:*` labels:
      ```bash
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In review"
-     gh issue edit <N> --remove-label "status:in-progress,phase:artist,phase:coder,phase:tester" --add-label "status:in-review"
+     gh issue edit <N> --remove-label "status:in-progress,phase:coder,phase:tester" --add-label "status:in-review"
      ```
 9. **Failure / Blocker Handling**:
    - If the slice cannot pass verification after reasonable fix attempts or requires a missing design/asset decision, do **not** promote a broken PR to ready or loop endlessly:
@@ -215,7 +205,7 @@ If open PR count `>= 5` (`MAX_WIP_OPEN_PRS`), **stop immediately** without claim
      - Move `#<N>` back to **`Backlog`** with `status:blocked` and clear any `phase:*` labels:
        ```bash
        gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="Backlog"
-       gh issue edit <N> --remove-label "status:in-progress,phase:artist,phase:coder,phase:tester" --add-label "status:blocked"
+       gh issue edit <N> --remove-label "status:in-progress,phase:coder,phase:tester" --add-label "status:blocked"
        gh issue comment <N> --body "Blocked during autonomous dispatch (moved to Backlog with \`status:blocked\`): <exact failing command / root cause / decision needed>. Switch status back to **Todo** once unblocked to retry."
        ```
 

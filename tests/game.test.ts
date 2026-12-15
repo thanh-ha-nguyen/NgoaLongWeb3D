@@ -50,6 +50,7 @@ import {
   SHOWCASE_AUTO_CYCLE_CLIPS,
   SHOWCASE_AUTO_CYCLE_MS,
   SHOWCASE_BATTLE_STAGE_ID,
+  classifyExclusiveLodNode,
   classifyGlbNodeLod,
   collectCategoryClipNames,
   isLoopingAnimationCategory,
@@ -58,6 +59,7 @@ import {
   pickRandomAnimationClipName,
   resolveShowcaseModelMeta,
   shouldCastShadowForGlbNode,
+  shouldShowExclusiveLodNode,
   shouldShowGlbNodeForLod,
 } from '../src/scene/characterModels.ts'
 import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
@@ -1063,11 +1065,8 @@ test('generated public/models/*.glb assets have valid glTF2 binary headers, embe
       animations: Array<{ name?: string; channels?: unknown[]; samplers?: unknown[] }>
     }
 
-    assert.ok((gltfJson.images?.length ?? 0) >= 4, `${fileName} should embed procedural PNG images`)
-    assert.ok(
-      (gltfJson.textures?.length ?? 0) >= 4,
-      `${fileName} should define procedural PBR/VFX textures`,
-    )
+    assert.ok((gltfJson.images?.length ?? 0) >= 3, `${fileName} should embed PBR texture images`)
+    assert.ok((gltfJson.textures?.length ?? 0) >= 3, `${fileName} should define PBR textures`)
 
     const animByName = new Map(gltfJson.animations.map((a) => [a.name, a]))
     const availableNames = gltfJson.animations.map((a) => a.name ?? '').filter(Boolean)
@@ -1086,17 +1085,17 @@ test('generated public/models/*.glb assets have valid glTF2 binary headers, embe
     }
 
     const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
+    const hasExclusiveLods =
+      nodeNames.some((n) => n === 'LOD0_High' || n.startsWith('LOD0_')) &&
+      nodeNames.some((n) => n === 'LOD1_Medium' || n.startsWith('LOD1_')) &&
+      nodeNames.some((n) => n === 'LOD2_Low' || n.startsWith('LOD2_'))
+    const hasAdditiveLods =
+      nodeNames.some((n) => n.endsWith('_LOD0')) &&
+      nodeNames.some((n) => n.endsWith('_LOD1')) &&
+      nodeNames.some((n) => n.endsWith('_Core'))
     assert.ok(
-      nodeNames.some((n) => n.endsWith('_LOD0')),
-      `${fileName} expected _LOD0 nodes in GLB`,
-    )
-    assert.ok(
-      nodeNames.some((n) => n.endsWith('_LOD1')),
-      `${fileName} expected _LOD1 nodes in GLB`,
-    )
-    assert.ok(
-      nodeNames.some((n) => n.endsWith('_Core')),
-      `${fileName} expected _Core nodes in GLB`,
+      hasExclusiveLods || hasAdditiveLods,
+      `${fileName} expected exclusive (LOD0_High/LOD1_Medium/LOD2_Low) or additive (_LOD0/_LOD1/_Core) LOD nodes`,
     )
   }
 })
@@ -1111,6 +1110,18 @@ test('characterModels LOD classifiers behave deterministically across tiers', ()
   assert.equal(shouldShowGlbNodeForLod('CyanEyeLeft_LOD1', 'medium'), true)
   assert.equal(shouldShowGlbNodeForLod('SmokeWisp1Left_LOD0', 'medium'), false)
   assert.equal(shouldShowGlbNodeForLod('SmokeWisp1Left_LOD0', 'high'), true)
+
+  assert.equal(classifyExclusiveLodNode('LOD0_High'), 'high')
+  assert.equal(classifyExclusiveLodNode('LOD1_Medium'), 'medium')
+  assert.equal(classifyExclusiveLodNode('LOD2_Low'), 'low')
+  assert.equal(classifyExclusiveLodNode('Armature'), null)
+
+  assert.equal(shouldShowExclusiveLodNode('LOD0_High', 'high'), true)
+  assert.equal(shouldShowExclusiveLodNode('LOD0_High', 'medium'), false)
+  assert.equal(shouldShowExclusiveLodNode('LOD1_Medium', 'medium'), true)
+  assert.equal(shouldShowExclusiveLodNode('LOD1_Medium', 'low'), false)
+  assert.equal(shouldShowExclusiveLodNode('LOD2_Low', 'low'), true)
+  assert.equal(shouldShowExclusiveLodNode('Armature', 'low'), true)
 
   assert.equal(shouldCastShadowForGlbNode('BladeOuterLeft_Core', 'low'), true)
   assert.equal(shouldCastShadowForGlbNode('HoodCrest_LOD1', 'medium'), false)

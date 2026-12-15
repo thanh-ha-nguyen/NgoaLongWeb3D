@@ -17,8 +17,14 @@ import {
 import type { Texture, WebGLRenderer } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone as cloneSkeletonScene } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { GraphicsQuality } from '../game/settings.ts'
-import { shouldCastShadowForGlbNode, shouldShowGlbNodeForLod } from './characterModels.ts'
+import {
+  classifyExclusiveLodNode,
+  shouldCastShadowForGlbNode,
+  shouldShowExclusiveLodNode,
+  shouldShowGlbNodeForLod,
+} from './characterModels.ts'
 import { getLodProfile } from './lod.ts'
 
 const gltfPromiseCache = new Map<string, Promise<GLTF>>()
@@ -484,17 +490,30 @@ export function updateHellfireMaterials(
   })
 }
 
+function resolveGlbFetchUrl(url: string): string {
+  const base =
+    typeof import.meta !== 'undefined' &&
+    (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL
+      ? ((import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/')
+      : '/'
+  if (!url.startsWith('/') || base === '/' || url.startsWith(base)) {
+    return url
+  }
+  return `${base.replace(/\/$/, '')}${url}`
+}
+
 export function loadGlbAsset(url: string): Promise<GLTF> {
-  const existing = gltfPromiseCache.get(url)
+  const resolvedUrl = resolveGlbFetchUrl(url)
+  const existing = gltfPromiseCache.get(resolvedUrl)
   if (existing) return existing
 
   const promise = new Promise<GLTF>((resolve, reject) => {
-    sharedLoader.load(url, resolve, undefined, (err) => {
-      gltfPromiseCache.delete(url)
+    sharedLoader.load(resolvedUrl, resolve, undefined, (err) => {
+      gltfPromiseCache.delete(resolvedUrl)
       reject(err instanceof Error ? err : new Error(String(err)))
     })
   })
-  gltfPromiseCache.set(url, promise)
+  gltfPromiseCache.set(resolvedUrl, promise)
   return promise
 }
 
@@ -521,7 +540,7 @@ function tuneClonedMaterial(mat: Material): void {
 }
 
 export function cloneGlbSceneWithMaterials(source: Object3D): Object3D {
-  const cloned = source.clone(true)
+  const cloned = cloneSkeletonScene(source)
   const clonedMaterialMap = new Map<Material, Material>()
 
   const cloneMat = (mat: Material): Material => {
@@ -564,6 +583,26 @@ export function disposeClonedGlbScene(root: Object3D): void {
 export interface GlbLodStats {
   visibleMeshes: number
   totalMeshes: number
+  visibleTriangles: number
+  totalTriangles: number
+}
+
+function countMeshTriangles(mesh: Mesh): number {
+  const pos = mesh.geometry.getAttribute('position')
+  if (mesh.geometry.index) {
+    return Math.round(mesh.geometry.index.count / 3)
+  }
+  return pos ? Math.round(pos.count / 3) : 0
+}
+
+function hasExclusiveLodHierarchy(root: Object3D): boolean {
+  let found = false
+  root.traverse((obj) => {
+    if (!found && obj instanceof Mesh && classifyExclusiveLodNode(obj.name) !== null) {
+      found = true
+    }
+  })
+  return found
 }
 
 function updateMaterialForLod(mat: Material, flatShading: boolean): void {
@@ -581,18 +620,26 @@ function updateMaterialForLod(mat: Material, flatShading: boolean): void {
 export function applyLodToGlbRoot(root: Object3D, quality: GraphicsQuality): GlbLodStats {
   const lod = getLodProfile(quality)
   const flatShading = lod.textureSize === 0
+  const exclusiveMode = hasExclusiveLodHierarchy(root)
   let totalMeshes = 0
   let visibleMeshes = 0
+  let totalTriangles = 0
+  let visibleTriangles = 0
 
   const visit = (node: Object3D, parentVisible: boolean) => {
-    const showSelf = shouldShowGlbNodeForLod(node.name, quality)
+    const showSelf = exclusiveMode
+      ? shouldShowExclusiveLodNode(node.name, quality)
+      : shouldShowGlbNodeForLod(node.name, quality)
     node.visible = showSelf
     const effectiveVisible = parentVisible && showSelf
 
     if (node instanceof Mesh) {
+      const tris = countMeshTriangles(node)
       totalMeshes += 1
+      totalTriangles += tris
       if (effectiveVisible) {
         visibleMeshes += 1
+        visibleTriangles += tris
       }
       node.castShadow = shouldCastShadowForGlbNode(node.name, quality)
       if (Array.isArray(node.material)) {
@@ -610,7 +657,7 @@ export function applyLodToGlbRoot(root: Object3D, quality: GraphicsQuality): Glb
   }
 
   visit(root, true)
-  return { visibleMeshes, totalMeshes }
+  return { visibleMeshes, totalMeshes, visibleTriangles, totalTriangles }
 }
 
 export function advanceAnimationMixer(
