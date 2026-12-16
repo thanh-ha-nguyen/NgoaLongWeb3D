@@ -14,7 +14,7 @@ dist-ssr
 playwright-report
 test-results
 
-# Generated 3D GLB outputs & manifest (built via `pnpm generate:models` in deploy-pages.yml and local review)
+# Released 3D GLB outputs & manifest (pulled via `pnpm pull:assets` from NgoaLongWeb3D-GameAssets)
 public/models/*.glb
 public/models/manifest.json
 

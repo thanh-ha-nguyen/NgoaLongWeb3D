@@ -155,6 +155,8 @@ export default function App() {
   const [showcaseStats, setShowcaseStats] = useState<CharacterModelStats>({
     visibleMeshes: 0,
     totalMeshes: 0,
+    visibleTriangles: 0,
+    totalTriangles: 0,
     clipNames: [],
   })
 
@@ -742,7 +744,13 @@ export default function App() {
             onSelectModel={(nextId) => {
               soundEngine.playUiClick()
               setSelectedModelId(nextId)
-              setShowcaseStats({ visibleMeshes: 0, totalMeshes: 0, clipNames: [] })
+              setShowcaseStats({
+                visibleMeshes: 0,
+                totalMeshes: 0,
+                visibleTriangles: 0,
+                totalTriangles: 0,
+                clipNames: [],
+              })
             }}
             onSelectClip={(nextClip) => {
               soundEngine.playUiClick()

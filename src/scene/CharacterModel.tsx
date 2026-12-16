@@ -18,6 +18,8 @@ import {
 export interface CharacterModelStats {
   visibleMeshes: number
   totalMeshes: number
+  visibleTriangles: number
+  totalTriangles: number
   clipNames: string[]
 }
 

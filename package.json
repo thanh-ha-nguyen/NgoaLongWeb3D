@@ -14,7 +14,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm format:check",
     "test": "node --test tests/game.test.ts",
     "test:e2e": "playwright test",
-    "generate:models": "node assets/generate-all.mjs",
+    "pull:assets": "node scripts/pull-assets.mjs",
     "preview": "vite preview",
     "prepare": "husky || true",
     "release": "commit-and-tag-version",
