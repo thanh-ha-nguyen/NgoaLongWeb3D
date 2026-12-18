@@ -42,7 +42,7 @@ jobs:
             ];
             const PHASE_LABELS = [
               'phase:artist',
-              'phase:coder',
+              'phase:developer',
               'phase:tester',
             ];
 
@@ -119,7 +119,7 @@ jobs:
               statusId = 3;
               statusCategory = 'planned';
               queueAdd('type:bug');
-              queueAdd('role:coder');
+              queueAdd('role:developer');
               if (!hasPriority) queueAdd('priority:p1');
             }
 

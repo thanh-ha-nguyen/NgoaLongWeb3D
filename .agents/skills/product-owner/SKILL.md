@@ -52,25 +52,25 @@ flowchart LR
 
 Write **English engineering specs with Vietnamese in-game terms** (e.g., `Thành Chính`, `Tháp Thí Luyện`, `Ngư Lân Trận`). Body sections must match the templates in [`.github/ISSUE_TEMPLATE/`](../../../.github/ISSUE_TEMPLATE/).
 
-| Type            | Title Prefix     | Labels                                                                         | Required Body Sections                                                                                                                                                                                     |
-| :-------------- | :--------------- | :----------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Epic**        | `[Epic] `        | `type:epic`, `role:product-owner`, `area:*`                                    | User Requirement / Problem, Gameplay Pillar Goal & 2D Reference, Child Vertical-Slice Issues, Epic Exit Criteria                                                                                           |
-| **Feature**     | `[Feature] `     | `type:feature`, `role:product-owner`, `role:coder`, `area:*`, `priority:*`     | Parent Epic, User Requirement / Problem, 2D Gameplay Reference (optional), 3D Adaptation & High / Medium / Low LOD, Domain Logic & Monolingual HUD Scope, Acceptance Criteria                              |
-| **Enhancement** | `[Enhancement] ` | `type:enhancement`, `role:product-owner`, `role:coder`, `area:*`, `priority:*` | Parent Epic (optional), User Requirement / Problem, Current Behavior, 2D Gameplay Reference (optional), 3D Adaptation & High / Medium / Low LOD, Domain Logic & Monolingual HUD Scope, Acceptance Criteria |
-| **Bug**         | `[Bug] `         | `type:bug`, `role:product-owner`, `area:*`, `priority:*`                       | Graphics / LOD Mode, UI Language, Reproduction Steps, Expected vs Actual Behavior, Console / Build Logs                                                                                                    |
+| Type            | Title Prefix     | Labels                                                                             | Required Body Sections                                                                                                                                                                                     |
+| :-------------- | :--------------- | :--------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Epic**        | `[Epic] `        | `type:epic`, `role:product-owner`, `area:*`                                        | User Requirement / Problem, Gameplay Pillar Goal & 2D Reference, Child Vertical-Slice Issues, Epic Exit Criteria                                                                                           |
+| **Feature**     | `[Feature] `     | `type:feature`, `role:product-owner`, `role:developer`, `area:*`, `priority:*`     | Parent Epic, User Requirement / Problem, 2D Gameplay Reference (optional), 3D Adaptation & High / Medium / Low LOD, Domain Logic & Monolingual HUD Scope, Acceptance Criteria                              |
+| **Enhancement** | `[Enhancement] ` | `type:enhancement`, `role:product-owner`, `role:developer`, `area:*`, `priority:*` | Parent Epic (optional), User Requirement / Problem, Current Behavior, 2D Gameplay Reference (optional), 3D Adaptation & High / Medium / Low LOD, Domain Logic & Monolingual HUD Scope, Acceptance Criteria |
+| **Bug**         | `[Bug] `         | `type:bug`, `role:product-owner`, `area:*`, `priority:*`                           | Graphics / LOD Mode, UI Language, Reproduction Steps, Expected vs Actual Behavior, Console / Build Logs                                                                                                    |
 
 - **User Requirement / Problem**: Quote or summarize the user's request and note who asked.
 - **2D Gameplay Reference**: Gameplay-only description of the original 2D mechanic, or `N/A — new 3D-only mechanic` when not applicable.
 - **3D Adaptation & LOD**: Required 3D assets and `high` / `medium` / `low` LOD expectations while keeping 2D-to-3D familiarity. New animated character GLBs are produced by the Game Artist (`artist` skill) in `thanh-ha-nguyen/NgoaLongWeb3D-GameAssets` and pulled in with `pnpm pull:assets` — name the needed asset (troop code/slug if known) and keep the issue in **`Backlog`** until that asset PR is merged in `NgoaLongWeb3D-GameAssets` `main`. Write `N/A` if no art is needed.
 - **Domain & HUD Scope**: Required updates in `src/game/`, `src/components/`, and `src/game/i18n.ts` (strictly monolingual `vi` / `en`).
-- **Acceptance Criteria**: Concrete testable checklist for Coder & Tester (Node unit tests + Playwright E2E).
+- **Acceptance Criteria**: Concrete testable checklist for Developer & Tester (Node unit tests + Playwright E2E).
 
 ### Filing Commands
 
 ```bash
 # Epics / features / enhancements start in Backlog (status:needs-triage) — never add status:ready.
 gh issue create --title "[Feature] <title>" --body-file <body.md> \
-  --label "type:feature,role:product-owner,role:coder,area:<area>,priority:p2,status:needs-triage"
+  --label "type:feature,role:product-owner,role:developer,area:<area>,priority:p2,status:needs-triage"
 
 # Link a child feature / enhancement to its parent epic: keep "Parent Epic: #<EPIC>" in the body AND add a native sub-issue.
 CHILD_ID=$(gh api repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<CHILD> --jq .id)
@@ -83,7 +83,7 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 - **Epics** stay off the Kanban board (`status:needs-triage`).
 - **Features & Enhancements** start in **`Backlog`** (`status:needs-triage`). User approval of the draft approves the issue wording only; the Release Manager scopes them into a Milestone and a human moves them to **`Todo`** (**Human Checkpoint 1**). Never set `status:ready` yourself.
-- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:coder`, default `priority:p1`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`team-tester`) with `role:tester`.
+- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:p1`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`team-tester`) with `role:tester`.
 
 ## 5. Create & Update Documentation
 
@@ -95,7 +95,7 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 | `docs/specs/<epic-slug>.md`                             | Create a product spec when an epic needs more detail than an issue body (goals, player flows, rules/formulas, LOD notes, open questions); link it from the epic. |
 | [`README.md`](../../../README.md) (gameplay & features) | Keep gameplay/feature descriptions current. Tooling, scripts, and workflow sections stay with their current owners.                                              |
 
-- **Not owned** (do not edit): `docs/test-plans/**` (Tester), `docs/releases/**` and `CHANGELOG.md` (Release Manager), `docs/ART_LOD_SPEC.md`, `docs/ARCHITECTURE.md` (Coder), `AGENTS.md` / `docs/AGENT_TEAM.md` / `.agents/skills/**` (human maintainers).
+- **Not owned** (do not edit): `docs/test-plans/**` (Tester), `docs/releases/**` and `CHANGELOG.md` (Release Manager), `docs/ART_LOD_SPEC.md`, `docs/ARCHITECTURE.md` (Developer), `AGENTS.md` / `docs/AGENT_TEAM.md` / `.agents/skills/**` (human maintainers).
 
 ### Delivering Docs Changes
 
@@ -107,6 +107,6 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 ## 6. Hand Off & Boundaries
 
-- After filing, summarize the issue numbers and docs PR for the user and hand off to Release Manager (`team-release-manager`) for milestone scoping; Coder (`team-coder`) and Tester (`team-tester`) pick up issues once they reach **`Todo`**; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
+- After filing, summarize the issue numbers and docs PR for the user and hand off to Release Manager (`team-release-manager`) for milestone scoping; Developer (`developer`) and Tester (`team-tester`) pick up issues once they reach **`Todo`**; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
 - Do **not** implement code under `src/`, edit tests, merge PRs, move issues to `Todo`, or create milestones/tags/releases.
 - Never research, file, or document account/login/billing flows from the original 2D game.

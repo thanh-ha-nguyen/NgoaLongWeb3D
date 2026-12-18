@@ -1,5 +1,5 @@
 name: Enhancement
-description: Improvement to an existing gameplay, HUD, or 3D behavior for Coder and Tester
+description: Improvement to an existing gameplay, HUD, or 3D behavior for Developer and Tester
 title: '[Enhancement] '
 labels: ['type:enhancement', 'role:product-owner', 'status:needs-triage']
 body:
