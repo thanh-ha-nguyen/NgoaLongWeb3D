@@ -1529,7 +1529,16 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   }
 
   // Derived landmark/ambience anchors stay finite and synced
-  assert.equal(Object.keys(CITADEL_LANDMARK_ANCHORS).length, 7)
+  const expectedLandmarkIds = [
+    'dinh-bat-giac',
+    'dinh-dong',
+    'east-rockery-pond',
+    'nhat-quy',
+    'qilin-nw',
+    'qilin-se',
+    'se-lakeside-pavilion',
+  ]
+  assert.deepEqual(Object.keys(CITADEL_LANDMARK_ANCHORS).sort(), expectedLandmarkIds)
   for (const lm of Object.values(CITADEL_LANDMARK_ANCHORS)) {
     assert.deepEqual(
       [...lm.worldPos],
@@ -1537,6 +1546,15 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
     )
     assert.ok(lm.worldPos.every(Number.isFinite))
   }
+  assert.equal(CITADEL_LANDMARK_ANCHORS['dinh-bat-giac'].localPos[0], 0)
+  assert.equal(
+    CITADEL_LANDMARK_ANCHORS['qilin-nw'].localPos[0],
+    -CITADEL_LANDMARK_ANCHORS['qilin-se'].localPos[0],
+  )
+  assert.equal(
+    CITADEL_LANDMARK_ANCHORS['qilin-nw'].localPos[2],
+    CITADEL_LANDMARK_ANCHORS['qilin-se'].localPos[2],
+  )
   assert.equal(CITADEL_GUARD_ROUTES.length, 4)
   assert.equal(CITADEL_LANTERN_POSITIONS.length, 6)
   for (const pos of CITADEL_LANTERN_POSITIONS) {
@@ -1559,7 +1577,7 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   }
 })
 
-test('TREE_PLACEMENTS stay finite and clear of all 12 Citadel building pads, and SEASON_PALETTES cover all 4 seasons', () => {
+test('TREE_PLACEMENTS stay finite and clear of all Citadel building pads and landmarks, and SEASON_PALETTES cover all 4 seasons', () => {
   assert.ok(TREE_PLACEMENTS.length >= 12)
   for (const tree of TREE_PLACEMENTS) {
     assert.ok(tree.pos.every(Number.isFinite))
@@ -1572,6 +1590,15 @@ test('TREE_PLACEMENTS stay finite and clear of all 12 Citadel building pads, and
       assert.ok(
         dist >= minClearance,
         `Tree at (${tree.pos[0].toFixed(2)}, ${tree.pos[2].toFixed(2)}) encroaches on pad ${pad.slotId} (${dist.toFixed(2)} < ${minClearance.toFixed(2)})`,
+      )
+    }
+
+    for (const lm of Object.values(CITADEL_LANDMARK_ANCHORS)) {
+      const dist = Math.hypot(tree.pos[0] - lm.worldPos[0], tree.pos[2] - lm.worldPos[2])
+      const minClearance = Math.max(lm.footprint[0], lm.footprint[1]) * 0.5 + 0.45
+      assert.ok(
+        dist >= minClearance,
+        `Tree at (${tree.pos[0].toFixed(2)}, ${tree.pos[2].toFixed(2)}) encroaches on landmark ${lm.id} (${dist.toFixed(2)} < ${minClearance.toFixed(2)})`,
       )
     }
   }
