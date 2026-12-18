@@ -60,7 +60,7 @@ Filter to Ready PRs eligible for `team-lead` review:
 Prioritize eligible PRs in **strict order**:
 
 1. **Explicit User Target**: Specific `#<PR>` named by the user.
-2. **Milestone Release Blockers**: `type:bug` (`priority:p0` → `p1` → `p2`) or PRs blocking stacked branches.
+2. **Milestone Release Blockers**: `type:bug` (`priority:critical` → `priority:high` → `priority:normal` → `priority:low`) or PRs blocking stacked branches.
 3. **Active Milestone Feature / Enhancement PRs**: Earliest milestone, then lowest `#<PR>`.
 
 ---

@@ -65,7 +65,7 @@ Select eligible work in **strict priority order**:
 3. **Fix Open Ready PRs (`isDraft == false`)**: Open non-draft PRs with failing/timed-out CI (`gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha`), `reviewDecision == "CHANGES_REQUESTED"`, `<!-- lead-review: ... status=changes-needed -->`, or unaddressed review comments.
 4. **Claim Highest-Priority `Todo` Issue**: Open issues with native status **`Todo`** (`status.id == 3` / `category == "planned"`), excluding `type:epic`, `status:blocked`, already-PR'd, or already-merged issues (only when total open PRs `< 5`):
    - **Tier 1 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
-   - **Tier 2 (Priority)**: `priority:p0` → `priority:p1` → `priority:p2` → unset
+   - **Tier 2 (Priority)**: `priority:critical` → `priority:high` → `priority:normal` → `priority:low` → unset
    - **Tier 3 (Milestone & Age)**: Active/earliest milestone, then lowest `#<N>`
 
 ### Dependency & Parallelism Analysis (Mandatory Before Claiming)

@@ -72,7 +72,7 @@ _(Note: In `NgoaLongWeb3D-GameAssets`, the on-demand `artist` skill retains its 
 | **Type**     | `type:epic`, `type:feature`, `type:enhancement`, `type:bug`                                       |
 | **Role**     | `role:product-owner`, `role:developer`, `role:tester`, `role:team-lead`, `role:release`           |
 | **Area**     | `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui`                          |
-| **Priority** | `priority:p0`, `priority:p1`, `priority:p2`                                                       |
+| **Priority** | `priority:critical`, `priority:high`, `priority:normal`, `priority:low`                           |
 | **Status**   | `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` |
 | **Phase**    | `phase:developer`, `phase:tester`                                                                 |
 
@@ -94,7 +94,7 @@ _(Note: In `NgoaLongWeb3D-GameAssets`, the on-demand `artist` skill retains its 
 
 ### Intake Classification ([`issue-intake.yml`](../.github/workflows/issue-intake.yml))
 
-- **Bug issues** (`type:bug`, `bug`, or `[Bug]` titles) automatically move to **`Todo`** (`status:ready`) with `type:bug` and `role:developer` (defaulting to `priority:p1` if unset). User-reported bugs are filed by the Product Owner (`role:product-owner`); QA defects by `team-tester` (`role:tester`); release-gate regressions by `release-manager` (`role:release`).
+- **Bug issues** (`type:bug`, `bug`, or `[Bug]` titles) automatically move to **`Todo`** (`status:ready`) with `type:bug` and `role:developer` (defaulting to `priority:high` if unset). User-reported bugs are filed by the Product Owner (`role:product-owner`); QA defects by `team-tester` (`role:tester`); release-gate regressions by `release-manager` (`role:release`).
 - **Features & Enhancements** start in **`Backlog`** (`status:needs-triage`) and are promoted to **`Todo`** by `release-manager` once approved in `docs/ROADMAP.md` and scoped into the active milestone (**Human Checkpoint 1**). Issues opened with GitHub's generic `enhancement` label and no `type:*` label are normalized to `type:enhancement` + `role:product-owner`.
 - **Checkpoint Boundaries**: `product-owner` and `release-manager` may auto-merge green inter-agent docs/plan PRs (`docs/**`), and `team-lead` autonomously merges QA-verified code PRs, but agents **never** add unapproved scope (**Checkpoint 1**) and **never** merge `release/vX.Y.Z`, cut tags, push `release-media`, or publish GitHub Releases without **Checkpoint 2** approval.
 

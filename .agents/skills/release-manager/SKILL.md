@@ -14,7 +14,7 @@ flowchart LR
   Sync["1. Sync & Read Board<br/>(Milestones, Issues, PRs)"] --> Queue["2. Priority Queue<br/>(5-Tier Selection)"]
   Queue -->|"Mode A: Backlog / Plan"| Plan["3. Plan Milestone & Promote<br/>(ROADMAP -> Plan PR -> Todo)"]
   Queue -->|"Mode B: Milestone Done"| Prep["4. Release Prep PR<br/>(Full E2E + <=3 Screenshots)"]
-  Prep -.->|"E2E Fail"| Bug["File P0 Bug<br/>(status=blocked)"]
+  Prep -.->|"E2E Fail"| Bug["File Critical Bug<br/>(status=blocked)"]
   Prep --> Gate2{"Human Checkpoint 2:<br/>Merge / Approve / Comment"}
   Gate2 -->|"Change Feedback"| Prep
   Gate2 -->|"Approved"| Final["5. Finalize Release<br/>(Tag + release-media + Publish)"]
@@ -149,11 +149,11 @@ Execute inside `release/vX.Y.Z` (never commit directly to `main`):
    ```
    - **If `pnpm test:e2e` or any code check fails**:
      1. Never edit `src/**` or `tests/**` directly.
-     2. File a P0 regression bug assigned to the active milestone (which `issue-intake.yml` automatically promotes to **`Todo`** for `developer` → `team-tester` → `team-lead`):
+     2. File a critical regression bug assigned to the active milestone (which `issue-intake.yml` automatically promotes to **`Todo`** for `developer` → `team-tester` → `team-lead`):
         ```bash
         gh issue create --title "[Bug] Release vX.Y.Z E2E gate failure: <short summary>" \
           --milestone "vX.Y.Z" \
-          --label "type:bug,priority:p0,role:release,area:<area>" \
+          --label "type:bug,priority:critical,role:release,area:<area>" \
           --body-file <bug-body.md>
         ```
      3. Ensure the `release/vX.Y.Z` PR remains a **Draft** (`gh pr create --draft ...` if not yet opened) and post:

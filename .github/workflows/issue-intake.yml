@@ -120,7 +120,7 @@ jobs:
               statusCategory = 'planned';
               queueAdd('type:bug');
               queueAdd('role:developer');
-              if (!hasPriority) queueAdd('priority:p1');
+              if (!hasPriority) queueAdd('priority:high');
             }
 
             // Normalize generic enhancement issues on open; enhancements wait in Backlog like features.
