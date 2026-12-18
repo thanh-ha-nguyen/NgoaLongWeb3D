@@ -2,9 +2,9 @@
 
 - **Parent Epic**: [#36](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/36)
 - **Child Vertical Slices**:
-  - [#37](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/37) — Rebuild `Thành Chính` Axial Layout, Curtain Wall, Upper Terrace & Building-Pad Registry (`priority:p1`)
-  - [#38](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/38) — Build Ceremonial Spine, Lotus Canal Bridges & Iconic 2D `Thành Chính` Landmarks (`priority:p1`)
-  - [#39](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/39) — Ground `Thành Chính` Into Surrounding River, Fields, Forests & Waterfall Cliffs (`priority:p1`)
+  - [#37](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/37) — Rebuild `Thành Chính` Axial Layout, Curtain Wall, Upper Terrace & Building-Pad Registry (`priority:high`)
+  - [#38](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/38) — Build Ceremonial Spine, Lotus Canal Bridges & Iconic 2D `Thành Chính` Landmarks (`priority:high`)
+  - [#39](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/39) — Ground `Thành Chính` Into Surrounding River, Fields, Forests & Waterfall Cliffs (`priority:high`)
 - **Cross-Cutting Dependency**: [#5](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/5) (`docs/ART_LOD_SPEC.md`, `src/scene/lod.ts`)
 
 ---

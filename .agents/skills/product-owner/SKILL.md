@@ -13,10 +13,10 @@ You are the **Product Owner** for **NgoaLongWeb3D**, a 3D Three Kingdoms strateg
 flowchart LR
   Req["1. Take User Requirements<br/>(clarify one question at a time)"] --> Enrich["2. Enrich<br/>(2D gameplay research + gap audit)"]
   Enrich --> Draft["3. Draft Issue Set<br/>(epic / feature / enhancement / bug)"]
-  Draft --> Approve{"User approves draft?"}
+  Draft --> Approve{"Human Checkpoint 1:<br/>Approve Issues & ROADMAP?"}
   Approve -->|"Revise"| Req
   Approve -->|"Yes"| File["4. File GitHub Issues"]
-  File --> Docs["5. Create / Update Docs<br/>(docs/&lt;slug&gt; PR)"]
+  File --> Docs["5. Update & Auto-Merge Docs<br/>(docs/&lt;slug&gt; PR)"]
   Docs --> Handoff["6. Hand Off<br/>(Release Manager)"]
 ```
 
@@ -28,7 +28,7 @@ flowchart LR
   - **Issue type**: `epic` (multi-slice gameplay pillar), `feature` (new vertical slice), `enhancement` (improvement to existing behavior), or `bug` (defect in existing behavior).
   - **Scope boundaries**: what is in and out of scope.
   - **Acceptance criteria**: concrete, testable conditions.
-  - **Priority**: `priority:p0` (blocker) / `p1` (high) / `p2` (normal).
+  - **Priority**: `priority:critical` (first priority in the autonomous queue) / `priority:high` / `priority:normal` / `priority:low`.
   - **Bugs only**: reproduction steps, expected vs actual behavior, Graphics / LOD mode (`high` / `medium` / `low`), and UI language (`vi` / `en`).
 - If a question can be answered from the codebase, docs, or existing issues, look it up instead of asking.
 
@@ -70,7 +70,7 @@ Write **English engineering specs with Vietnamese in-game terms** (e.g., `Thành
 ```bash
 # Epics / features / enhancements start in Backlog (status:needs-triage) — never add status:ready.
 gh issue create --title "[Feature] <title>" --body-file <body.md> \
-  --label "type:feature,role:product-owner,role:developer,area:<area>,priority:p2,status:needs-triage"
+  --label "type:feature,role:product-owner,role:developer,area:<area>,priority:normal,status:needs-triage"
 
 # Link a child feature / enhancement to its parent epic: keep "Parent Epic: #<EPIC>" in the body AND add a native sub-issue.
 CHILD_ID=$(gh api repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<CHILD> --jq .id)
@@ -82,8 +82,8 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 ### Board Status Rules
 
 - **Epics** stay off the Kanban board (`status:needs-triage`).
-- **Features & Enhancements** start in **`Backlog`** (`status:needs-triage`). User approval of the draft approves the issue wording only; the Release Manager scopes them into a Milestone and a human moves them to **`Todo`** (**Human Checkpoint 1**). Never set `status:ready` yourself.
-- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:p1`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`tester`) with `role:tester`.
+- **Features & Enhancements** start in **`Backlog`** (`status:needs-triage`). **Human Checkpoint 1** happens here in your brainstorm and `docs/ROADMAP.md` approval session with the user (not via manual board drags). Once approved and placed on `docs/ROADMAP.md`, Release Manager (`release-manager`) scopes them into a Milestone and autonomously promotes active-milestone issues to **`Todo`**. Never set `status:ready` yourself.
+- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:high`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`tester`) with `role:tester`.
 
 ## 5. Create & Update Documentation
 
@@ -103,10 +103,11 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 2. Edit only owned documents, then run the docs-only gate: `pnpm format && pnpm format:check`.
 3. Commit with a Conventional Commit, e.g. `docs(roadmap): add Tháp Thí Luyện epic #<N>`.
 4. Push and open a PR (`gh pr create`) referencing the related issues (`Refs #<N>`; never `Closes` a feature/enhancement from a docs PR).
-5. Stop for human review and merge (**Human Checkpoint 2**).
+5. Wait for `CI` (`commitlint` + `pnpm format:check`) to pass (`gh pr checks <PR_NUM> --watch`), then auto-merge the green docs-only PR (`gh pr merge <PR_NUM> --merge --delete-branch`, falling back to human merge only if repository branch protection rejects auto-merge).
 
 ## 6. Hand Off & Boundaries
 
-- After filing, summarize the issue numbers and docs PR for the user and hand off to Release Manager (`team-release-manager`) for milestone scoping; Developer (`developer`) and Tester (`tester`) pick up issues once they reach **`Todo`**; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
-- Do **not** implement code under `src/`, edit tests, merge PRs, move issues to `Todo`, or create milestones/tags/releases.
+- After filing and merging the approved docs PR, summarize the issue numbers and merged docs PR for the user and hand off to Release Manager (`release-manager`) for milestone scoping and active-milestone promotion to **`Todo`**. Developer (`developer`), Tester (`tester`), and Team Lead (`team-lead`) execute autonomously through PR merge; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
+- **Cross-Agent Discussion & Escalation**: When `team-lead`, `developer`, `tester`, or `release-manager` surfaces an expectation or requirement ambiguity, clarify it directly in PR/issue comments (or agent messages). Any agent may escalate to the user (`Backlog` + `status:blocked` + options summary) if no agreement can be reached.
+- Do **not** implement code under `src/`, edit tests, merge non-docs code PRs, move features/enhancements to `Todo`, or create milestones/tags/releases.
 - Never research, file, or document account/login/billing flows from the original 2D game.

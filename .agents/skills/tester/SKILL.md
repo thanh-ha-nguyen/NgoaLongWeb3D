@@ -26,10 +26,10 @@ flowchart LR
 - **Autonomous Execution (Zero Mid-Flow Human Checkpoints)**: Once invoked, announce the selected PR/issue and brief QA plan, then execute end-to-end without waiting for confirmation unless blocked.
 - **Parallel Execution**: Default runs verify **1** PR per run. When multiple `tester` agents run concurrently (each in its own isolated git worktree or clone), post an atomic claim comment (`<!-- qa-checkpoint: issue=<N> status=in-progress head=<HEAD_SHA> -->`) on the PR **before** editing so sibling agents do not verify or push to the same branch. Never touch a Draft PR whose linked issue still carries `phase:developer`.
 - **Strict `src/` Boundary**: `tester` edits only `docs/test-plans/**`, `tests/e2e/**`, and (when unit-test gaps exist) `tests/game.test.ts` — **never** edit `src/**`.
-- **Mandatory Human Checkpoints (Never Bypass)**:
-  - **Checkpoint 1**: Never promote `Backlog` features/enhancements to `Todo`.
-  - **Checkpoint 2**: Never merge PRs (`gh pr merge` is forbidden).
-  - **Checkpoint 3**: Never commit to `main`, cut SemVer tags, push `release-media`, or publish GitHub Releases.
+- **Streamlined Human Checkpoints & Boundaries (Never Bypass)**:
+  - **Checkpoint 1 (Scope & Roadmap)**: Never promote `Backlog` features/enhancements to `Todo` (approved with `product-owner` in `docs/ROADMAP.md` and promoted by `release-manager`).
+  - **Checkpoint 2 (Release Approval) & Merge Boundary**: Never commit to `main`, run `gh pr merge` (`In review` code PRs are audited and merged by `team-lead`; `release/vX.Y.Z` PRs are gated on Human Checkpoint 2), cut SemVer tags, push `release-media`, or publish GitHub Releases.
+- **Cross-Agent Discussion & Escalation**: Discuss any test, QA, or requirement expectation gaps with `team-lead`, `developer`, or `product-owner` in PR/issue comments (or agent messages). Any agent may escalate to the user (`Backlog` + `status:blocked` + options summary) if no agreement can be reached.
 
 ---
 
@@ -56,11 +56,11 @@ flowchart LR
 Select eligible QA work in **strict priority order**:
 
 1. **Explicit User Target**: Specific `#<PR>` or `#<issue>` named by the user.
-2. **Resume Interrupted QA (`In progress` + `phase:tester`)**: Open Draft PRs whose linked issue carries `phase:tester` AND already has an active `<!-- qa-checkpoint: issue=<N> status=in-progress ... -->` comment or partial test-plan/E2E commits from an interrupted QA pass (excluding paused/blocked issues).
+2. **Resume Interrupted QA or `team-lead` Test Bounces (`In progress` + `phase:tester`)**: Open Draft or bounced PRs whose linked issue carries `phase:tester` AND already has an active `<!-- qa-checkpoint: issue=<N> status=in-progress ... -->` comment, `<!-- lead-review: ... status=changes-needed owner=tester -->`, or partial test-plan/E2E commits from an interrupted QA pass (excluding paused/blocked issues).
 3. **Ready PRs (`isDraft == false`) Missing Sign-Off for Current `HEAD`**: Open non-draft PRs (e.g., `In review` PRs after Developer pushed CI/review fixes, or docs/chore PRs) whose comments do not contain `<!-- qa-signoff: <headRefOid> -->` (skip if CI is currently failing so Developer can fix first).
 4. **New `In progress` + `phase:tester` Draft PRs**: Draft PRs handed off by Developer (`phase:tester` on linked issue, not paused/blocked), prioritized deterministically:
-   - **Tier 1 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
-   - **Tier 2 (Priority)**: `priority:p0` → `priority:p1` → `priority:p2` → unset
+   - **Tier 1 (Priority)**: `priority:critical` → `priority:high` → `priority:normal` → `priority:low` → unset
+   - **Tier 2 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
    - **Tier 3 (Milestone & Age)**: Active/earliest milestone, then lowest `#<N>`
 
 ### Determine Verification Track (Full QA vs Fast Path)
@@ -138,15 +138,15 @@ Check changed files (`gh pr diff <PR_NUM> --name-only`):
    <!-- qa-signoff: <HEAD_SHA> -->
    <!-- qa-checkpoint: issue=<N> status=qa-done head=<HEAD_SHA> -->
    ```
-3. **Promotion (Zero Mid-Flow Human Checkpoints)**:
-   - **Standard Draft PR (`baseRefName == "main"`, `isDraft == true`)**: Promote via `gh pr ready`, then transition `#<N>` to **`In review`** and strip all `phase:*` labels:
+3. **Promotion to `team-lead` Review (Zero Human Checkpoints)**:
+   - **Standard Draft PR (`baseRefName == "main"`, `isDraft == true`)**: Promote via `gh pr ready`, then transition `#<N>` to **`In review`** and strip all `phase:*` labels so `team-lead` can audit and merge to `main`:
      ```bash
      gh pr ready <PR_NUM>
      gh api -X PATCH repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<N> -f status="In review"
      gh issue edit <N> --remove-label "status:in-progress,phase:developer,phase:tester" --add-label "status:in-review"
      ```
    - **Stacked Draft PR (`baseRefName != "main"`)**: Post QA sign-off and keep the PR Draft until its prerequisite base PR merges (noting the prerequisite clearly in the sign-off comment).
-   - **Already-Ready PR (`isDraft == false`)**: Confirm the linked issue is **`In review`** (`status:in-review`) with zero `phase:*` labels.
+   - **Already-Ready PR (`isDraft == false`)**: Confirm the linked issue is **`In review`** (`status:in-review`) with zero `phase:*` labels so `team-lead` can audit and merge.
 
 ### Case 6B — Defect Found on PR (Bounce to Developer, Zero Duplicate Issues)
 
@@ -166,7 +166,7 @@ Check changed files (`gh pr diff <PR_NUM> --name-only`):
 - **Unrelated Pre-Existing Bugs on `main`**: Only file a separate `type:bug` GitHub Issue when discovering a real defect on `main` outside the current PR's scope:
   ```bash
   gh issue create --title "[Bug] <title>" --body-file <bug-body.md> \
-    --label "type:bug,role:tester,area:<area>,priority:<p0|p1|p2>"
+    --label "type:bug,role:tester,area:<area>,priority:<critical|high|normal|low>"
   ```
   (`issue-intake.yml` automatically moves new bugs to **`Todo`** with `role:developer`.)
 
@@ -191,4 +191,4 @@ If blocked by environment/Playwright infrastructure failure, missing unmerged 3D
 ### Ownership Boundaries
 
 - **Owned**: `docs/test-plans/**`, `tests/e2e/**`, unit test additions in `tests/game.test.ts`, PR QA reports, and `type:bug` issues for unrelated pre-existing `main` defects.
-- **Not Owned (do not edit)**: `src/**`, `docs/ARCHITECTURE.md`, `docs/ART_LOD_SPEC.md` (Developer); `docs/ROADMAP.md`, `docs/specs/**` (Product Owner); `docs/releases/**`, `CHANGELOG.md` (Release Manager); `AGENTS.md`, `docs/AGENT_TEAM.md`, `.agents/skills/**` (human maintainers).
+- **Not Owned (do not edit)**: `src/**`, `docs/ARCHITECTURE.md`, `docs/ART_LOD_SPEC.md` (Developer); `docs/ROADMAP.md`, `docs/specs/**` (Product Owner); `docs/releases/**`, `CHANGELOG.md` (`release-manager`); `In review` PR audits and merges (`team-lead`); `AGENTS.md`, `docs/AGENT_TEAM.md`, `.agents/skills/**` (human maintainers).

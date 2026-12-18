@@ -24,10 +24,10 @@ flowchart LR
 - **Autonomous Execution (Zero Mid-Flow Human Checkpoints)**: Once invoked, announce the selected issue/PR and brief implementation plan, then execute without stopping for confirmation unless blocked or facing a contradictory/ambiguous spec.
 - **WIP Cap**: Default single-agent runs complete **1** slice per run. Before claiming a **new** `Todo` issue, check `gh pr list --state open --json number --jq 'length'`. If open PRs `>= 5`, do **not** claim new `Todo` issues — still resume `In progress` Draft PRs or fix failing Ready PRs.
 - **Parallel Execution**: When multiple `developer` agents run concurrently (each in its own isolated git worktree or clone), claim the selected issue on GitHub **before** editing code and filter out issues touching overlapping modules or unmerged dependencies.
-- **Mandatory Human Checkpoints (Never Bypass)**:
-  - **Checkpoint 1**: Never promote `Backlog` features/enhancements to `Todo`.
-  - **Checkpoint 2**: Never merge PRs (`gh pr merge` is forbidden).
-  - **Checkpoint 3**: Never commit to `main`, cut SemVer tags, push `release-media`, or publish GitHub Releases.
+- **Streamlined Human Checkpoints & Boundaries (Never Bypass)**:
+  - **Checkpoint 1 (Scope & Roadmap)**: Never promote `Backlog` features/enhancements to `Todo` (approved with `product-owner` in `docs/ROADMAP.md` and promoted by `release-manager`).
+  - **Checkpoint 2 (Release Approval) & Merge Boundary**: Never commit to `main`, run `gh pr merge` (`In review` code PRs are audited and merged by `team-lead`; `release/vX.Y.Z` PRs are gated on Human Checkpoint 2), cut SemVer tags, push `release-media`, or publish GitHub Releases.
+- **Cross-Agent Discussion & Escalation**: Discuss any requirement, architecture, or test expectation gaps with `team-lead`, `product-owner`, or `tester` in PR/issue comments (or agent messages). Any agent may escalate to the user (`Backlog` + `status:blocked` + options summary) if no agreement can be reached.
 
 ---
 
@@ -61,11 +61,11 @@ flowchart LR
 Select eligible work in **strict priority order**:
 
 1. **Explicit User Target**: Specific `#<issue>` or PR `#<PR>` named by the user (skip only if paused/blocked unless explicitly asked to unblock).
-2. **Resume `In progress` Work (Highest Board Priority)**: Open issues with native status **`In progress`** (`status.id == 4` or `status:in-progress`) that belong to Developer — i.e., `phase:developer`, or an active Draft PR / orphan branch not yet handed off to `phase:tester` (never steal an issue actively carrying `phase:tester` unless fixing a bug/review returned to Developer). **Tie-breaker**: Prioritize QA-bounced / defect-flagged `In progress` items (`<!-- qa-checkpoint: ... status=changes-needed -->` or `type:bug`) ahead of other `In progress` feature or enhancement items.
-3. **Fix Open Ready PRs (`isDraft == false`)**: Open non-draft PRs with failing/timed-out CI (`gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha`), `reviewDecision == "CHANGES_REQUESTED"`, or unaddressed review comments.
+2. **Resume `In progress` Work (Highest Board Priority)**: Open issues with native status **`In progress`** (`status.id == 4` or `status:in-progress`) that belong to Developer — i.e., `phase:developer`, or an active Draft PR / orphan branch not yet handed off to `phase:tester` (never steal an issue actively carrying `phase:tester` unless fixing a bug/review returned to Developer). **Tie-breaker**: Prioritize `team-lead` or QA-bounced `In progress` items (`<!-- lead-review: ... status=changes-needed -->`, `<!-- qa-checkpoint: ... status=changes-needed -->`, or `type:bug`) ahead of other `In progress` items.
+3. **Fix Open Ready PRs (`isDraft == false`)**: Open non-draft PRs with failing/timed-out CI (`gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha`), `reviewDecision == "CHANGES_REQUESTED"`, `<!-- lead-review: ... status=changes-needed -->`, or unaddressed review comments.
 4. **Claim Highest-Priority `Todo` Issue**: Open issues with native status **`Todo`** (`status.id == 3` / `category == "planned"`), excluding `type:epic`, `status:blocked`, already-PR'd, or already-merged issues (only when total open PRs `< 5`):
-   - **Tier 1 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
-   - **Tier 2 (Priority)**: `priority:p0` → `priority:p1` → `priority:p2` → unset
+   - **Tier 1 (Priority)**: `priority:critical` → `priority:high` → `priority:normal` → `priority:low` → unset
+   - **Tier 2 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
    - **Tier 3 (Milestone & Age)**: Active/earliest milestone, then lowest `#<N>`
 
 ### Dependency & Parallelism Analysis (Mandatory Before Claiming)
@@ -197,4 +197,4 @@ If blocked by an unmerged `NgoaLongWeb3D-GameAssets` PR, missing design decision
 ### Ownership Boundaries
 
 - **Owned**: `src/game/*`, `src/scene/*`, `src/components/*`, `tests/game.test.ts`, `docs/ARCHITECTURE.md`, `docs/ART_LOD_SPEC.md`, and Developer PRs.
-- **Not Owned (do not edit)**: `docs/ROADMAP.md`, `docs/specs/**` (Product Owner); `docs/test-plans/**` (Tester); `docs/releases/**`, `CHANGELOG.md` (Release Manager); `AGENTS.md`, `docs/AGENT_TEAM.md`, `.agents/skills/**` (human maintainers).
+- **Not Owned (do not edit)**: `docs/ROADMAP.md`, `docs/specs/**` (Product Owner); `docs/test-plans/**` (Tester); `docs/releases/**`, `CHANGELOG.md` (`release-manager`); `In review` PR approvals/merges (`team-lead`); `AGENTS.md`, `docs/AGENT_TEAM.md`, `.agents/skills/**` (human maintainers).

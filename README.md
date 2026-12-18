@@ -59,12 +59,12 @@ pnpm dev
 - **Quality Gate**: GitHub Actions CI (`.github/workflows/ci.yml`) runs fast verification on Ready PRs and `main` (skipping Draft PRs until `ready_for_review`, taking a docs-only fast path of `commitlint` + `pnpm format:check` when only `*.md`, `docs/**`, or `.github/ISSUE_TEMPLATE/**` change, and running `pnpm test`, `pnpm check`, `pnpm build` for code changes). The full Playwright E2E regression suite runs in `.github/workflows/e2e-release.yml` on `release/**` branches, `v*` tags, and manual `workflow_dispatch`. Local `.husky/pre-commit` runs `lint-staged` (`oxlint --deny-warnings` + `prettier --write`) and `pnpm typecheck`.
 - **GitHub Pages Deployment**: `.github/workflows/deploy-pages.yml` automatically deploys `main` (excluding docs-only pushes) to [`https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/`](https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/) as a live playtest checkpoint, and can also be triggered manually via `workflow_dispatch`.
 - **SHA-256 Git Repository**: This repository uses SHA-256 Git objects (`GIT_DEFAULT_HASH: sha256` in CI; pass `--object-format=sha256` when initializing local worktrees/orphan branches).
-- **Release Media Hosting**: Recorded demo `.mp4` and `.gif` showcase assets live on the isolated [`release-media`](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/tree/release-media) orphan branch so `main` stays lightweight.
+- **Release Media Hosting**: Curated `1280×720` release screenshots (`<= 3` per release) live on the isolated [`release-media`](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/tree/release-media) orphan branch so `main` stays lightweight.
 
 ## Documentation & Agent Workflows
 
-- **[Agent Team Charter](./docs/AGENT_TEAM.md)** — 4-agent workflow (`product_owner`, `team_release_manager`, `developer`, `tester`), issue/PR templates, and approval checkpoints
+- **[Agent Team Charter](./docs/AGENT_TEAM.md)** — 5-agent workflow (`product_owner`, `release_manager`, `developer`, `tester`, `team_lead`), issue/PR templates, and streamlined 2-checkpoint approval flow
 - **[Architecture Guide](./docs/ARCHITECTURE.md)** — Module breakdown, data flow, combat/progression invariants, and extension registries
 - **[Post-MVP Roadmap](./docs/ROADMAP.md)** — Shipped milestones (`v0.1.0`, `v0.2.0`) and planned `v0.3.0+` enhancements
 - **[Workspace Rules](./AGENTS.md)** — Always-on conventions for contributors and AI agents
-- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`), demo recording/releasing (`ngoalong-release-and-demo`), and the 4-agent engineering team (`product-owner`, `developer`, `tester`, `team-release-manager`)
+- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`), screenshot-based releasing (`ngoalong-release-and-demo`), and the 5-agent engineering team (`product-owner`, `release-manager`, `developer`, `tester`, `team-lead`)
