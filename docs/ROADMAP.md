@@ -19,6 +19,10 @@
 - **Expanded Campaigns & Factions**: Add iconic Three Kingdoms arcs (_Quan Độ_, _Xích Bích_, _Trường Bản_) plus faction allegiances (_Ngụy / Thục / Ngô_) and faction-exclusive officers.
 - **Equipment Sets & Tavern Recruitment**: Introduce set-bonus affixes, dismantle/reforge economy loops, and Tavern soul/hero shard recruitment.
 - **PvE Side Modes**: Add Endless Tower (_Tháp Thí Luyện_) and daily resource raids (_Thủ Thành_) reusing `combatEngine.ts`.
+- **Canonical 3D `Thành Chính` World & Architectural Overhaul** ([#36](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/36), [spec](./specs/canonical-citadel-overhaul.md)):
+  - [#37](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/37) — Rebuild `Thành Chính` axial layout, SW curtain wall & centered `Thành Môn`, unified multi-winged marble Upper Terrace, and typed building-pad registry.
+  - [#38](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/38) — Build ceremonial spine (Qilin plaza, cruciform & arched lotus canal bridges, gilded bridge splitting twin waterfalls, crimson `Ngự Đạo` stairs + war drums) and canonical landmarks (`Đỉnh Đồng`, `Nhật Quỹ` sundial, SE Lakeside Pavilion, east rockery pond).
+  - [#39](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/39) — Ground `Thành Chính` into continuous NW river/estuary & misty karst horizon, outer meadows, instanced seasonal forests, layered north/east cliffs, and mountain/cave waterfalls under clamped 360° `OrbitControls`.
 
 ### `v0.5.0+` — Accounts, Cloud Save & Multiplayer
 
