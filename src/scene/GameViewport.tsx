@@ -17,6 +17,7 @@ import type {
   CharacterScrubRequest,
 } from './CharacterModel.tsx'
 import type { ActiveCutsceneState } from './skillCutscenes.ts'
+import { DEFAULT_CITADEL_CAMERA } from './citadelLayout.ts'
 
 const CitadelScene = lazy(() => import('./CitadelScene.tsx'))
 const BattleArenaScene = lazy(() => import('./BattleArenaScene.tsx'))
@@ -97,7 +98,7 @@ export function GameViewport({
     <Canvas
       shadows
       dpr={graphicsPreset.dpr}
-      camera={{ position: [-14.6, 13.6, 15.6], fov: 42, near: 0.1, far: 120 }}
+      camera={{ position: DEFAULT_CITADEL_CAMERA, fov: 42, near: 0.1, far: 120 }}
     >
       <Suspense fallback={null}>
         {activeBattle ? (

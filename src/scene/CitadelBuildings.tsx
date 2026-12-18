@@ -7,7 +7,11 @@ import { BUILDINGS, getBuildingTier } from '../game/data.ts'
 import { pickLocalized } from '../game/i18n.ts'
 import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { BuildingId } from '../game/types.ts'
-import { BUILDING_POSITIONS } from './citadelLayout.ts'
+import {
+  BUILDING_POSITIONS,
+  CITADEL_AXIS_ROTATION_Y,
+  WORKSHOP_LANDMARK_POS,
+} from './citadelLayout.ts'
 import { getLodProfile } from './lod.ts'
 import { getProceduralTextures } from './textures.ts'
 
@@ -321,6 +325,7 @@ export function MainHallBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -500,6 +505,7 @@ export function StrategyHallBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -655,6 +661,7 @@ export function TrainingGroundBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -853,6 +860,7 @@ export function BarracksBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -976,6 +984,7 @@ export function ArmoryBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -1140,6 +1149,7 @@ export function MarketBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -1369,6 +1379,7 @@ export function TavernBuilding({
   return (
     <group
       position={pos}
+      rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}
       onClick={(e) => {
         e.stopPropagation()
         onSelect(id)
@@ -1715,9 +1726,9 @@ export function CentralOctagonalPavilion({
   const pillarSegments = Math.max(4, Math.floor(lod.cylinderSegments * 0.67))
 
   return (
-    <group>
-      {/* Circular red-railed stone island in center of the canal */}
-      <group position={[0.1, 0.08, 0.35]}>
+    <group rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
+      {/* Circular red-railed stone island in center of the axial lotus canal */}
+      <group position={[0, 0.08, 2.3]}>
         <mesh receiveShadow castShadow position={[0, 0.18, 0]}>
           <cylinderGeometry args={[1.45, 1.55, 0.45, plinthSegments]} />
           <meshStandardMaterial
@@ -1784,32 +1795,34 @@ export function CentralOctagonalPavilion({
         )}
       </group>
 
-      {/* Arched pale-stone bridge crossing the canal on the SW side */}
-      <group position={[-2.95, 0.14, 0.85]}>
-        <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
-          <boxGeometry args={[1.25, 0.24, 3.2]} />
-          <meshStandardMaterial
-            key={texKey}
-            color="#d8d2c7"
-            map={textures?.stoneMasonry}
-            roughness={0.85}
-          />
-        </mesh>
-        {lod.showBuildingTrims && (
-          <>
-            <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.34, 0]}>
-              <boxGeometry args={[1.55, 0.12, 1.35]} />
-              <meshStandardMaterial color="#e1dbd0" roughness={0.82} />
-            </mesh>
-            {[-0.56, 0.56].map((rx) => (
-              <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.44, 0]}>
-                <boxGeometry args={[0.1, 0.22, 3.1]} />
-                <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
+      {/* Axial stone arched bridges linking Gate Plaza -> Đình Bát Giác -> Forecourt */}
+      {[4.65, -0.1].map((bz, bIdx) => (
+        <group key={bIdx} position={[0, 0.14, bz]}>
+          <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
+            <boxGeometry args={[1.45, 0.24, 2.15]} />
+            <meshStandardMaterial
+              key={texKey}
+              color="#d8d2c7"
+              map={textures?.stoneMasonry}
+              roughness={0.85}
+            />
+          </mesh>
+          {lod.showBuildingTrims && (
+            <>
+              <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.34, 0]}>
+                <boxGeometry args={[1.55, 0.1, 1.1]} />
+                <meshStandardMaterial color="#e1dbd0" roughness={0.82} />
               </mesh>
-            ))}
-          </>
-        )}
-      </group>
+              {[-0.66, 0.66].map((rx) => (
+                <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.44, 0]}>
+                  <boxGeometry args={[0.1, 0.22, 2.1]} />
+                  <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
+                </mesh>
+              ))}
+            </>
+          )}
+        </group>
+      ))}
     </group>
   )
 }
@@ -1824,85 +1837,185 @@ export function CityGateWall({
   graphics?: GraphicsQuality
 }) {
   const { lod, textures, texKey } = resolveBuildingTextures(graphics, useTextures)
-  const towers: Array<[number, number, number]> = [
-    [-7.6, 0, -6.8],
-    [-7.6, 0, 7.6],
-    [7.6, 0, 7.6],
-  ]
+  const watchtowerX = [-11.4, -5.8, 5.8, 11.4]
+  const merlonX = [-10.1, -8.9, -7.7, -4.1, -2.9, 2.9, 4.1, 7.7, 8.9, 10.1]
+  const barricadeX = [-4.2, -2.5, 2.5, 4.2]
 
   return (
-    <group>
-      {/* West Wall flanking City Gate (along x = -7.6) */}
-      <mesh castShadow receiveShadow position={[-7.6, 0.72, -3.4]}>
-        <boxGeometry args={[0.68, 1.44, 6.2]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={stoneColor}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
-      <mesh castShadow receiveShadow position={[-7.6, 0.72, 4.9]}>
-        <boxGeometry args={[0.68, 1.44, 4.6]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={stoneColor}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
+    <group rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
+      {/* Continuous SW Curtain Wall (NW & SE wings flanking centered Thành Môn at lx = 0) */}
+      {[-6.5, 6.5].map((wx) => (
+        <group key={wx} position={[wx, 0, 9.0]}>
+          <mesh castShadow receiveShadow position={[0, 0.72, 0]}>
+            <boxGeometry args={[9.8, 1.44, 0.78]} />
+            <meshStandardMaterial
+              key={texKey}
+              color={stoneColor}
+              map={textures?.stoneMasonry}
+              roughness={0.88}
+            />
+          </mesh>
+          {/* Rear parapet curb or clean low-LOD ridge */}
+          <mesh position={[0, 1.48, lod.showBuildingTrims ? -0.24 : 0]}>
+            <boxGeometry args={[9.75, 0.1, lod.showBuildingTrims ? 0.22 : 0.74]} />
+            <meshStandardMaterial color="#d4cec1" roughness={0.86} />
+          </mesh>
+        </group>
+      ))}
 
-      {/* South Wall (along z = 7.6) */}
-      <mesh castShadow receiveShadow position={[0, 0.72, 7.6]}>
-        <boxGeometry args={[14.6, 1.44, 0.68]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={stoneColor}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
+      {/* Short NW & SE corner return flank walls */}
+      {[-11.4, 11.4].map((fx) => (
+        <mesh key={fx} castShadow receiveShadow position={[fx, 0.64, 7.4]}>
+          <boxGeometry args={[0.72, 1.28, 3.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={stoneColor}
+            map={textures?.stoneMasonry}
+            roughness={0.88}
+          />
+        </mesh>
+      ))}
 
-      {/* Main Thành Môn (Arched City Gatehouse on West Wall at z = 1.2) */}
-      <group position={[-7.6, 0, 1.2]}>
-        <mesh castShadow receiveShadow position={[0, 0.92, -1.05]}>
-          <boxGeometry args={[1.1, 1.84, 0.85]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+      {/* Crenellations along SW curtain wall parapet (High & Medium) */}
+      {lod.showBuildingTrims &&
+        merlonX.map((mx) => (
+          <mesh key={mx} castShadow={lod.castShadowsOnProps} position={[mx, 1.6, 9.24]}>
+            <boxGeometry args={[0.58, 0.34, 0.32]} />
+            <meshStandardMaterial
+              key={texKey}
+              color="#cdc6b8"
+              map={textures?.stoneMasonry}
+              roughness={0.86}
+            />
+          </mesh>
+        ))}
+
+      {/* Grand Centered Thành Môn Gatehouse (lx = 0, lz = 9.0) */}
+      <group position={[0, 0, 9.0]}>
+        <mesh castShadow receiveShadow position={[-1.18, 0.98, 0]}>
+          <boxGeometry args={[0.92, 1.96, 1.32]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={stoneColor}
+            map={textures?.stoneMasonry}
+            roughness={0.85}
+          />
         </mesh>
-        <mesh castShadow receiveShadow position={[0, 0.92, 1.05]}>
-          <boxGeometry args={[1.1, 1.84, 0.85]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+        <mesh castShadow receiveShadow position={[1.18, 0.98, 0]}>
+          <boxGeometry args={[0.92, 1.96, 1.32]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={stoneColor}
+            map={textures?.stoneMasonry}
+            roughness={0.85}
+          />
         </mesh>
-        <mesh castShadow receiveShadow position={[0, 1.56, 0]}>
-          <boxGeometry args={[1.1, 0.62, 1.45]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.85} />
+        <mesh castShadow receiveShadow position={[0, 1.72, 0]}>
+          <boxGeometry args={[2.9, 0.56, 1.32]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={stoneColor}
+            map={textures?.stoneMasonry}
+            roughness={0.85}
+          />
         </mesh>
-        {/* Double crimson timber doors */}
-        <mesh position={[-0.08, 0.62, 0]}>
-          <boxGeometry args={[0.16, 1.22, 1.2]} />
-          <meshStandardMaterial color="#6e2e20" roughness={0.85} />
+        {lod.showBuildingTrims && (
+          <mesh castShadow={lod.castShadowsOnProps} position={[0, 1.99, 0]}>
+            <boxGeometry args={[3.08, 0.1, 1.44]} />
+            <meshStandardMaterial color="#e3dccf" roughness={0.82} />
+          </mesh>
+        )}
+
+        {/* Open crimson timber double gate doors welcoming approach road */}
+        <mesh position={[-0.68, 0.72, -0.34]} rotation={[0, -0.52, 0]}>
+          <boxGeometry args={[0.14, 1.4, 0.68]} />
+          <meshStandardMaterial
+            key={texKey}
+            color="#7a2c21"
+            map={textures?.crimsonWood}
+            roughness={0.82}
+          />
         </mesh>
-        {/* 2-tier Cobalt-blue gatehouse */}
-        <mesh castShadow position={[0, 2.22, 0]}>
-          <boxGeometry args={[0.88, 0.72, 1.95]} />
-          <meshStandardMaterial color="#8f2922" roughness={0.74} />
+        <mesh position={[0.68, 0.72, -0.34]} rotation={[0, 0.52, 0]}>
+          <boxGeometry args={[0.14, 1.4, 0.68]} />
+          <meshStandardMaterial
+            key={texKey}
+            color="#7a2c21"
+            map={textures?.crimsonWood}
+            roughness={0.82}
+          />
+        </mesh>
+
+        {/* Gatehouse crimson pavilion & sweeping cobalt roof */}
+        <mesh castShadow position={[0, 2.38, 0]}>
+          <boxGeometry args={[2.05, 0.78, 1.08]} />
+          <meshStandardMaterial
+            key={texKey}
+            color="#8f2922"
+            map={textures?.crimsonWood}
+            roughness={0.74}
+          />
         </mesh>
         <CobaltHipRoof
-          width={1.25}
-          depth={2.45}
-          height={0.6}
-          y={2.58}
+          width={2.75}
+          depth={1.6}
+          height={0.62}
+          y={2.77}
           highlighted={false}
           graphics={graphics}
           useTextures={useTextures}
         />
+
+        {/* Upper Tier-2 Gatehouse Roof (High & Medium) */}
+        {lod.showBuildingTrims && (
+          <>
+            <mesh castShadow position={[0, 3.16, 0]}>
+              <boxGeometry args={[1.25, 0.42, 0.72]} />
+              <meshStandardMaterial
+                key={texKey}
+                color="#962b23"
+                map={textures?.crimsonWood}
+                roughness={0.72}
+              />
+            </mesh>
+            <CobaltHipRoof
+              width={1.68}
+              depth={1.06}
+              height={0.48}
+              y={3.37}
+              highlighted={false}
+              graphics={graphics}
+              useTextures={useTextures}
+            />
+          </>
+        )}
+
+        {/* Gatehouse imperial standards & finial (High only) */}
+        {lod.showBuildingFineProps && (
+          <>
+            <mesh position={[0, 3.96, 0]}>
+              <sphereGeometry args={[0.1, lod.sphereSegments, lod.sphereSegments]} />
+              <meshStandardMaterial color="#eab956" metalness={0.72} roughness={0.25} />
+            </mesh>
+            {[-1.22, 1.22].map((bx) => (
+              <RedBanner
+                key={bx}
+                position={[bx, 1.98, 0.46]}
+                height={1.25}
+                cylinderSegments={lod.cylinderSegments}
+                sphereSegments={lod.sphereSegments}
+                castShadows={lod.castShadowsOnProps}
+              />
+            ))}
+          </>
+        )}
       </group>
 
-      {/* Corner Cobalt-Blue Watchtowers */}
-      {towers.map(([tx, ty, tz], idx) => (
-        <group key={idx} position={[tx, ty, tz]}>
-          <mesh castShadow receiveShadow position={[0, 1.05, 0]}>
-            <boxGeometry args={[1.18, 2.1, 1.18]} />
+      {/* Corner & Interval Cobalt-Blue Watchtowers */}
+      {watchtowerX.map((tx) => (
+        <group key={tx} position={[tx, 0, 9.0]}>
+          <mesh castShadow receiveShadow position={[0, 1.04, 0]}>
+            <boxGeometry args={[1.24, 2.08, 1.24]} />
             <meshStandardMaterial
               key={texKey}
               color={stoneColor}
@@ -1910,21 +2023,76 @@ export function CityGateWall({
               roughness={0.86}
             />
           </mesh>
-          <mesh castShadow={lod.castShadowsOnProps} position={[0, 2.24, 0]}>
-            <boxGeometry args={[0.92, 0.45, 0.92]} />
-            <meshStandardMaterial color="#8f2922" roughness={0.75} />
-          </mesh>
-          <CobaltHipRoof
-            width={1.32}
-            depth={1.32}
-            height={0.62}
-            y={2.48}
-            highlighted={false}
-            graphics={graphics}
-            useTextures={useTextures}
-          />
+          {lod.showBuildingTrims ? (
+            <>
+              <mesh castShadow={lod.castShadowsOnProps} position={[0, 2.32, 0]}>
+                <boxGeometry args={[0.96, 0.48, 0.96]} />
+                <meshStandardMaterial
+                  key={texKey}
+                  color="#8f2922"
+                  map={textures?.crimsonWood}
+                  roughness={0.75}
+                />
+              </mesh>
+              <CobaltHipRoof
+                width={1.36}
+                depth={1.36}
+                height={0.62}
+                y={2.56}
+                highlighted={false}
+                graphics={graphics}
+                useTextures={useTextures}
+              />
+            </>
+          ) : (
+            <CobaltHipRoof
+              width={1.34}
+              depth={1.34}
+              height={0.62}
+              y={2.08}
+              highlighted={false}
+              graphics={graphics}
+              useTextures={useTextures}
+            />
+          )}
+          {lod.showBuildingFineProps && (
+            <RedBanner
+              position={[0, 3.16, 0]}
+              height={0.88}
+              cylinderSegments={lod.cylinderSegments}
+              sphereSegments={lod.sphereSegments}
+              castShadows={lod.castShadowsOnProps}
+            />
+          )}
         </group>
       ))}
+
+      {/* Wooden Siege Barricades flanking SW Outer Esplanade (High only) */}
+      {lod.showBuildingFineProps &&
+        barricadeX.map((bx) => (
+          <group key={bx} position={[bx, 0.2, 11.45]}>
+            <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.18, 0]}>
+              <boxGeometry args={[1.15, 0.12, 0.12]} />
+              <meshStandardMaterial
+                key={texKey}
+                color="#7c542d"
+                map={textures?.timberPlank}
+                roughness={0.86}
+              />
+            </mesh>
+            {[-0.38, 0, 0.38].map((sx) => (
+              <mesh
+                key={sx}
+                castShadow={lod.castShadowsOnProps}
+                position={[sx, 0.24, 0.04]}
+                rotation={[0.45, 0, 0]}
+              >
+                <cylinderGeometry args={[0.03, 0.05, 0.62, 5]} />
+                <meshStandardMaterial color="#674322" roughness={0.88} />
+              </mesh>
+            ))}
+          </group>
+        ))}
     </group>
   )
 }
@@ -1938,7 +2106,7 @@ export function WorkshopLandmark({
 }) {
   const { lod, textures, texKey } = resolveBuildingTextures(graphics, useTextures)
   return (
-    <group position={[-4.9, 1.55, -5.6]}>
+    <group position={WORKSHOP_LANDMARK_POS} rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
       <mesh castShadow receiveShadow position={[0, 0.36, 0]}>
         <boxGeometry args={[1.65, 0.72, 1.25]} />
         <meshStandardMaterial
