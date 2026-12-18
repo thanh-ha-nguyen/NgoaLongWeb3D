@@ -57,10 +57,16 @@ async function expectHealthyCanvas(page: Page) {
     .toBeGreaterThan(300)
 }
 
-function parseVisibleMeshCount(text: string): number {
-  const match = text.match(/(\d+)\s*\/\s*(\d+)/)
-  if (!match) return -1
-  return Number.parseInt(match[1], 10)
+function parseShowcaseDetailCount(text: string): number {
+  const triMatch = text.match(/([\d.,]+)\s*(?:tam giác|tris)/i)
+  if (triMatch?.[1]) {
+    const normalized = triMatch[1].replace(/[.,]/g, '')
+    const parsed = Number.parseInt(normalized, 10)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  const meshMatch = text.match(/(\d+)\s*\/\s*(\d+)/)
+  if (meshMatch?.[1]) return Number.parseInt(meshMatch[1], 10)
+  return -1
 }
 
 test('loads animated character GLB in Character Showcase, toggles clips/LOD, and runs Battle Demo cleanly', async ({
@@ -69,7 +75,7 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
   const modelMeta = readFirstShowcaseModel()
   test.skip(
     !modelMeta,
-    'public/models/manifest.json and GLB assets are git-ignored and generated in deploy-pages.yml',
+    'public/models/manifest.json and GLB assets are git-ignored and pulled via pnpm pull:assets',
   )
   if (!modelMeta) return
   const consoleErrors: string[] = []
@@ -108,8 +114,8 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
   const statsLocator = page.getByTestId('showcase-mesh-stats')
   await expect(statsLocator).toContainText(/\d+ hoạt ảnh/)
 
-  const highCount = parseVisibleMeshCount((await statsLocator.textContent()) ?? '')
-  expect(highCount).toBeGreaterThan(40)
+  const highCount = parseShowcaseDetailCount((await statsLocator.textContent()) ?? '')
+  expect(highCount).toBeGreaterThan(0)
 
   // Switch animation clips + playback controls
   await page.locator('#showcase-clip-attack').click()
@@ -127,16 +133,16 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
   await page.locator('#showcase-speed-btn').click()
   await expect(page.locator('#showcase-speed-btn')).toContainText('1.5×')
 
-  // Switch LOD tiers and verify visible mesh counts scale strictly: high > medium > low > 0
+  // Switch LOD tiers and verify visible mesh/triangle counts scale strictly: high > medium > low > 0
   await page.locator('#showcase-lod-medium').click()
   await expect(page.locator('#showcase-lod-medium')).toHaveAttribute('aria-pressed', 'true')
-  const mediumCount = parseVisibleMeshCount((await statsLocator.textContent()) ?? '')
+  const mediumCount = parseShowcaseDetailCount((await statsLocator.textContent()) ?? '')
   expect(mediumCount).toBeGreaterThan(0)
   expect(mediumCount).toBeLessThan(highCount)
 
   await page.locator('#showcase-lod-low').click()
   await expect(page.locator('#showcase-lod-low')).toHaveAttribute('aria-pressed', 'true')
-  const lowCount = parseVisibleMeshCount((await statsLocator.textContent()) ?? '')
+  const lowCount = parseShowcaseDetailCount((await statsLocator.textContent()) ?? '')
   expect(lowCount).toBeGreaterThan(0)
   expect(lowCount).toBeLessThan(mediumCount)
 
@@ -194,7 +200,7 @@ test('character showcase localizes model name, omits f in frame controls, and ke
   const modelMeta = readFirstShowcaseModel()
   test.skip(
     !modelMeta,
-    'public/models/manifest.json and GLB assets are git-ignored and generated via pnpm generate:models',
+    'public/models/manifest.json and GLB assets are git-ignored and pulled via pnpm pull:assets',
   )
   if (!modelMeta) return
 

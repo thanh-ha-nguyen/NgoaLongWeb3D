@@ -1,18 +1,17 @@
 # NgoaLongWeb3D Multi-Agent Engineering Team
 
-This repository operates with a structured **5-agent engineering team** coordinated via Antigravity subagents, workspace skills, GitHub Issues/Milestones, feature branches, and Pull Requests.
+This repository operates with a structured **4-agent engineering team** (`product_owner`, `team_release_manager`, `team_coder`, `team_tester`) coordinated via Antigravity subagents, workspace skills, GitHub Issues/Milestones, feature branches, and Pull Requests.
 
 ---
 
 ## 1. Team Charter & Ownership Matrix
 
-| Role                        | Subagent / Skill       | Skill Path                                                                | Owned Directories & Artifacts                                                                                                  | Primary GitHub Labels                                                 | Hand-Off Inputs → Outputs                                                                |
-| :-------------------------- | :--------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| **Product Owner**           | `product_owner`        | [`product-owner`](../.agents/skills/product-owner/SKILL.md)               | GitHub Epic / Feature / Enhancement / user-reported Bug issues, `docs/ROADMAP.md`, `docs/specs/*.md`, README gameplay sections | `type:epic`, `type:feature`, `type:enhancement`, `role:product-owner` | User requirements (+ gameplay-only 2D research & gap audit) → Approved issues & docs PRs |
-| **Release Manager**         | `team_release_manager` | [`team-release-manager`](../.agents/skills/team-release-manager/SKILL.md) | GitHub Milestones, `docs/releases/*.md`, `CHANGELOG.md`, `release-media`                                                       | `role:release`                                                        | Triaged issues & `ROADMAP.md` → Milestone plan, demo MP4/GIF, release notes              |
-| **Game Artist (On-Demand)** | `artist`               | [`artist`](../.agents/skills/artist/SKILL.md)                             | `assets/models/<slug>/<slug>.blend` (Git LFS), `assets/lib/export-glb.py`, `docs/ART_LOD_SPEC.md`                              | `role:artist`, `area:3d-lod`                                          | Feature 3D requirements → `.blend` High/Medium/Low LOD assets (via Blender MCP)          |
-| **Coder**                   | `team_coder`           | [`team-coder`](../.agents/skills/team-coder/SKILL.md)                     | `src/game/*`, `src/components/*`, scene wiring, `tests/game.test.ts`, PRs                                                      | `role:coder`                                                          | Feature issue + Art LOD assets (or Bug issue) → Tested code & PR                         |
-| **Tester / QA**             | `team_tester`          | [`team-tester`](../.agents/skills/team-tester/SKILL.md)                   | `docs/test-plans/*.md`, `tests/e2e/*.spec.ts`, PR QA comments, Bug issues                                                      | `type:bug`, `role:tester`                                             | Feature PR + Acceptance criteria → Test plan, E2E suite, QA sign-off / Bug issues        |
+| Role                | Subagent / Skill       | Skill Path                                                                | Owned Directories & Artifacts                                                                                                  | Primary GitHub Labels                                                 | Hand-Off Inputs → Outputs                                                                |
+| :------------------ | :--------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| **Product Owner**   | `product_owner`        | [`product-owner`](../.agents/skills/product-owner/SKILL.md)               | GitHub Epic / Feature / Enhancement / user-reported Bug issues, `docs/ROADMAP.md`, `docs/specs/*.md`, README gameplay sections | `type:epic`, `type:feature`, `type:enhancement`, `role:product-owner` | User requirements (+ gameplay-only 2D research & gap audit) → Approved issues & docs PRs |
+| **Release Manager** | `team_release_manager` | [`team-release-manager`](../.agents/skills/team-release-manager/SKILL.md) | GitHub Milestones, `docs/releases/*.md`, `CHANGELOG.md`, `release-media`                                                       | `role:release`                                                        | Triaged issues & `ROADMAP.md` → Milestone plan, demo MP4/GIF, release notes              |
+| **Coder**           | `team_coder`           | [`team-coder`](../.agents/skills/team-coder/SKILL.md)                     | `src/game/*`, `src/components/*`, scene wiring, `tests/game.test.ts`, PRs                                                      | `role:coder`                                                          | Feature issue + Art LOD assets (or Bug issue) → Tested code & PR                         |
+| **Tester / QA**     | `team_tester`          | [`team-tester`](../.agents/skills/team-tester/SKILL.md)                   | `docs/test-plans/*.md`, `tests/e2e/*.spec.ts`, PR QA comments, Bug issues                                                      | `type:bug`, `role:tester`                                             | Feature PR + Acceptance criteria → Test plan, E2E suite, QA sign-off / Bug issues        |
 
 ---
 
@@ -24,8 +23,7 @@ flowchart LR
   PO --> ReleaseMgr["Release Manager<br/>(Milestone Plan)"]
   PO -->|"User-reported Bug (auto-Todo)"| Coder
   ReleaseMgr --> Gate1{"Human Checkpoint 1:<br/>Approve Milestone Scope"}
-  Gate1 --> Artist["Game Artist<br/>(3D Assets & High/Med/Low LOD)"]
-  Artist --> Coder["Coder<br/>(Domain Logic, UI, Wiring, Unit Tests)"]
+  Gate1 --> Coder["Coder<br/>(Domain Logic, UI, Wiring, Unit Tests)"]
   Coder --> Tester["Tester / QA<br/>(Test Plan, Unit + Targeted E2E)"]
   Tester -->|"Bug Found (type:bug)"| Coder
   Tester -->|"QA Sign-Off"| Gate2{"Human Checkpoint 2:<br/>Approve PR Merge"}
@@ -59,11 +57,11 @@ flowchart LR
 | Category     | Labels                                                                                            |
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **Type**     | `type:epic`, `type:feature`, `type:enhancement`, `type:bug`                                       |
-| **Role**     | `role:product-owner`, `role:artist`, `role:coder`, `role:tester`, `role:release`                  |
+| **Role**     | `role:product-owner`, `role:coder`, `role:tester`, `role:release`                                 |
 | **Area**     | `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui`                          |
 | **Priority** | `priority:p0`, `priority:p1`, `priority:p2`                                                       |
 | **Status**   | `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` |
-| **Phase**    | `phase:artist`, `phase:coder`, `phase:tester`                                                     |
+| **Phase**    | `phase:coder`, `phase:tester`                                                                     |
 
 ### Native GitHub Issue Status & Project Board Sync
 
@@ -73,12 +71,12 @@ flowchart LR
 | :-------------------------- | :---------- | :-------------------- | :---------------------------------------------------------------------------------------------- |
 | **Backlog**                 | `backlog`   | `status:needs-triage` | Feature / enhancement parked awaiting human approval (Checkpoint 1), or paused Draft PR         |
 | **Todo**                    | `planned`   | `status:ready`        | Queued for the agent team (moving to **Todo** also clears `status:blocked` and `phase:*`)       |
-| **In progress**             | `started`   | `status:in-progress`  | Claimed by an agent on a branch or active **Draft PR** (`phase:artist` / `coder` / `tester`)    |
+| **In progress**             | `started`   | `status:in-progress`  | Claimed by an agent on a branch or active **Draft PR** (`phase:coder` / `phase:tester`)         |
 | **In review**               | `started`   | `status:in-review`    | Ready PR (`gh pr ready`) with QA sign-off awaiting human merge (Checkpoint 2); `phase:*` clear  |
 | **Done**                    | `completed` | — (closed)            | PR merged / issue closed; `issue-intake.yml` strips all `status:*`, `status:blocked`, `phase:*` |
 
 - **Board Auto-Add Scope**: The Project board uses GitHub's built-in `Auto-add to project` workflow filtered by `is:issue -label:type:epic`, keeping Features, Enhancements, and Bugs automatically tracked while linked PRs appear inside each issue card and Epics remain off the Kanban board.
-- **Live Phase Badges**: While an issue is **`In progress`**, the orchestrating agent transitions `phase:artist` → `phase:coder` → `phase:tester` after each checkpoint (always updating native status to `"In progress"` **before** adding `phase:*`). Moving an issue out of **`In progress`** (to `In review`, `Todo`, `Backlog`, or `Done`) automatically strips `phase:*` labels via `issue-intake.yml`.
+- **Live Phase Badges**: While an issue is **`In progress`**, the orchestrating agent transitions `phase:coder` → `phase:tester` after each checkpoint (always updating native status to `"In progress"` **before** adding `phase:*`). Moving an issue out of **`In progress`** (to `In review`, `Todo`, `Backlog`, or `Done`) automatically strips `phase:*` labels via `issue-intake.yml`.
 - **Board Drag Controls**: Dragging a card from **`Backlog`** → **`Todo`** approves it for the agent team (**Human Checkpoint 1**). Dragging an active **`In progress`** card with a Draft PR back to **`Backlog`** clears its `phase:*` label and pauses work until you drag it back to **`Todo`** or **`In progress`**.
 
 ### Intake Classification ([`issue-intake.yml`](../.github/workflows/issue-intake.yml))
@@ -93,8 +91,8 @@ flowchart LR
 
 To run the team in a new Antigravity conversation:
 
-1. **Define the 5 subagents** (using `define_subagent` with `enable_write_tools: true`) pointing each role to `AGENTS.md`, `docs/AGENT_TEAM.md`, and its respective skill file (`.agents/skills/product-owner/SKILL.md`, `.agents/skills/team-*/SKILL.md`, or `.agents/skills/artist/SKILL.md`).
+1. **Define the 4 team subagents** (using `define_subagent` with `enable_write_tools: true`) pointing each role to `AGENTS.md`, `docs/AGENT_TEAM.md`, and its respective skill file (`.agents/skills/product-owner/SKILL.md` or `.agents/skills/team-*/SKILL.md`).
 2. **Run sequentially** via `invoke_subagent` (`Model: "inherit"`, `Workspace: "inherit"`):
    - **Planning phase**: invoke `product_owner` to take requirements from the user (clarifying one question at a time), file the approved Epics / Features / Enhancements / Bugs, and open a `docs/<slug>` PR for roadmap/spec updates, then invoke `team_release_manager` to triage into a Milestone (`vX.Y.Z`) and write `docs/releases/vX.Y.Z-plan.md`.
-   - **Implementation phase** (on branch `feat/issue-<N>-<slug>`): invoke `team_artist` for 3D High/Medium/Low LOD assets, then `team_coder` for domain/UI/scene wiring & unit tests, then `team_tester` for test plans, targeted Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
+   - **Implementation phase** (on branch `feat/issue-<N>-<slug>`; keep features needing new 3D models in **`Backlog`** until their asset PR is merged in `NgoaLongWeb3D-GameAssets` `main`): invoke `team_coder` for domain/UI/scene wiring (`pnpm pull:assets`) & unit tests, then `team_tester` for test plans, targeted Playwright E2E checks, PR QA sign-off, or GitHub Bug filing.
    - **Release phase** (after PR merges approved by the user): invoke `team_release_manager` to run the full E2E regression suite (`pnpm test:e2e` and `.github/workflows/e2e-release.yml`), record the `1280×720` demo onto `release-media`, cut the SemVer tag, and publish the release notes once approved.

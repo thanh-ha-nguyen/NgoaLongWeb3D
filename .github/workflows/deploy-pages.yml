@@ -26,8 +26,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          lfs: true
         env:
           GIT_DEFAULT_HASH: sha256
 
@@ -47,30 +45,8 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Check for Blender source models
-        id: check_blend
-        run: |
-          if find assets/models -name '*.blend' -print -quit 2>/dev/null | grep -q .; then
-            echo "has_blend=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_blend=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Cache exported GLB models
-        id: cache_glb
-        if: steps.check_blend.outputs.has_blend == 'true'
-        uses: actions/cache@v4
-        with:
-          path: public/models
-          key: glb-${{ runner.os }}-${{ hashFiles('assets/models/**/*.blend', 'assets/models/**/meta.json', 'assets/lib/export-glb.py', 'assets/generate-all.mjs') }}
-
-      - name: Install Blender (headless GLB export)
-        if: steps.check_blend.outputs.has_blend == 'true' && steps.cache_glb.outputs.cache-hit != 'true'
-        run: sudo snap install blender --classic
-
-      - name: Generate 3D GLB models
-        if: steps.cache_glb.outputs.cache-hit != 'true'
-        run: pnpm generate:models
+      - name: Pull released 3D GLB assets
+        run: pnpm pull:assets
 
       - name: Build production bundle
         env:

@@ -347,7 +347,7 @@ export interface UiCopy {
     lodAria: string
     cameraAria: string
     kicker: string
-    meshStats: (visible: number, total: number, clips: number) => string
+    meshStats: (visible: number, total: number, clips: number, visibleTriangles?: number) => string
     clipsLabel: string
     clipRandom: string
     clipRandomTip: string
@@ -740,7 +740,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
       lodAria: 'Chọn mức chi tiết LOD',
       cameraAria: 'Điều khiển góc nhìn 3D',
       kicker: 'TRƯNG BÀY MÔ HÌNH GLB 3D',
-      meshStats: (visible, total, clips) => `${visible}/${total} lưới · ${clips} hoạt ảnh`,
+      meshStats: (visible, total, clips, visibleTriangles = 0) =>
+        visibleTriangles > 0
+          ? `${visibleTriangles.toLocaleString('vi-VN')} tam giác · ${clips} hoạt ảnh`
+          : `${visible}/${total} lưới · ${clips} hoạt ảnh`,
       clipsLabel: 'Hoạt Ảnh',
       clipRandom: 'Ngẫu nhiên',
       clipRandomTip: 'Đổi ngẫu nhiên hoạt ảnh mỗi 3 giây (trừ Trúng Đòn & Tử Trận)',
@@ -1140,7 +1143,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
       lodAria: 'Level of Detail quality tier',
       cameraAria: '3D camera controls',
       kicker: '3D GLB CHARACTER SHOWCASE',
-      meshStats: (visible, total, clips) => `${visible}/${total} meshes · ${clips} clips`,
+      meshStats: (visible, total, clips, visibleTriangles = 0) =>
+        visibleTriangles > 0
+          ? `${visibleTriangles.toLocaleString('en-US')} tris · ${clips} clips`
+          : `${visible}/${total} meshes · ${clips} clips`,
       clipsLabel: 'Animations',
       clipRandom: 'Random',
       clipRandomTip: 'Cycle random animation sets every 3s (excludes Hit & Death)',

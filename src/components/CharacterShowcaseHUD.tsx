@@ -198,6 +198,7 @@ export function CharacterShowcaseHUD({
                 modelStats.visibleMeshes,
                 modelStats.totalMeshes,
                 modelStats.clipNames.length,
+                modelStats.visibleTriangles,
               )}
             </span>
           </div>

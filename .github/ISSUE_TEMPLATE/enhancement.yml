@@ -1,5 +1,5 @@
 name: Enhancement
-description: Improvement to an existing gameplay, HUD, or 3D behavior for Game Artist, Coder, and Tester
+description: Improvement to an existing gameplay, HUD, or 3D behavior for Coder and Tester
 title: '[Enhancement] '
 labels: ['type:enhancement', 'role:product-owner', 'status:needs-triage']
 body:
@@ -36,7 +36,7 @@ body:
     id: art-lod
     attributes:
       label: 3D Adaptation & High / Medium / Low LOD Requirements
-      description: Specify 3D meshes, procedural textures, animations, VFX, and High/Medium/Low LOD expectations for Game Artist (or `N/A`).
+      description: Specify 3D meshes, procedural textures, animations, VFX, and High/Medium/Low LOD expectations (new character GLBs come from NgoaLongWeb3D-GameAssets), or `N/A`.
     validations:
       required: true
   - type: textarea

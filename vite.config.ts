@@ -13,18 +13,6 @@ interface PublicGlbEntry {
   titleEn?: string
 }
 
-function readJsonObject(filePath: string): Record<string, unknown> | null {
-  if (!existsSync(filePath)) return null
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null
-  } catch {
-    return null
-  }
-}
-
 function readGeneratedManifestMap(publicModelsDir: string): Map<string, PublicGlbEntry> {
   const map = new Map<string, PublicGlbEntry>()
   const manifestPath = path.join(publicModelsDir, 'manifest.json')
@@ -44,7 +32,7 @@ function readGeneratedManifestMap(publicModelsDir: string): Map<string, PublicGl
   return map
 }
 
-function scanPublicModels(publicModelsDir: string, assetsModelsDir: string): PublicGlbEntry[] {
+function scanPublicModels(publicModelsDir: string): PublicGlbEntry[] {
   if (!existsSync(publicModelsDir)) return []
   const generatedMap = readGeneratedManifestMap(publicModelsDir)
   const entries: PublicGlbEntry[] = []
@@ -60,23 +48,14 @@ function scanPublicModels(publicModelsDir: string, assetsModelsDir: string): Pub
         const stem = item.name.slice(0, -4)
         const id = prefix ? `${prefix}/${stem}` : stem
         const fromManifest = generatedMap.get(id)
-        const fromMeta = readJsonObject(path.join(assetsModelsDir, id, 'meta.json'))
         const entry: PublicGlbEntry = {
           id,
           glbPath: `/models/${id}.glb`,
         }
-        const nameVi =
-          (typeof fromMeta?.nameVi === 'string' && fromMeta.nameVi) || fromManifest?.nameVi
-        const nameEn =
-          (typeof fromMeta?.nameEn === 'string' && fromMeta.nameEn) || fromManifest?.nameEn
-        const titleVi =
-          (typeof fromMeta?.titleVi === 'string' && fromMeta.titleVi) || fromManifest?.titleVi
-        const titleEn =
-          (typeof fromMeta?.titleEn === 'string' && fromMeta.titleEn) || fromManifest?.titleEn
-        if (nameVi) entry.nameVi = nameVi
-        if (nameEn) entry.nameEn = nameEn
-        if (titleVi) entry.titleVi = titleVi
-        if (titleEn) entry.titleEn = titleEn
+        if (fromManifest?.nameVi) entry.nameVi = fromManifest.nameVi
+        if (fromManifest?.nameEn) entry.nameEn = fromManifest.nameEn
+        if (fromManifest?.titleVi) entry.titleVi = fromManifest.titleVi
+        if (fromManifest?.titleEn) entry.titleEn = fromManifest.titleEn
         entries.push(entry)
       }
     }
@@ -88,20 +67,18 @@ function scanPublicModels(publicModelsDir: string, assetsModelsDir: string): Pub
 
 function publicModelsManifestPlugin(): Plugin {
   let publicModelsDir = path.resolve(process.cwd(), 'public', 'models')
-  let assetsModelsDir = path.resolve(process.cwd(), 'assets', 'models')
 
   return {
     name: 'ngoalong-public-models-manifest',
     configResolved(config) {
       publicModelsDir = path.resolve(config.root, 'public', 'models')
-      assetsModelsDir = path.resolve(config.root, 'assets', 'models')
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const rawUrl = req.url ?? ''
         const pathname = rawUrl.split('?')[0]
         if (req.method === 'GET' && pathname.endsWith('/models/manifest.json')) {
-          const payload = JSON.stringify(scanPublicModels(publicModelsDir, assetsModelsDir))
+          const payload = JSON.stringify(scanPublicModels(publicModelsDir))
           res.statusCode = 200
           res.setHeader('Content-Type', 'application/json; charset=utf-8')
           res.setHeader('Cache-Control', 'no-store')
@@ -115,7 +92,7 @@ function publicModelsManifestPlugin(): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'models/manifest.json',
-        source: JSON.stringify(scanPublicModels(publicModelsDir, assetsModelsDir), null, 2),
+        source: JSON.stringify(scanPublicModels(publicModelsDir), null, 2),
       })
     },
   }

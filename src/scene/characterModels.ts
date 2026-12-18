@@ -111,6 +111,19 @@ export function classifyGlbNodeLod(nodeName: string): GlbNodeLodTier {
   return 'core'
 }
 
+export function classifyExclusiveLodNode(nodeName: string): GraphicsQuality | null {
+  if (nodeName === 'LOD0_High' || nodeName.startsWith('LOD0_')) return 'high'
+  if (nodeName === 'LOD1_Medium' || nodeName.startsWith('LOD1_')) return 'medium'
+  if (nodeName === 'LOD2_Low' || nodeName.startsWith('LOD2_')) return 'low'
+  return null
+}
+
+export function shouldShowExclusiveLodNode(nodeName: string, quality: GraphicsQuality): boolean {
+  const tier = classifyExclusiveLodNode(nodeName)
+  if (!tier) return true
+  return tier === quality
+}
+
 export function shouldShowGlbNodeForLod(nodeName: string, quality: GraphicsQuality): boolean {
   const tier = classifyGlbNodeLod(nodeName)
   if (tier === 'core') return true
