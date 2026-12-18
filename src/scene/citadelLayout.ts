@@ -8,6 +8,7 @@ export interface SeasonPalette {
   paddy: string
   stoneBase: string
   stoneWall: string
+  marble: string
   water: string
   waterfallFoam: string
   treePrimary: string
@@ -29,6 +30,7 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
     paddy: '#99bf4f',
     stoneBase: '#d4d0c5',
     stoneWall: '#b9b4a8',
+    marble: '#ebe5d9',
     water: '#2ca2b3',
     waterfallFoam: '#e4f7fb',
     treePrimary: '#4d8c3f',
@@ -48,6 +50,7 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
     paddy: '#7db042',
     stoneBase: '#cfc9bc',
     stoneWall: '#b3ada0',
+    marble: '#e7e0d2',
     water: '#209ab5',
     waterfallFoam: '#ebfbff',
     treePrimary: '#2f6d2c',
@@ -67,6 +70,7 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
     paddy: '#c7a44d',
     stoneBase: '#cdc3b2',
     stoneWall: '#b0a493',
+    marble: '#e4dac9',
     water: '#378895',
     waterfallFoam: '#dfeef0',
     treePrimary: '#bf532d',
@@ -86,6 +90,7 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
     paddy: '#8c9c80',
     stoneBase: '#cfd6dc',
     stoneWall: '#adb8c2',
+    marble: '#e9eff4',
     water: '#4c7d96',
     waterfallFoam: '#f3f9fc',
     treePrimary: '#e3ecf3',
@@ -99,14 +104,236 @@ export const SEASON_PALETTES: Record<Season, SeasonPalette> = {
   },
 }
 
+/**
+ * Canonical SW -> NE imperial axis rotation around world +Y (-45 deg).
+ * In this local axial frame:
+ *   - local +Z faces SW toward DEFAULT_CITADEL_CAMERA (Thành Môn & approach road)
+ *   - local -Z points NE toward Thành Chính & northern cliffs
+ *   - local -X points NW (Lower NW Courtyard & Upper NW Wing)
+ *   - local +X points SE (Lower SE Courtyard & Upper SE Wing)
+ */
+export const CITADEL_AXIS_ROTATION_Y = -Math.PI / 4
+
+export function citadelLocalToWorld(lx: number, y: number, lz: number): [number, number, number] {
+  const cos = Math.cos(CITADEL_AXIS_ROTATION_Y)
+  const sin = Math.sin(CITADEL_AXIS_ROTATION_Y)
+  return [lx * cos + lz * sin, y, -lx * sin + lz * cos]
+}
+
+export type CitadelZoneId = 'upper-center' | 'upper-nw' | 'upper-se' | 'lower-nw' | 'lower-se'
+
+export type CitadelPadStatus = 'active' | 'reserved'
+export type CitadelPadSurface = 'marble' | 'turf'
+
+interface CitadelBuildingPadBase {
+  slotId: string
+  zone: CitadelZoneId
+  localPos: readonly [number, number, number]
+  worldPos: readonly [number, number, number]
+  footprint: readonly [number, number]
+  rotationY: number
+  surfaceKind: CitadelPadSurface
+}
+
+export interface ActiveCitadelBuildingPad extends CitadelBuildingPadBase {
+  status: 'active'
+  buildingId: BuildingId
+}
+
+export interface ReservedCitadelBuildingPad extends CitadelBuildingPadBase {
+  status: 'reserved'
+  buildingId: null
+}
+
+export type CitadelBuildingPad = ActiveCitadelBuildingPad | ReservedCitadelBuildingPad
+
+function defineActivePad(
+  slotId: string,
+  buildingId: BuildingId,
+  zone: CitadelZoneId,
+  localPos: readonly [number, number, number],
+  footprint: readonly [number, number],
+  surfaceKind: CitadelPadSurface,
+): ActiveCitadelBuildingPad {
+  return {
+    slotId,
+    status: 'active',
+    buildingId,
+    zone,
+    localPos,
+    worldPos: citadelLocalToWorld(localPos[0], localPos[1], localPos[2]),
+    footprint,
+    rotationY: CITADEL_AXIS_ROTATION_Y,
+    surfaceKind,
+  }
+}
+
+function defineReservedPad(
+  slotId: string,
+  zone: CitadelZoneId,
+  localPos: readonly [number, number, number],
+  footprint: readonly [number, number],
+  surfaceKind: CitadelPadSurface,
+): ReservedCitadelBuildingPad {
+  return {
+    slotId,
+    status: 'reserved',
+    buildingId: null,
+    zone,
+    localPos,
+    worldPos: citadelLocalToWorld(localPos[0], localPos[1], localPos[2]),
+    footprint,
+    rotationY: CITADEL_AXIS_ROTATION_Y,
+    surfaceKind,
+  }
+}
+
+export const CITADEL_BUILDING_PADS: readonly CitadelBuildingPad[] = [
+  // Upper Imperial Terrace (3 active + 1 reserved)
+  defineActivePad(
+    'upper-center-main-hall',
+    'main-hall',
+    'upper-center',
+    [0, 1.55, -5.6],
+    [3.9, 2.8],
+    'marble',
+  ),
+  defineActivePad(
+    'upper-nw-strategy-hall',
+    'strategy-hall',
+    'upper-nw',
+    [-4.7, 1.4, -5.7],
+    [2.8, 2.4],
+    'marble',
+  ),
+  defineActivePad(
+    'upper-se-training-ground',
+    'training-ground',
+    'upper-se',
+    [4.8, 1.4, -5.8],
+    [3.1, 2.5],
+    'marble',
+  ),
+  defineReservedPad('upper-se-reserved-1', 'upper-se', [8.6, 1.4, -6.3], [2.2, 2.0], 'marble'),
+
+  // Lower NW Courtyard (2 active + 2 reserved)
+  defineActivePad('lower-nw-armory', 'armory', 'lower-nw', [-8.2, 0.25, 2.3], [2.7, 2.25], 'turf'),
+  defineActivePad('lower-nw-tavern', 'tavern', 'lower-nw', [-4.7, 0.25, 5.5], [2.45, 2.05], 'turf'),
+  defineReservedPad('lower-nw-reserved-1', 'lower-nw', [-4.7, 0.22, 2.3], [2.3, 2.0], 'turf'),
+  defineReservedPad('lower-nw-reserved-2', 'lower-nw', [-8.2, 0.22, 5.5], [2.3, 2.0], 'turf'),
+
+  // Lower SE Courtyard (2 active + 2 reserved)
+  defineActivePad('lower-se-market', 'market', 'lower-se', [4.7, 0.25, 2.5], [2.75, 2.3], 'turf'),
+  defineActivePad(
+    'lower-se-barracks',
+    'barracks',
+    'lower-se',
+    [8.2, 0.25, 5.5],
+    [2.75, 2.35],
+    'turf',
+  ),
+  defineReservedPad('lower-se-reserved-1', 'lower-se', [4.7, 0.22, 5.5], [2.3, 2.0], 'turf'),
+  defineReservedPad('lower-se-reserved-2', 'lower-se', [8.4, 0.22, 2.4], [2.3, 2.0], 'turf'),
+]
+
+export const ACTIVE_BUILDING_PADS: Record<BuildingId, ActiveCitadelBuildingPad> =
+  Object.fromEntries(
+    CITADEL_BUILDING_PADS.filter(
+      (pad): pad is ActiveCitadelBuildingPad => pad.status === 'active',
+    ).map((pad) => [pad.buildingId, pad]),
+  ) as Record<BuildingId, ActiveCitadelBuildingPad>
+
+export const RESERVED_BUILDING_PADS: readonly ReservedCitadelBuildingPad[] =
+  CITADEL_BUILDING_PADS.filter(
+    (pad): pad is ReservedCitadelBuildingPad => pad.status === 'reserved',
+  )
+
 export const BUILDING_POSITIONS: Record<BuildingId, [number, number, number]> = {
-  'main-hall': [4.5, 1.55, -4.1],
-  'strategy-hall': [-1.7, 1.55, -4.5],
-  'training-ground': [4.4, 0.85, 1.4],
-  barracks: [5.9, 0.45, 4.9],
-  armory: [-4.5, 0.25, -1.6],
-  market: [0.9, 0.25, 4.9],
-  tavern: [-3.9, 0.25, 4.4],
+  'main-hall': [...ACTIVE_BUILDING_PADS['main-hall'].worldPos],
+  'training-ground': [...ACTIVE_BUILDING_PADS['training-ground'].worldPos],
+  barracks: [...ACTIVE_BUILDING_PADS.barracks.worldPos],
+  armory: [...ACTIVE_BUILDING_PADS.armory.worldPos],
+  'strategy-hall': [...ACTIVE_BUILDING_PADS['strategy-hall'].worldPos],
+  market: [...ACTIVE_BUILDING_PADS.market.worldPos],
+  tavern: [...ACTIVE_BUILDING_PADS.tavern.worldPos],
+}
+
+export const WORKSHOP_LANDMARK_LOCAL_POS: readonly [number, number, number] = [-8.2, 1.4, -6.2]
+export const WORKSHOP_LANDMARK_POS: [number, number, number] = citadelLocalToWorld(
+  WORKSHOP_LANDMARK_LOCAL_POS[0],
+  WORKSHOP_LANDMARK_LOCAL_POS[1],
+  WORKSHOP_LANDMARK_LOCAL_POS[2],
+)
+
+export const WORKSHOP_SMOKESTACK_WORLD_POSITIONS: Array<[number, number, number]> = [
+  citadelLocalToWorld(
+    WORKSHOP_LANDMARK_LOCAL_POS[0] - 0.45,
+    WORKSHOP_LANDMARK_LOCAL_POS[1] + 2.0,
+    WORKSHOP_LANDMARK_LOCAL_POS[2] - 0.35,
+  ),
+  citadelLocalToWorld(
+    WORKSHOP_LANDMARK_LOCAL_POS[0] + 0.42,
+    WORKSHOP_LANDMARK_LOCAL_POS[1] + 2.0,
+    WORKSHOP_LANDMARK_LOCAL_POS[2] - 0.35,
+  ),
+]
+
+export interface CitadelGuardRoute {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+  y: number
+  speed: number
+  phase: number
+}
+
+function makeGuardRoute(
+  lx0: number,
+  lz0: number,
+  lx1: number,
+  lz1: number,
+  y: number,
+  speed: number,
+  phase: number,
+): CitadelGuardRoute {
+  const [x0, , z0] = citadelLocalToWorld(lx0, y, lz0)
+  const [x1, , z1] = citadelLocalToWorld(lx1, y, lz1)
+  return { x0, z0, x1, z1, y, speed, phase }
+}
+
+export const CITADEL_GUARD_ROUTES: readonly CitadelGuardRoute[] = [
+  makeGuardRoute(-2.1, 7.1, 2.1, 7.1, 0.24, 0.38, 0),
+  makeGuardRoute(-9.8, 3.95, -3.2, 3.95, 0.24, 0.32, 1.4),
+  makeGuardRoute(3.2, 3.95, 9.8, 3.95, 0.24, 0.34, 2.3),
+  makeGuardRoute(-6.2, -3.55, 6.2, -3.55, 1.44, 0.28, 0.8),
+]
+
+export const CITADEL_LANTERN_POSITIONS: ReadonlyArray<[number, number, number]> = [
+  citadelLocalToWorld(-6.6, 1.72, -3.15),
+  citadelLocalToWorld(-3.1, 1.72, -3.15),
+  citadelLocalToWorld(3.1, 1.72, -3.15),
+  citadelLocalToWorld(6.2, 1.72, -3.15),
+  citadelLocalToWorld(-1.65, 1.15, 8.25),
+  citadelLocalToWorld(1.65, 1.15, 8.25),
+]
+
+function makeTree(
+  lx: number,
+  y: number,
+  lz: number,
+  scale: number,
+  variant: 'primary' | 'secondary' | 'blossom',
+): {
+  pos: [number, number, number]
+  scale: number
+  variant: 'primary' | 'secondary' | 'blossom'
+} {
+  return {
+    pos: citadelLocalToWorld(lx, y, lz),
+    scale,
+    variant,
+  }
 }
 
 export const TREE_PLACEMENTS: Array<{
@@ -114,19 +341,31 @@ export const TREE_PLACEMENTS: Array<{
   scale: number
   variant: 'primary' | 'secondary' | 'blossom'
 }> = [
-  { pos: [-6.4, 0.2, -5.8], scale: 1.15, variant: 'blossom' },
-  { pos: [-5.1, 0.2, -6.2], scale: 0.95, variant: 'primary' },
-  { pos: [-7.0, 0.2, -3.5], scale: 1.05, variant: 'secondary' },
-  { pos: [-6.2, 0.2, 2.5], scale: 0.9, variant: 'blossom' },
-  { pos: [-5.2, 0.2, 5.8], scale: 1.0, variant: 'primary' },
-  { pos: [-2.8, 0.2, 6.2], scale: 0.85, variant: 'blossom' },
-  { pos: [3.2, 0.2, 6.5], scale: 0.92, variant: 'secondary' },
-  { pos: [7.3, 0.3, 2.2], scale: 1.0, variant: 'primary' },
-  { pos: [7.2, 1.55, -2.5], scale: 1.1, variant: 'blossom' },
-  { pos: [6.8, 1.55, -6.1], scale: 1.25, variant: 'primary' },
-  { pos: [1.5, 1.55, -6.6], scale: 1.05, variant: 'secondary' },
-  { pos: [-4.2, 1.55, -6.4], scale: 1.1, variant: 'blossom' },
+  // Upper terrace northern/flank framing
+  makeTree(-10.1, 1.4, -8.3, 1.12, 'blossom'),
+  makeTree(-6.5, 1.4, -8.5, 1.05, 'primary'),
+  makeTree(-2.7, 1.55, -8.4, 0.98, 'secondary'),
+  makeTree(2.7, 1.55, -8.4, 1.02, 'blossom'),
+  makeTree(6.8, 1.4, -8.5, 1.15, 'primary'),
+  makeTree(10.1, 1.4, -8.2, 1.08, 'secondary'),
+
+  // Courtyard perimeter & outer meadows outside SW wall/moats
+  makeTree(-12.7, 0.2, 2.0, 1.05, 'blossom'),
+  makeTree(-12.8, 0.2, 6.2, 0.95, 'primary'),
+  makeTree(12.7, 0.2, 1.8, 1.02, 'secondary'),
+  makeTree(12.8, 0.2, 6.2, 0.96, 'blossom'),
+  makeTree(-8.8, 0.2, 11.6, 1.08, 'primary'),
+  makeTree(-3.4, 0.2, 14.3, 0.92, 'blossom'),
+  makeTree(3.4, 0.2, 14.3, 0.94, 'secondary'),
+  makeTree(8.8, 0.2, 11.6, 1.06, 'primary'),
+  makeTree(-11.2, 0.2, 14.6, 1.15, 'secondary'),
+  makeTree(11.2, 0.2, 14.6, 1.12, 'blossom'),
 ]
 
-export const DEFAULT_CITADEL_CAMERA: [number, number, number] = [-14.6, 13.6, 15.6]
-export const DEFAULT_CITADEL_TARGET: [number, number, number] = [0.2, 1.35, -0.35]
+export const DEFAULT_CITADEL_CAMERA: [number, number, number] = citadelLocalToWorld(0, 18.8, 28.8)
+export const DEFAULT_CITADEL_TARGET: [number, number, number] = citadelLocalToWorld(0, 0.8, 2.2)
+export const CITADEL_FOCUS_CAMERA_OFFSET: [number, number, number] = citadelLocalToWorld(
+  -0.8,
+  4.9,
+  8.2,
+)
