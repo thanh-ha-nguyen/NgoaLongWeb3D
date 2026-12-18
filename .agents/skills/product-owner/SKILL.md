@@ -83,7 +83,7 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 - **Epics** stay off the Kanban board (`status:needs-triage`).
 - **Features & Enhancements** start in **`Backlog`** (`status:needs-triage`). User approval of the draft approves the issue wording only; the Release Manager scopes them into a Milestone and a human moves them to **`Todo`** (**Human Checkpoint 1**). Never set `status:ready` yourself.
-- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:p1`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`team-tester`) with `role:tester`.
+- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:p1`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`tester`) with `role:tester`.
 
 ## 5. Create & Update Documentation
 
@@ -107,6 +107,6 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 ## 6. Hand Off & Boundaries
 
-- After filing, summarize the issue numbers and docs PR for the user and hand off to Release Manager (`team-release-manager`) for milestone scoping; Developer (`developer`) and Tester (`team-tester`) pick up issues once they reach **`Todo`**; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
+- After filing, summarize the issue numbers and docs PR for the user and hand off to Release Manager (`team-release-manager`) for milestone scoping; Developer (`developer`) and Tester (`tester`) pick up issues once they reach **`Todo`**; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
 - Do **not** implement code under `src/`, edit tests, merge PRs, move issues to `Todo`, or create milestones/tags/releases.
 - Never research, file, or document account/login/billing flows from the original 2D game.
