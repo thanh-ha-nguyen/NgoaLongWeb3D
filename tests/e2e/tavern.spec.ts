@@ -98,7 +98,7 @@ async function click3dTavern(page: Page) {
 
   await expect(async () => {
     if (!(await dialog.isVisible())) {
-      await page.mouse.click(646, 510)
+      await page.mouse.click(490, 416)
     }
     await expect(title).toHaveText(/^(Quán Rượu — Cấp \d+|Tavern — Lv\.\d+)$/, { timeout: 1000 })
   }).toPass({ intervals: [300], timeout: 15_000 })
