@@ -28,7 +28,7 @@ flowchart LR
   - **Issue type**: `epic` (multi-slice gameplay pillar), `feature` (new vertical slice), `enhancement` (improvement to existing behavior), or `bug` (defect in existing behavior).
   - **Scope boundaries**: what is in and out of scope.
   - **Acceptance criteria**: concrete, testable conditions.
-  - **Priority**: `priority:critical` (blocker) / `priority:high` / `priority:normal` / `priority:low`.
+  - **Priority**: `priority:critical` (first priority in the autonomous queue) / `priority:high` / `priority:normal` / `priority:low`.
   - **Bugs only**: reproduction steps, expected vs actual behavior, Graphics / LOD mode (`high` / `medium` / `low`), and UI language (`vi` / `en`).
 - If a question can be answered from the codebase, docs, or existing issues, look it up instead of asking.
 

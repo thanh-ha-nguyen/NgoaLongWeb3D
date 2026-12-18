@@ -76,6 +76,8 @@ _(Note: In `NgoaLongWeb3D-GameAssets`, the on-demand `artist` skill retains its 
 | **Status**   | `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` |
 | **Phase**    | `phase:developer`, `phase:tester`                                                                 |
 
+> **Priority Queue Rule**: Across the autonomous board-driven workflow, `priority:critical` → `priority:high` → `priority:normal` → `priority:low` drives pickup order before issue type — `priority:critical` is always picked up first, ahead of lower-priority bugs or features.
+
 ### Native GitHub Issue Status & Project Board Sync
 
 [`.github/workflows/issue-intake.yml`](../.github/workflows/issue-intake.yml) and the **Ngoa Long Web 3D** Project board (`https://github.com/users/thanh-ha-nguyen/projects/1`) keep GitHub's native **Status** dropdown, Project board columns, `status:*` labels, and live `phase:*` labels in sync:

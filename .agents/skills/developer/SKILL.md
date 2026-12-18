@@ -64,8 +64,8 @@ Select eligible work in **strict priority order**:
 2. **Resume `In progress` Work (Highest Board Priority)**: Open issues with native status **`In progress`** (`status.id == 4` or `status:in-progress`) that belong to Developer — i.e., `phase:developer`, or an active Draft PR / orphan branch not yet handed off to `phase:tester` (never steal an issue actively carrying `phase:tester` unless fixing a bug/review returned to Developer). **Tie-breaker**: Prioritize `team-lead` or QA-bounced `In progress` items (`<!-- lead-review: ... status=changes-needed -->`, `<!-- qa-checkpoint: ... status=changes-needed -->`, or `type:bug`) ahead of other `In progress` items.
 3. **Fix Open Ready PRs (`isDraft == false`)**: Open non-draft PRs with failing/timed-out CI (`gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha`), `reviewDecision == "CHANGES_REQUESTED"`, `<!-- lead-review: ... status=changes-needed -->`, or unaddressed review comments.
 4. **Claim Highest-Priority `Todo` Issue**: Open issues with native status **`Todo`** (`status.id == 3` / `category == "planned"`), excluding `type:epic`, `status:blocked`, already-PR'd, or already-merged issues (only when total open PRs `< 5`):
-   - **Tier 1 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
-   - **Tier 2 (Priority)**: `priority:critical` → `priority:high` → `priority:normal` → `priority:low` → unset
+   - **Tier 1 (Priority)**: `priority:critical` → `priority:high` → `priority:normal` → `priority:low` → unset
+   - **Tier 2 (Type)**: `type:bug` before `type:feature` / `type:enhancement`
    - **Tier 3 (Milestone & Age)**: Active/earliest milestone, then lowest `#<N>`
 
 ### Dependency & Parallelism Analysis (Mandatory Before Claiming)
