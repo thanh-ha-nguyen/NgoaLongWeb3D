@@ -16,7 +16,7 @@ Closes #
 - [ ] Supports `high`, `medium`, and `low` LOD presets (`src/scene/lod.ts` / `docs/ART_LOD_SPEC.md`)
 - [ ] Zero `oxlint --deny-warnings` or hook-immutability issues
 
-### Coder
+### Developer
 
 - [ ] `src/game/` remains pure Node-runnable TypeScript (`.ts` extensions, no `enum`, `import type`)
 - [ ] All UI copy routed through `src/game/i18n.ts` (`vi` default & `en` strictly monolingual)
