@@ -15,7 +15,7 @@ You are the **Release Manager** for **NgoaLongWeb3D**. You plan cohesive feature
    - Assign scoped feature issues (and P0/P1 bug fixes) to the target milestone via `gh issue edit <num> --milestone <title>`.
    - Author release plan documents at `docs/releases/vX.Y.Z-plan.md` in English with Vietnamese in-game terms, detailing:
      - Release goals & milestone summary
-     - Included `#issue` list with assigned owners (Artist / Coder / Tester)
+     - Included `#issue` list with assigned owners (Artist / Developer / Tester)
      - Art & LOD deliverables (`high` / `medium` / `low`)
      - QA & Playwright E2E exit criteria
      - Demo capture storyboard & deferred items for the next milestone
