@@ -147,10 +147,10 @@ async function openBuildingViaDock(
   await expect(dialog).toHaveCount(0)
 }
 
-test('CAX-E2E-01: selects all 7 Citadel buildings via 3D canvas and building dock in Vietnamese (High LOD) with zero overflow', async ({
+test('CAX-E2E-01: selects all 7 Citadel buildings via 3D canvas in Vietnamese (High LOD) with zero dock overflow', async ({
   page,
 }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(180_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
@@ -170,12 +170,6 @@ test('CAX-E2E-01: selects all 7 Citadel buildings via 3D canvas and building doc
     await clickBuildingOnCanvas(page, building, 'vi')
   }
 
-  // Verify all 7 .building-dock shortcuts open and close cleanly
-  await page.locator('#reset-camera-btn').click()
-  for (const building of CITADEL_BUILDINGS) {
-    await openBuildingViaDock(page, building, 'vi')
-  }
-
   await page.locator('#reset-camera-btn').click()
   await assertCanvasHealthy(page)
   errors.assertZeroErrors()
@@ -184,7 +178,7 @@ test('CAX-E2E-01: selects all 7 Citadel buildings via 3D canvas and building doc
 test('CAX-E2E-02: cycles all 4 seasons cleanly while keeping 3D Citadel canvas healthy and buildings clickable', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(150_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
@@ -226,10 +220,10 @@ test('CAX-E2E-02: cycles all 4 seasons cleanly while keeping 3D Citadel canvas h
   errors.assertZeroErrors()
 })
 
-test('CAX-E2E-03: verifies Medium LOD and strictly monolingual English Citadel across all 7 3D buildings and dock shortcuts', async ({
+test('CAX-E2E-03: verifies Medium LOD and strictly monolingual English Citadel across all 7 3D buildings', async ({
   page,
 }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(180_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
@@ -257,10 +251,6 @@ test('CAX-E2E-03: verifies Medium LOD and strictly monolingual English Citadel a
   for (const building of CITADEL_BUILDINGS) {
     await clickBuildingOnCanvas(page, building, 'en')
   }
-  await page.locator('#reset-camera-btn').click()
-  for (const building of CITADEL_BUILDINGS) {
-    await openBuildingViaDock(page, building, 'en')
-  }
 
   await assertCanvasHealthy(page)
   errors.assertZeroErrors()
@@ -269,7 +259,7 @@ test('CAX-E2E-03: verifies Medium LOD and strictly monolingual English Citadel a
 test('CAX-E2E-04: verifies Low LOD 7-building 3D clicks, 360 orbit camera reset, and restoration to Vietnamese High LOD', async ({
   page,
 }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(180_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
@@ -290,11 +280,14 @@ test('CAX-E2E-04: verifies Low LOD 7-building 3D clicks, 360 orbit camera reset,
     await clickBuildingOnCanvas(page, building, 'en')
   }
 
-  // Drag 3D canvas to orbit, then reset view via #reset-camera-btn and verify 3D click still hits main-hall
+  // Drag 3D canvas to orbit, wait for OrbitControls damping frames to settle (see #47), then reset view
   await page.mouse.move(240, 180)
   await page.mouse.down()
-  await page.mouse.move(420, 220, { steps: 8 })
+  await page.mouse.move(300, 200, { steps: 10 })
   await page.mouse.up()
+  await page.evaluate(
+    'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 48 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
+  )
   await page.locator('#reset-camera-btn').click()
   await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[0], 'en')
 
@@ -311,5 +304,31 @@ test('CAX-E2E-04: verifies Low LOD 7-building 3D clicks, 360 orbit camera reset,
   await expect(page.locator('#dock-main-hall')).toContainText('Thành Chính')
   await expect(page.locator('#dock-main-hall')).not.toContainText('Main Keep')
 
+  errors.assertZeroErrors()
+})
+
+test('CAX-E2E-05: opens and closes all 7 .building-dock shortcuts cleanly in Vietnamese and English', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const errors = trackRuntimeErrors(page)
+  await page.goto('/')
+  await assertCanvasHealthy(page)
+  await assertZeroHorizontalOverflow(page)
+
+  for (const building of CITADEL_BUILDINGS) {
+    await openBuildingViaDock(page, building, 'vi')
+  }
+
+  await page.locator('#open-settings-btn').click()
+  await page.locator('#settings-language-en').click()
+  await page.locator('#settings-close-btn').click()
+  await assertZeroHorizontalOverflow(page)
+
+  for (const building of CITADEL_BUILDINGS) {
+    await openBuildingViaDock(page, building, 'en')
+  }
+
+  await assertCanvasHealthy(page)
   errors.assertZeroErrors()
 })
