@@ -123,15 +123,15 @@ jobs:
               if (!hasPriority) queueAdd('priority:p1');
             }
 
-            // Normalize generic enhancement issues on open without auto-promoting features to Todo.
+            // Normalize generic enhancement issues on open; enhancements wait in Backlog like features.
             if (
               action === 'opened' &&
               !isBug &&
               labels.has('enhancement') &&
               !hasType
             ) {
-              queueAdd('type:feature');
-              queueAdd('role:planner');
+              queueAdd('type:enhancement');
+              queueAdd('role:product-owner');
             }
 
             // Sync native GitHub Issue Status dropdown -> status:* label.
