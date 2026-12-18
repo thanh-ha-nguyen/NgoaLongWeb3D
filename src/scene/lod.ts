@@ -8,6 +8,9 @@ export interface LodProfile {
   ringSegments: number
   canopyDetail: number
   maxFlankerSoldiers: number
+  outerForestCount: number
+  cliffRockCount: number
+  karstPeakCount: number
   showBuildingTrims: boolean
   showBuildingFineProps: boolean
   showSoldierAccents: boolean
@@ -24,6 +27,9 @@ export const LOD_PROFILES: Record<GraphicsQuality, LodProfile> = {
     ringSegments: 40,
     canopyDetail: 1,
     maxFlankerSoldiers: 4,
+    outerForestCount: 110,
+    cliffRockCount: 54,
+    karstPeakCount: 14,
     showBuildingTrims: true,
     showBuildingFineProps: true,
     showSoldierAccents: true,
@@ -38,6 +44,9 @@ export const LOD_PROFILES: Record<GraphicsQuality, LodProfile> = {
     ringSegments: 24,
     canopyDetail: 0,
     maxFlankerSoldiers: 2,
+    outerForestCount: 66,
+    cliffRockCount: 32,
+    karstPeakCount: 9,
     showBuildingTrims: true,
     showBuildingFineProps: false,
     showSoldierAccents: true,
@@ -52,6 +61,9 @@ export const LOD_PROFILES: Record<GraphicsQuality, LodProfile> = {
     ringSegments: 12,
     canopyDetail: 0,
     maxFlankerSoldiers: 1,
+    outerForestCount: 36,
+    cliffRockCount: 18,
+    karstPeakCount: 5,
     showBuildingTrims: false,
     showBuildingFineProps: false,
     showSoldierAccents: false,

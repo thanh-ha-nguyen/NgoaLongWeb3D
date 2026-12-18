@@ -374,8 +374,8 @@ export const TREE_PLACEMENTS: Array<{
   // Courtyard perimeter & outer meadows outside SW wall/moats
   makeTree(-12.7, 0.2, 2.0, 1.05, 'blossom'),
   makeTree(-12.8, 0.2, 6.2, 0.95, 'primary'),
-  makeTree(13.2, 0.2, 2.2, 1.02, 'secondary'),
-  makeTree(12.8, 0.2, 6.2, 0.96, 'blossom'),
+  makeTree(12.6, 0.2, 2.2, 1.02, 'secondary'),
+  makeTree(12.6, 0.2, 6.2, 0.96, 'blossom'),
   makeTree(-8.8, 0.2, 11.6, 1.08, 'primary'),
   makeTree(-3.4, 0.2, 14.3, 0.92, 'blossom'),
   makeTree(3.4, 0.2, 14.3, 0.94, 'secondary'),

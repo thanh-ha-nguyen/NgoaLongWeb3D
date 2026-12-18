@@ -10,7 +10,9 @@ export interface ProceduralTextureSet {
   crimsonWood: CanvasTexture
   timberPlank: CanvasTexture
   waterRipple: CanvasTexture
+  riverRipple: CanvasTexture
   meadowNoise: CanvasTexture
+  outerMeadow: CanvasTexture
   dragonRelief: CanvasTexture
   crimsonCarpet: CanvasTexture
   gildedRunner: CanvasTexture
@@ -237,77 +239,92 @@ export function getProceduralTextures(
     2,
   )
 
-  const waterRipple = makeCanvasTexture(
-    size,
-    size,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#e6fafd'
-      ctx.fillRect(0, 0, w, h)
-      const waveCount = 4
-      const stepY = h / waveCount
+  const drawWaterRipple = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.fillStyle = '#e6fafd'
+    ctx.fillRect(0, 0, w, h)
+    const waveCount = 4
+    const stepY = h / waveCount
 
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = Math.round(3 * scale)
+    ctx.strokeStyle = '#ffffff'
+    ctx.lineWidth = Math.round(3 * scale)
+    for (let i = 0; i < waveCount; i++) {
+      const y = stepY * 0.5 + i * stepY
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.quadraticCurveTo(w * 0.25, y - 6 * scale, w * 0.5, y)
+      ctx.quadraticCurveTo(w * 0.75, y + 6 * scale, w, y)
+      ctx.stroke()
+    }
+
+    if (isHigh) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)'
+      ctx.lineWidth = 2
       for (let i = 0; i < waveCount; i++) {
-        const y = stepY * 0.5 + i * stepY
+        const y = i * stepY + 6
         ctx.beginPath()
         ctx.moveTo(0, y)
-        ctx.quadraticCurveTo(w * 0.25, y - 6 * scale, w * 0.5, y)
-        ctx.quadraticCurveTo(w * 0.75, y + 6 * scale, w, y)
+        ctx.quadraticCurveTo(w * 0.25, y + 7, w * 0.5, y)
+        ctx.quadraticCurveTo(w * 0.75, y - 7, w, y)
         ctx.stroke()
       }
-
-      if (isHigh) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)'
-        ctx.lineWidth = 2
-        for (let i = 0; i < waveCount; i++) {
-          const y = i * stepY + 6
-          ctx.beginPath()
-          ctx.moveTo(0, y)
-          ctx.quadraticCurveTo(w * 0.25, y + 7, w * 0.5, y)
-          ctx.quadraticCurveTo(w * 0.75, y - 7, w, y)
-          ctx.stroke()
-        }
-        for (let s = 0; s < 24; s++) {
-          const sx = (s * 59) % w
-          const sy = (s * 83) % h
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'
-          ctx.fillRect(sx, sy, 4, 2)
-        }
+      for (let s = 0; s < 24; s++) {
+        const sx = (s * 59) % w
+        const sy = (s * 83) % h
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'
+        ctx.fillRect(sx, sy, 4, 2)
       }
-    },
-    2,
-    2,
-  )
+    }
+  }
 
-  const meadowNoise = makeCanvasTexture(
+  const waterRipple = makeCanvasTexture(size, size, drawWaterRipple, 2, 2)
+  const riverRipple = makeCanvasTexture(size, size, drawWaterRipple, 18, 18)
+
+  const drawMeadowNoise = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    ctx.fillStyle = '#f6f8f3'
+    ctx.fillRect(0, 0, w, h)
+    const dotCount = isHigh ? 460 : 160
+    for (let i = 0; i < dotCount; i++) {
+      const x = (i * 53) % w
+      const y = (i * 97) % h
+      if (isHigh) {
+        ctx.fillStyle =
+          i % 3 === 0
+            ? 'rgba(255, 255, 255, 0.48)'
+            : i % 3 === 1
+              ? 'rgba(202, 214, 190, 0.48)'
+              : 'rgba(222, 232, 210, 0.42)'
+        const bw = i % 4 === 0 ? 2 : 4
+        const bh = i % 4 === 0 ? 6 : 4
+        ctx.fillRect(x, y, bw, bh)
+      } else {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(205,215,195,0.45)'
+        ctx.fillRect(x, y, 4, 4)
+      }
+    }
+  }
+
+  const meadowNoise = makeCanvasTexture(size, size, drawMeadowNoise, 6, 6)
+  const outerMeadow = makeCanvasTexture(
     size,
     size,
     (ctx, w, h) => {
       ctx.fillStyle = '#f6f8f3'
       ctx.fillRect(0, 0, w, h)
-      const dotCount = isHigh ? 460 : 160
+      const dotCount = isHigh ? 380 : 140
       for (let i = 0; i < dotCount; i++) {
-        const x = (i * 53) % w
-        const y = (i * 97) % h
-        if (isHigh) {
-          ctx.fillStyle =
-            i % 3 === 0
-              ? 'rgba(255, 255, 255, 0.48)'
-              : i % 3 === 1
-                ? 'rgba(202, 214, 190, 0.48)'
-                : 'rgba(222, 232, 210, 0.42)'
-          const bw = i % 4 === 0 ? 2 : 4
-          const bh = i % 4 === 0 ? 6 : 4
-          ctx.fillRect(x, y, bw, bh)
-        } else {
-          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.4)' : 'rgba(205,215,195,0.45)'
-          ctx.fillRect(x, y, 4, 4)
-        }
+        const x = (i * 61) % w
+        const y = (i * 109) % h
+        ctx.fillStyle =
+          i % 3 === 0
+            ? 'rgba(255, 255, 255, 0.36)'
+            : i % 3 === 1
+              ? 'rgba(198, 212, 186, 0.36)'
+              : 'rgba(218, 228, 206, 0.32)'
+        ctx.fillRect(x, y, 4, 4)
       }
     },
-    6,
-    6,
+    36,
+    36,
   )
 
   const dragonRelief = makeCanvasTexture(
@@ -492,7 +509,9 @@ export function getProceduralTextures(
     crimsonWood,
     timberPlank,
     waterRipple,
+    riverRipple,
     meadowNoise,
+    outerMeadow,
     dragonRelief,
     crimsonCarpet,
     gildedRunner,
@@ -540,6 +559,10 @@ export function advanceWaterTextureOffset(deltaY: number, deltaX = 0): void {
     const nextX = (texSet.waterRipple.offset.x + deltaX) % 1
     const nextY = (texSet.waterRipple.offset.y + deltaY) % 1
     texSet.waterRipple.offset.set(nextX, nextY)
+
+    const rNextX = (texSet.riverRipple.offset.x + deltaX * 1.4) % 1
+    const rNextY = (texSet.riverRipple.offset.y + deltaY * 0.75) % 1
+    texSet.riverRipple.offset.set(rNextX, rNextY)
   }
 }
 
