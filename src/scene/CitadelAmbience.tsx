@@ -5,7 +5,14 @@ import type { Group, InstancedMesh, Mesh } from 'three'
 import { GRAPHICS_PRESETS } from '../game/settings.ts'
 import type { GraphicsQuality } from '../game/settings.ts'
 import type { BuildingId, Season } from '../game/types.ts'
-import { BUILDING_POSITIONS } from './citadelLayout.ts'
+import {
+  BUILDING_POSITIONS,
+  CITADEL_AXIS_ROTATION_Y,
+  CITADEL_GUARD_ROUTES,
+  CITADEL_LANTERN_POSITIONS,
+  WORKSHOP_LANDMARK_POS,
+  WORKSHOP_SMOKESTACK_WORLD_POSITIONS,
+} from './citadelLayout.ts'
 
 export interface UpgradePulse {
   buildingId: BuildingId
@@ -26,9 +33,9 @@ function SeasonalParticles({ season, count }: { season: Season; count: number })
   const seeds = useMemo(
     () =>
       Array.from({ length: count }, (_, i) => ({
-        x: ((i * 37) % 170) / 10 - 8.5,
+        x: ((i * 37) % 240) / 10 - 12,
         y: 1.5 + ((i * 53) % 70) / 10,
-        z: ((i * 71) % 170) / 10 - 8.5,
+        z: ((i * 71) % 240) / 10 - 12,
         speed: 0.45 + ((i * 19) % 10) * 0.08,
         drift: ((i * 23) % 100) / 100,
         phase: i * 0.85,
@@ -91,11 +98,11 @@ function DriftingClouds() {
   const cloudsRef = useRef<Group>(null)
   const cloudConfigs = useMemo(
     () => [
-      { baseX: -12, y: 6.8, z: -10.5, speed: 0.36, scale: 1.2 },
-      { baseX: -4, y: 7.4, z: -12.0, speed: 0.28, scale: 1.45 },
-      { baseX: 5, y: 6.5, z: -9.8, speed: 0.32, scale: 1.15 },
-      { baseX: 11, y: 7.2, z: -11.5, speed: 0.25, scale: 1.35 },
-      { baseX: -8, y: 8.6, z: -13.2, speed: 0.3, scale: 1.1 },
+      { baseX: -12, y: 6.8, z: -13.0, speed: 0.36, scale: 1.2 },
+      { baseX: -4, y: 7.4, z: -14.2, speed: 0.28, scale: 1.45 },
+      { baseX: 5, y: 6.5, z: -12.6, speed: 0.32, scale: 1.15 },
+      { baseX: 11, y: 7.2, z: -15.0, speed: 0.25, scale: 1.35 },
+      { baseX: -8, y: 8.6, z: -15.8, speed: 0.3, scale: 1.1 },
     ],
     [],
   )
@@ -113,41 +120,35 @@ function DriftingClouds() {
   })
 
   return (
-    <group ref={cloudsRef}>
-      {cloudConfigs.map((cfg, i) => (
-        <group
-          key={i}
-          position={[cfg.baseX, cfg.y, cfg.z]}
-          scale={[cfg.scale, cfg.scale, cfg.scale]}
-        >
-          <mesh position={[0, 0, 0]}>
-            <dodecahedronGeometry args={[0.9, 1]} />
-            <meshStandardMaterial color="#f6f9fc" roughness={0.95} transparent opacity={0.86} />
-          </mesh>
-          <mesh position={[-0.78, -0.14, 0.1]}>
-            <dodecahedronGeometry args={[0.62, 1]} />
-            <meshStandardMaterial color="#eff4f8" roughness={0.95} transparent opacity={0.84} />
-          </mesh>
-          <mesh position={[0.82, -0.16, -0.05]}>
-            <dodecahedronGeometry args={[0.68, 1]} />
-            <meshStandardMaterial color="#eff4f8" roughness={0.95} transparent opacity={0.84} />
-          </mesh>
-        </group>
-      ))}
+    <group rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
+      <group ref={cloudsRef}>
+        {cloudConfigs.map((cfg, i) => (
+          <group
+            key={i}
+            position={[cfg.baseX, cfg.y, cfg.z]}
+            scale={[cfg.scale, cfg.scale, cfg.scale]}
+          >
+            <mesh position={[0, 0, 0]}>
+              <dodecahedronGeometry args={[0.9, 1]} />
+              <meshStandardMaterial color="#f6f9fc" roughness={0.95} transparent opacity={0.86} />
+            </mesh>
+            <mesh position={[-0.78, -0.14, 0.1]}>
+              <dodecahedronGeometry args={[0.62, 1]} />
+              <meshStandardMaterial color="#eff4f8" roughness={0.95} transparent opacity={0.84} />
+            </mesh>
+            <mesh position={[0.82, -0.16, -0.05]}>
+              <dodecahedronGeometry args={[0.68, 1]} />
+              <meshStandardMaterial color="#eff4f8" roughness={0.95} transparent opacity={0.84} />
+            </mesh>
+          </group>
+        ))}
+      </group>
     </group>
   )
 }
 
 function ImperialLanterns() {
   const lanternsRef = useRef<Group>(null)
-  const positions: Array<[number, number, number]> = [
-    [-3.1, 1.92, -2.15],
-    [-0.2, 1.92, -2.15],
-    [2.6, 1.92, -2.15],
-    [5.8, 1.92, -2.15],
-    [-6.9, 1.1, 0.25],
-    [-6.9, 1.1, 2.15],
-  ]
 
   useFrame(({ clock }) => {
     const g = lanternsRef.current
@@ -161,7 +162,7 @@ function ImperialLanterns() {
 
   return (
     <group ref={lanternsRef}>
-      {positions.map((pos, idx) => (
+      {CITADEL_LANTERN_POSITIONS.map((pos, idx) => (
         <group key={idx} position={pos}>
           <mesh position={[0, 0.18, 0]}>
             <cylinderGeometry args={[0.02, 0.025, 0.36, 6]} />
@@ -184,17 +185,19 @@ function ImperialLanterns() {
 
 function ChimneySmoke() {
   const groupRef = useRef<Group>(null)
-  const puffs = useMemo(
-    () => [
-      { x: -5.35, z: -5.95, offset: 0 },
-      { x: -5.35, z: -5.95, offset: 0.33 },
-      { x: -5.35, z: -5.95, offset: 0.66 },
-      { x: -4.48, z: -5.95, offset: 0.18 },
-      { x: -4.48, z: -5.95, offset: 0.52 },
-      { x: -4.48, z: -5.95, offset: 0.84 },
-    ],
-    [],
-  )
+  const puffs = useMemo(() => {
+    const [stackA, stackB] = WORKSHOP_SMOKESTACK_WORLD_POSITIONS
+    return [
+      { x: stackA[0], z: stackA[2], offset: 0 },
+      { x: stackA[0], z: stackA[2], offset: 0.33 },
+      { x: stackA[0], z: stackA[2], offset: 0.66 },
+      { x: stackB[0], z: stackB[2], offset: 0.18 },
+      { x: stackB[0], z: stackB[2], offset: 0.52 },
+      { x: stackB[0], z: stackB[2], offset: 0.84 },
+    ]
+  }, [])
+
+  const baseSmokeY = WORKSHOP_LANDMARK_POS[1] + 2.0
 
   useFrame(({ clock }) => {
     const g = groupRef.current
@@ -206,7 +209,7 @@ function ChimneySmoke() {
       const cycle = (t * 0.32 + p.offset) % 1
       child.position.set(
         p.x + Math.sin(cycle * 5 + idx) * 0.14,
-        3.55 + cycle * 2.1,
+        baseSmokeY + cycle * 2.1,
         p.z - cycle * 0.35,
       )
       const s = 0.14 + cycle * 0.28
@@ -228,22 +231,13 @@ function ChimneySmoke() {
 
 function PatrollingGuards() {
   const guardsRef = useRef<Group>(null)
-  const routes = useMemo(
-    () => [
-      { x0: -6.4, z0: 1.2, x1: -1.8, z1: 1.2, y: 0.24, speed: 0.38, phase: 0 },
-      { x0: 0.2, z0: 2.7, x1: 2.9, z1: 2.7, y: 0.24, speed: 0.34, phase: 1.6 },
-      { x0: -1.6, z0: -2.4, x1: 3.1, z1: -2.4, y: 1.6, speed: 0.3, phase: 0.8 },
-      { x0: 2.9, z0: 0.2, x1: 6.2, z1: 0.2, y: 0.9, speed: 0.32, phase: 2.5 },
-    ],
-    [],
-  )
 
   useFrame(({ clock }) => {
     const g = guardsRef.current
     if (!g) return
     const t = clock.elapsedTime
     g.children.forEach((child, idx) => {
-      const r = routes[idx]
+      const r = CITADEL_GUARD_ROUTES[idx]
       if (!r) return
       const ping = (Math.sin(t * r.speed + r.phase) + 1) * 0.5
       const dir = Math.cos(t * r.speed + r.phase) >= 0 ? 1 : -1
@@ -251,13 +245,13 @@ function PatrollingGuards() {
       const z = r.z0 + (r.z1 - r.z0) * ping
       const bob = Math.abs(Math.sin(t * 7 + r.phase)) * 0.04
       child.position.set(x, r.y + bob, z)
-      child.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2
+      child.rotation.y = Math.atan2(dir * (r.x1 - r.x0), dir * (r.z1 - r.z0))
     })
   })
 
   return (
     <group ref={guardsRef}>
-      {routes.map((r, idx) => (
+      {CITADEL_GUARD_ROUTES.map((r, idx) => (
         <group key={idx} position={[r.x0, r.y, r.z0]}>
           <mesh castShadow position={[0, 0.16, 0]}>
             <cylinderGeometry args={[0.06, 0.08, 0.24, 6]} />

@@ -14,6 +14,7 @@ import {
   BUILDINGS,
   CAMPAIGN_MAPS,
   GENERALS,
+  SEASON_ORDER,
   TAVERN_HERO_IDS,
   TAVERN_TALK_SILVER_COST,
   TROOP_COUNTER_MATRIX,
@@ -62,6 +63,24 @@ import {
   shouldShowExclusiveLodNode,
   shouldShowGlbNodeForLod,
 } from '../src/scene/characterModels.ts'
+import {
+  ACTIVE_BUILDING_PADS,
+  BUILDING_POSITIONS,
+  CITADEL_AXIS_ROTATION_Y,
+  CITADEL_BUILDING_PADS,
+  CITADEL_FOCUS_CAMERA_OFFSET,
+  CITADEL_GUARD_ROUTES,
+  CITADEL_LANTERN_POSITIONS,
+  DEFAULT_CITADEL_CAMERA,
+  DEFAULT_CITADEL_TARGET,
+  RESERVED_BUILDING_PADS,
+  SEASON_PALETTES,
+  TREE_PLACEMENTS,
+  WORKSHOP_LANDMARK_LOCAL_POS,
+  WORKSHOP_LANDMARK_POS,
+  WORKSHOP_SMOKESTACK_WORLD_POSITIONS,
+  citadelLocalToWorld,
+} from '../src/scene/citadelLayout.ts'
 import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
 import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
@@ -1406,4 +1425,166 @@ test('flail Verlet physics obeys gravity, link length conservation, inertia, flo
       heavyState.pos[3].y < heavyState.pos[0].y - 0.49,
     'Flail ball should settle dead vertical beneath the handle after 1-2 progressively slower swings',
   )
+})
+
+test('citadelLocalToWorld transforms SW->NE axial coordinates faithfully with distance preservation', () => {
+  assert.equal(CITADEL_AXIS_ROTATION_Y, -Math.PI / 4)
+
+  // Local +Z faces SW toward default camera (-X, +Z in world)
+  const sw = citadelLocalToWorld(0, 1.25, 10)
+  assert.ok(sw[0] < -7 && sw[2] > 7)
+  assert.equal(sw[1], 1.25)
+  assert.ok(Math.abs(sw[0] + sw[2]) < 1e-9)
+
+  // Local -Z points NE toward Thành Chính (+X, -Z in world)
+  const ne = citadelLocalToWorld(0, 1.55, -10)
+  assert.ok(ne[0] > 7 && ne[2] < -7)
+
+  // Local -X points NW (-X, -Z) and local +X points SE (+X, +Z)
+  const nw = citadelLocalToWorld(-6, 0.25, 0)
+  assert.ok(nw[0] < -4 && nw[2] < -4)
+  const se = citadelLocalToWorld(6, 0.25, 0)
+  assert.ok(se[0] > 4 && se[2] > 4)
+
+  // Planar distance is preserved across arbitrary local coordinates
+  const sample = citadelLocalToWorld(-4.7, 1.4, -5.7)
+  assert.ok(Math.abs(Math.hypot(sample[0], sample[2]) - Math.hypot(-4.7, -5.7)) < 1e-9)
+
+  // Default camera stays on SW side of default target looking NE
+  assert.ok(DEFAULT_CITADEL_CAMERA[0] < DEFAULT_CITADEL_TARGET[0])
+  assert.ok(DEFAULT_CITADEL_CAMERA[2] > DEFAULT_CITADEL_TARGET[2])
+})
+
+test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly with zero overlap and synced BUILDING_POSITIONS', () => {
+  const activePads = CITADEL_BUILDING_PADS.filter((p) => p.status === 'active')
+  assert.equal(activePads.length, BUILDING_ORDER.length)
+  assert.equal(activePads.length, 7)
+
+  assert.ok(
+    RESERVED_BUILDING_PADS.length >= 4 && RESERVED_BUILDING_PADS.length <= 5,
+    `Expected 4-5 reserved pads, got ${RESERVED_BUILDING_PADS.length}`,
+  )
+  assert.equal(CITADEL_BUILDING_PADS.length, activePads.length + RESERVED_BUILDING_PADS.length)
+
+  // Unique slot IDs and exact BUILDING_ORDER coverage
+  const slotIds = new Set(CITADEL_BUILDING_PADS.map((p) => p.slotId))
+  assert.equal(slotIds.size, CITADEL_BUILDING_PADS.length)
+
+  for (const buildingId of BUILDING_ORDER) {
+    const pad = ACTIVE_BUILDING_PADS[buildingId]
+    assert.ok(pad, `Missing active pad for ${buildingId}`)
+    assert.equal(pad.buildingId, buildingId)
+    assert.equal(pad.rotationY, CITADEL_AXIS_ROTATION_Y)
+    assert.deepEqual(BUILDING_POSITIONS[buildingId], [...pad.worldPos])
+    const expectedWorld = citadelLocalToWorld(pad.localPos[0], pad.localPos[1], pad.localPos[2])
+    assert.deepEqual(BUILDING_POSITIONS[buildingId], expectedWorld)
+  }
+
+  // Canonical zone placements
+  assert.equal(ACTIVE_BUILDING_PADS['main-hall'].zone, 'upper-center')
+  assert.equal(ACTIVE_BUILDING_PADS['main-hall'].localPos[0], 0)
+  assert.ok(ACTIVE_BUILDING_PADS['main-hall'].localPos[2] < 0)
+  assert.equal(ACTIVE_BUILDING_PADS['strategy-hall'].zone, 'upper-nw')
+  assert.ok(ACTIVE_BUILDING_PADS['strategy-hall'].localPos[0] < 0)
+  assert.equal(ACTIVE_BUILDING_PADS['training-ground'].zone, 'upper-se')
+  assert.ok(ACTIVE_BUILDING_PADS['training-ground'].localPos[0] > 0)
+  assert.equal(ACTIVE_BUILDING_PADS.armory.zone, 'lower-nw')
+  assert.equal(ACTIVE_BUILDING_PADS.tavern.zone, 'lower-nw')
+  assert.equal(ACTIVE_BUILDING_PADS.market.zone, 'lower-se')
+  assert.equal(ACTIVE_BUILDING_PADS.barracks.zone, 'lower-se')
+
+  // Verify zero footprint overlap and >= 2.8m center spacing across all pads + temporary WorkshopLandmark
+  const occupancyBoxes = [
+    ...CITADEL_BUILDING_PADS.map((p) => ({
+      id: p.slotId,
+      lx: p.localPos[0],
+      lz: p.localPos[2],
+      halfW: p.footprint[0] * 0.5,
+      halfD: p.footprint[1] * 0.5,
+    })),
+    {
+      id: 'workshop-landmark',
+      lx: WORKSHOP_LANDMARK_LOCAL_POS[0],
+      lz: WORKSHOP_LANDMARK_LOCAL_POS[2],
+      halfW: 1.85 * 0.5,
+      halfD: 1.45 * 0.5,
+    },
+  ]
+
+  for (let i = 0; i < occupancyBoxes.length; i++) {
+    for (let j = i + 1; j < occupancyBoxes.length; j++) {
+      const a = occupancyBoxes[i]
+      const b = occupancyBoxes[j]
+      const centerDist = Math.hypot(a.lx - b.lx, a.lz - b.lz)
+      assert.ok(
+        centerDist >= 2.8,
+        `Pads ${a.id} and ${b.id} are too close (${centerDist.toFixed(2)} < 2.8)`,
+      )
+      const overlapsX = Math.abs(a.lx - b.lx) < a.halfW + b.halfW + 0.5
+      const overlapsZ = Math.abs(a.lz - b.lz) < a.halfD + b.halfD + 0.5
+      assert.equal(
+        overlapsX && overlapsZ,
+        false,
+        `Pads ${a.id} and ${b.id} footprints overlap or lack 0.5m walkway buffer`,
+      )
+    }
+  }
+
+  // Derived ambience/landmark anchors stay finite and synced
+  assert.deepEqual(
+    WORKSHOP_LANDMARK_POS,
+    citadelLocalToWorld(
+      WORKSHOP_LANDMARK_LOCAL_POS[0],
+      WORKSHOP_LANDMARK_LOCAL_POS[1],
+      WORKSHOP_LANDMARK_LOCAL_POS[2],
+    ),
+  )
+  assert.equal(WORKSHOP_SMOKESTACK_WORLD_POSITIONS.length, 2)
+  assert.equal(CITADEL_GUARD_ROUTES.length, 4)
+  assert.equal(CITADEL_LANTERN_POSITIONS.length, 6)
+  for (const pos of [...WORKSHOP_SMOKESTACK_WORLD_POSITIONS, ...CITADEL_LANTERN_POSITIONS]) {
+    assert.ok(pos.every(Number.isFinite))
+  }
+
+  // Focus camera offset remains finite on SW side looking NE
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET.every(Number.isFinite))
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[0] < 0)
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[1] > 0)
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[2] > 0)
+
+  // Zone <-> surfaceKind consistency and reserved pad null buildingId
+  for (const pad of CITADEL_BUILDING_PADS) {
+    const expectedSurface = pad.zone.startsWith('upper-') ? 'marble' : 'turf'
+    assert.equal(pad.surfaceKind, expectedSurface, `Pad ${pad.slotId} surfaceKind mismatch`)
+    if (pad.status === 'reserved') {
+      assert.equal(pad.buildingId, null)
+    }
+  }
+})
+
+test('TREE_PLACEMENTS stay finite and clear of all 12 Citadel building pads, and SEASON_PALETTES cover all 4 seasons', () => {
+  assert.ok(TREE_PLACEMENTS.length >= 12)
+  for (const tree of TREE_PLACEMENTS) {
+    assert.ok(tree.pos.every(Number.isFinite))
+    assert.ok(tree.scale > 0)
+    assert.ok(['primary', 'secondary', 'blossom'].includes(tree.variant))
+
+    for (const pad of CITADEL_BUILDING_PADS) {
+      const dist = Math.hypot(tree.pos[0] - pad.worldPos[0], tree.pos[2] - pad.worldPos[2])
+      const minClearance = Math.max(pad.footprint[0], pad.footprint[1]) * 0.5 + 0.45
+      assert.ok(
+        dist >= minClearance,
+        `Tree at (${tree.pos[0].toFixed(2)}, ${tree.pos[2].toFixed(2)}) encroaches on pad ${pad.slotId} (${dist.toFixed(2)} < ${minClearance.toFixed(2)})`,
+      )
+    }
+  }
+
+  assert.deepEqual(Object.keys(SEASON_PALETTES).sort(), [...SEASON_ORDER].sort())
+  for (const season of SEASON_ORDER) {
+    const p = SEASON_PALETTES[season]
+    assert.ok(p.sky.startsWith('#') && p.fog.startsWith('#'))
+    assert.ok(p.grass.startsWith('#') && p.water.startsWith('#'))
+    assert.ok(p.marble.startsWith('#') && p.stoneWall.startsWith('#'))
+    assert.ok(p.sunIntensity > 0 && p.hemiIntensity > 0)
+  }
 })

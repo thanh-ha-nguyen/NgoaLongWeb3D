@@ -11,6 +11,7 @@ export interface ProceduralTextureSet {
   timberPlank: CanvasTexture
   waterRipple: CanvasTexture
   meadowNoise: CanvasTexture
+  dragonRelief: CanvasTexture
 }
 
 const cachedTexturesByQuality = new Map<GraphicsQuality, ProceduralTextureSet>()
@@ -306,6 +307,72 @@ export function getProceduralTextures(
     6,
   )
 
+  const dragonRelief = makeCanvasTexture(
+    size,
+    size,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#4f4a43'
+      ctx.fillRect(0, 0, w, h)
+
+      // Outer carved recess frame
+      const border = Math.round(10 * scale)
+      ctx.strokeStyle = '#756d61'
+      ctx.lineWidth = Math.max(2, Math.round(4 * scale))
+      ctx.strokeRect(border, border, w - border * 2, h - border * 2)
+
+      ctx.strokeStyle = '#36322d'
+      ctx.lineWidth = Math.max(1, Math.round(2 * scale))
+      ctx.strokeRect(border * 1.6, border * 1.6, w - border * 3.2, h - border * 3.2)
+
+      // Auspicious swirling clouds
+      ctx.strokeStyle = isHigh ? '#8d8373' : '#7f7667'
+      ctx.lineWidth = Math.max(2, Math.round(4 * scale))
+      ctx.lineCap = 'round'
+      for (const [cx, cy, r] of [
+        [w * 0.24, h * 0.3, w * 0.08],
+        [w * 0.76, h * 0.7, w * 0.08],
+        [w * 0.26, h * 0.72, w * 0.06],
+        [w * 0.74, h * 0.28, w * 0.06],
+      ]) {
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0.2, Math.PI * 1.65)
+        ctx.stroke()
+      }
+
+      // Coiled imperial dragon spine + highlight ridge
+      ctx.strokeStyle = '#312c27'
+      ctx.lineWidth = Math.max(4, Math.round(11 * scale))
+      ctx.beginPath()
+      ctx.moveTo(w * 0.2, h * 0.65)
+      ctx.bezierCurveTo(w * 0.32, h * 0.25, w * 0.5, h * 0.8, w * 0.64, h * 0.32)
+      ctx.quadraticCurveTo(w * 0.74, h * 0.2, w * 0.82, h * 0.36)
+      ctx.stroke()
+
+      ctx.strokeStyle = isHigh ? '#b5a484' : '#9c8d71'
+      ctx.lineWidth = Math.max(2, Math.round(6 * scale))
+      ctx.beginPath()
+      ctx.moveTo(w * 0.2, h * 0.64)
+      ctx.bezierCurveTo(w * 0.32, h * 0.24, w * 0.5, h * 0.79, w * 0.64, h * 0.31)
+      ctx.quadraticCurveTo(w * 0.74, h * 0.19, w * 0.82, h * 0.35)
+      ctx.stroke()
+
+      // Imperial pearl & dragon crest
+      ctx.fillStyle = '#c8af74'
+      ctx.beginPath()
+      ctx.arc(w * 0.5, h * 0.48, Math.max(3, 7 * scale), 0, Math.PI * 2)
+      ctx.fill()
+
+      if (isHigh) {
+        ctx.fillStyle = '#dfd0a8'
+        ctx.beginPath()
+        ctx.arc(w * 0.82, h * 0.35, 5, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    },
+    1,
+    1,
+  )
+
   const textureSet: ProceduralTextureSet = {
     cobaltRoof,
     ochreRoof,
@@ -314,6 +381,7 @@ export function getProceduralTextures(
     timberPlank,
     waterRipple,
     meadowNoise,
+    dragonRelief,
   }
   cachedTexturesByQuality.set(quality, textureSet)
   return textureSet

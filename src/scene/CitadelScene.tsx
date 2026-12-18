@@ -24,6 +24,9 @@ import {
 } from './CitadelBuildings.tsx'
 import {
   BUILDING_POSITIONS,
+  CITADEL_AXIS_ROTATION_Y,
+  CITADEL_BUILDING_PADS,
+  CITADEL_FOCUS_CAMERA_OFFSET,
   DEFAULT_CITADEL_CAMERA,
   DEFAULT_CITADEL_TARGET,
   SEASON_PALETTES,
@@ -173,6 +176,58 @@ function AnimatedWaterfall({
   )
 }
 
+function MarbleBalustradeRun({
+  x0,
+  z0,
+  x1,
+  z1,
+  y,
+  marbleColor,
+  showPosts,
+  castShadowsOnProps,
+}: {
+  x0: number
+  z0: number
+  x1: number
+  z1: number
+  y: number
+  marbleColor: string
+  showPosts: boolean
+  castShadowsOnProps: boolean
+}) {
+  const dx = x1 - x0
+  const dz = z1 - z0
+  const length = Math.hypot(dx, dz)
+  const cx = (x0 + x1) * 0.5
+  const cz = (z0 + z1) * 0.5
+  const angleY = Math.atan2(dx, dz)
+  const postCount = Math.max(2, Math.round(length / 1.1) + 1)
+
+  return (
+    <group position={[cx, y, cz]} rotation={[0, angleY, 0]}>
+      {/* Clean coping rail across all tiers; full posts + raised rail on High & Medium */}
+      <mesh castShadow={castShadowsOnProps} position={[0, showPosts ? 0.24 : 0.07, 0]}>
+        <boxGeometry args={[0.14, showPosts ? 0.07 : 0.14, length]} />
+        <meshStandardMaterial color={marbleColor} roughness={0.78} />
+      </mesh>
+      {showPosts &&
+        Array.from({ length: postCount }).map((_, idx) => {
+          const t = postCount === 1 ? 0 : idx / (postCount - 1) - 0.5
+          return (
+            <mesh
+              key={idx}
+              castShadow={castShadowsOnProps}
+              position={[0, 0.12, t * (length - 0.14)]}
+            >
+              <boxGeometry args={[0.14, 0.24, 0.14]} />
+              <meshStandardMaterial color="#d8d1c4" roughness={0.82} />
+            </mesh>
+          )
+        })}
+    </group>
+  )
+}
+
 export function CitadelScene({
   season,
   graphics,
@@ -240,7 +295,11 @@ export function CitadelScene({
       if (glideStateRef.current === 'to-building' && focusBuilding) {
         const bp = BUILDING_POSITIONS[focusBuilding]
         desiredTarget.set(bp[0], bp[1] + 1.0, bp[2])
-        desiredCam.set(bp[0] - 5.6, bp[1] + 4.9, bp[2] + 6.4)
+        desiredCam.set(
+          bp[0] + CITADEL_FOCUS_CAMERA_OFFSET[0],
+          bp[1] + CITADEL_FOCUS_CAMERA_OFFSET[1],
+          bp[2] + CITADEL_FOCUS_CAMERA_OFFSET[2],
+        )
       } else {
         desiredTarget.set(...DEFAULT_CITADEL_TARGET)
         desiredCam.set(...DEFAULT_CITADEL_CAMERA)
@@ -269,15 +328,19 @@ export function CitadelScene({
   const getUpgradeSeq = (id: BuildingId): number =>
     upgradePulse && upgradePulse.buildingId === id ? upgradePulse.seq : 0
 
+  const turfPads = CITADEL_BUILDING_PADS.filter((pad) => pad.surfaceKind === 'turf')
+  const marblePads = CITADEL_BUILDING_PADS.filter((pad) => pad.surfaceKind === 'marble')
+  const reliefPanelX = [-8.8, -6.2, -3.9, 3.9, 5.4, 9.6]
+
   return (
     <>
       <color attach="background" args={[palette.sky]} />
-      <fog attach="fog" args={[palette.fog, 26, 58]} />
+      <fog attach="fog" args={[palette.fog, 28, 62]} />
 
       {/* Atmospheric Seasonal Sky Dome */}
       {skyTexture && (
         <mesh>
-          <sphereGeometry args={[56, skyWidthSegments, skyHeightSegments]} />
+          <sphereGeometry args={[58, skyWidthSegments, skyHeightSegments]} />
           <meshBasicMaterial map={skyTexture} side={BackSide} depthWrite={false} fog={false} />
         </mesh>
       )}
@@ -286,184 +349,493 @@ export function CitadelScene({
       <directionalLight
         key={`sun-${graphics}`}
         castShadow
-        position={[14, 20, 12]}
+        position={[14, 22, 12]}
         intensity={palette.sunIntensity}
         color={palette.sunColor}
         shadow-mapSize={[preset.shadowMapSize, preset.shadowMapSize]}
         shadow-camera-near={1}
-        shadow-camera-far={55}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
+        shadow-camera-far={60}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
         shadow-bias={-0.0005}
       />
       <directionalLight position={[-12, 9, -10]} intensity={0.45} color="#a4c3de" />
 
-      {/* Base Earth Slab */}
-      <mesh receiveShadow position={[0, -0.42, 0]}>
-        <boxGeometry args={[20, 0.84, 20]} />
-        <meshStandardMaterial color="#4b4236" roughness={0.95} />
-      </mesh>
+      {/* Canonical SW -> NE Axial Citadel Grounds, Moats, Courtyards & Upper Imperial Terrace */}
+      <group rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
+        {/* Base Earth Slab */}
+        <mesh receiveShadow position={[0, -0.44, 1.5]}>
+          <boxGeometry args={[32, 0.88, 32]} />
+          <meshStandardMaterial color="#4b4236" roughness={0.95} />
+        </mesh>
 
-      {/* Main Grassy Ground */}
-      <mesh receiveShadow position={[0, 0.1, 0]}>
-        <boxGeometry args={[17.4, 0.2, 17.4]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.grass}
-          map={textures?.meadowNoise}
-          roughness={0.95}
-        />
-      </mesh>
-
-      {/* Outer Moat Water Strip (SW Perimeter) */}
-      <mesh receiveShadow position={[-8.85, 0.08, 0]}>
-        <boxGeometry args={[1.65, 0.12, 18.8]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.water}
-          map={textures?.waterRipple}
-          roughness={0.28}
-          metalness={0.08}
-        />
-      </mesh>
-      <mesh receiveShadow position={[0, 0.08, 8.85]}>
-        <boxGeometry args={[18.8, 0.12, 1.65]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.water}
-          map={textures?.waterRipple}
-          roughness={0.28}
-          metalness={0.08}
-        />
-      </mesh>
-
-      {/* Diagonal / Central Turquoise Canal */}
-      <mesh receiveShadow position={[-2.6, 0.14, 0.55]}>
-        <boxGeometry args={[10.4, 0.14, 2.35]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.water}
-          map={textures?.waterRipple}
-          roughness={0.25}
-          metalness={0.1}
-        />
-      </mesh>
-
-      {/* Paved Stone Courtyard Paths */}
-      <mesh receiveShadow position={[-4.8, 0.21, 1.2]}>
-        <boxGeometry args={[4.4, 0.04, 1.35]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.stoneBase}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
-      <mesh receiveShadow position={[1.4, 0.21, 2.7]}>
-        <boxGeometry args={[3.4, 0.04, 1.4]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.stoneBase}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
-
-      {/* Stepped Rice Paddies (Far-West Agricultural Bank) */}
-      {[0, 1, 2, 3].map((step) => (
-        <mesh key={step} receiveShadow position={[-5.75, 0.22 + step * 0.04, -3.55 - step * 0.72]}>
-          <boxGeometry args={[2.2 - step * 0.12, 0.06, 0.6]} />
+        {/* Main Grassy Ground */}
+        <mesh receiveShadow position={[0, 0.1, 1.5]}>
+          <boxGeometry args={[29.5, 0.2, 29.5]} />
           <meshStandardMaterial
-            color={step % 2 === 0 ? palette.paddy : palette.grassAlt}
-            roughness={0.92}
+            key={texKey}
+            color={palette.grass}
+            map={textures?.meadowNoise}
+            roughness={0.95}
           />
         </mesh>
-      ))}
 
-      {/* Upper North Stone Terrace (Main Keep + Strategy Hall + Workshop) */}
-      <mesh receiveShadow castShadow position={[1.4, 0.85, -4.45]}>
-        <boxGeometry args={[13.8, 1.4, 4.9]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.stoneWall}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
-      <mesh receiveShadow position={[1.4, 1.56, -4.45]}>
-        <boxGeometry args={[13.6, 0.08, 4.75]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.stoneBase}
-          map={textures?.stoneMasonry}
-          roughness={0.84}
-        />
-      </mesh>
+        {/* Outer Moat Water Strip (SW Exterior) */}
+        <mesh receiveShadow position={[0, 0.13, 12.9]}>
+          <boxGeometry args={[28.4, 0.16, 1.45]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.water}
+            map={textures?.waterRipple}
+            roughness={0.28}
+            metalness={0.08}
+          />
+        </mesh>
+        {lod.showBuildingTrims &&
+          [12.15, 13.65].map((mz) => (
+            <mesh key={mz} receiveShadow position={[0, 0.21, mz]}>
+              <boxGeometry args={[28.4, 0.06, 0.15]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.88} />
+            </mesh>
+          ))}
 
-      {/* Golden Circular Medallions along Upper Retaining Wall */}
-      {lod.showBuildingTrims &&
-        [-3.4, -0.1, 2.4, 5.4].map((mx) => (
-          <mesh key={mx} position={[mx, 0.92, -1.97]}>
-            <cylinderGeometry
-              args={[0.26, 0.26, 0.06, Math.round(lod.cylinderSegments * (4 / 3))]}
+        {/* Outer Moat Stone Bridge Crossing on Approach Road */}
+        <group position={[0, 0.22, 12.9]}>
+          <mesh castShadow receiveShadow position={[0, 0, 0]}>
+            <boxGeometry args={[2.6, 0.2, 2.05]} />
+            <meshStandardMaterial
+              key={texKey}
+              color={palette.stoneBase}
+              map={textures?.stoneMasonry}
+              roughness={0.86}
             />
-            <meshStandardMaterial color="#d8ab4c" metalness={0.55} roughness={0.35} />
+          </mesh>
+          {lod.showBuildingTrims &&
+            [-1.2, 1.2].map((rx) => (
+              <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.14, 0]}>
+                <boxGeometry args={[0.14, 0.14, 2.0]} />
+                <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
+              </mesh>
+            ))}
+        </group>
+
+        {/* Inner Moat Water Strip Directly Outside SW Curtain Wall */}
+        <mesh receiveShadow position={[0, 0.14, 10.35]}>
+          <boxGeometry args={[25.2, 0.16, 1.15]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.water}
+            map={textures?.waterRipple}
+            roughness={0.28}
+            metalness={0.08}
+          />
+        </mesh>
+        {lod.showBuildingTrims &&
+          [9.75, 10.95].map((mz) => (
+            <mesh key={mz} receiveShadow position={[0, 0.21, mz]}>
+              <boxGeometry args={[25.2, 0.06, 0.14]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.88} />
+            </mesh>
+          ))}
+
+        {/* Inner Moat Stone Bridge Crossings (Main Centered Gate Bridge + Twin Flank Crossings) */}
+        <group position={[0, 0.22, 10.35]}>
+          <mesh castShadow receiveShadow position={[0, 0, 0]}>
+            <boxGeometry args={[2.5, 0.2, 1.75]} />
+            <meshStandardMaterial
+              key={texKey}
+              color={palette.stoneBase}
+              map={textures?.stoneMasonry}
+              roughness={0.86}
+            />
+          </mesh>
+          {lod.showBuildingTrims &&
+            [-1.16, 1.16].map((rx) => (
+              <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.14, 0]}>
+                <boxGeometry args={[0.14, 0.14, 1.7]} />
+                <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
+              </mesh>
+            ))}
+        </group>
+        {[-5.8, 5.8].map((bx) => (
+          <group key={bx} position={[bx, 0.22, 10.35]}>
+            <mesh castShadow receiveShadow position={[0, 0, 0]}>
+              <boxGeometry args={[1.35, 0.18, 1.7]} />
+              <meshStandardMaterial
+                key={texKey}
+                color={palette.stoneBase}
+                map={textures?.stoneMasonry}
+                roughness={0.86}
+              />
+            </mesh>
+            {lod.showBuildingTrims &&
+              [-0.6, 0.6].map((rx) => (
+                <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.12, 0]}>
+                  <boxGeometry args={[0.1, 0.12, 1.65]} />
+                  <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
+                </mesh>
+              ))}
+          </group>
+        ))}
+
+        {/* Paved SW -> NE Approach Road Segments & Centered Gate Plaza */}
+        {[
+          { z: 14.8, w: 2.35, d: 2.2 },
+          { z: 11.6, w: 2.35, d: 1.4 },
+          { z: 9.25, w: 2.4, d: 1.25 },
+        ].map((seg, idx) => (
+          <mesh key={idx} receiveShadow position={[0, 0.21, seg.z]}>
+            <boxGeometry args={[seg.w, 0.05, seg.d]} />
+            <meshStandardMaterial
+              key={texKey}
+              color={palette.stoneBase}
+              map={textures?.stoneMasonry}
+              roughness={0.88}
+            />
+          </mesh>
+        ))}
+        <mesh receiveShadow position={[0, 0.21, 7.0]}>
+          <boxGeometry args={[5.0, 0.06, 3.3]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneBase}
+            map={textures?.stoneMasonry}
+            roughness={0.86}
+          />
+        </mesh>
+
+        {/* Transverse Lotus Canal Basin & Central Axial Canal */}
+        <mesh receiveShadow position={[-2.0, 0.14, -1.4]}>
+          <boxGeometry args={[16.4, 0.16, 2.3]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.water}
+            map={textures?.waterRipple}
+            roughness={0.25}
+            metalness={0.1}
+          />
+        </mesh>
+        <mesh receiveShadow position={[0, 0.14, 2.55]}>
+          <boxGeometry args={[4.8, 0.16, 5.7]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.water}
+            map={textures?.waterRipple}
+            roughness={0.25}
+            metalness={0.1}
+          />
+        </mesh>
+        {lod.showBuildingTrims && (
+          <>
+            {[-2.45, 2.45].map((cx) => (
+              <mesh key={cx} receiveShadow position={[cx, 0.22, 2.55]}>
+                <boxGeometry args={[0.16, 0.06, 5.65]} />
+                <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+              </mesh>
+            ))}
+            <mesh receiveShadow position={[-6.4, 0.22, -0.22]}>
+              <boxGeometry args={[7.8, 0.06, 0.16]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+            </mesh>
+            <mesh receiveShadow position={[4.3, 0.22, -0.22]}>
+              <boxGeometry args={[3.7, 0.06, 0.16]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+            </mesh>
+          </>
+        )}
+
+        {/* Paved Lower NW & Lower SE Courtyard Walkways */}
+        <mesh receiveShadow position={[-6.6, 0.21, 4.2]}>
+          <boxGeometry args={[8.0, 0.04, 7.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneBase}
+            map={textures?.stoneMasonry}
+            roughness={0.88}
+          />
+        </mesh>
+        <mesh receiveShadow position={[6.6, 0.21, 4.2]}>
+          <boxGeometry args={[8.0, 0.04, 7.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneBase}
+            map={textures?.stoneMasonry}
+            roughness={0.88}
+          />
+        </mesh>
+        {/* SE Staircase Landing Courtyard Apron */}
+        <mesh receiveShadow position={[7.6, 0.21, 0.1]}>
+          <boxGeometry args={[3.6, 0.04, 1.5]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneBase}
+            map={textures?.stoneMasonry}
+            roughness={0.88}
+          />
+        </mesh>
+
+        {/* Inlaid Courtyard Building Pads (Recessed Turf Plots Framed by Stone Borders) */}
+        {turfPads.map((pad) => (
+          <group key={pad.slotId} position={[pad.localPos[0], 0.225, pad.localPos[2]]}>
+            <mesh receiveShadow position={[0, 0, 0]}>
+              <boxGeometry args={[pad.footprint[0] + 0.42, 0.03, pad.footprint[1] + 0.42]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+            </mesh>
+            <mesh receiveShadow position={[0, 0.012, 0]}>
+              <boxGeometry args={[pad.footprint[0] + 0.16, 0.025, pad.footprint[1] + 0.16]} />
+              <meshStandardMaterial
+                key={texKey}
+                color={pad.status === 'reserved' ? palette.grassAlt : palette.grass}
+                map={textures?.meadowNoise}
+                roughness={0.94}
+              />
+            </mesh>
+            {pad.status === 'reserved' && lod.showBuildingTrims && (
+              <>
+                {[
+                  [-pad.footprint[0] * 0.42, -pad.footprint[1] * 0.42],
+                  [pad.footprint[0] * 0.42, -pad.footprint[1] * 0.42],
+                  [-pad.footprint[0] * 0.42, pad.footprint[1] * 0.42],
+                  [pad.footprint[0] * 0.42, pad.footprint[1] * 0.42],
+                ].map(([mx, mz], idx) => (
+                  <mesh key={idx} receiveShadow position={[mx, 0.03, mz]}>
+                    <boxGeometry args={[0.22, 0.025, 0.22]} />
+                    <meshStandardMaterial color={palette.marble} roughness={0.82} />
+                  </mesh>
+                ))}
+              </>
+            )}
+          </group>
+        ))}
+
+        {/* Unified Multi-Winged White-Marble Upper Imperial Terrace */}
+        <mesh receiveShadow castShadow position={[0, 0.78, -6.1]}>
+          <boxGeometry args={[21.4, 1.16, 6.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneWall}
+            map={textures?.stoneMasonry}
+            roughness={0.86}
+          />
+        </mesh>
+        <mesh receiveShadow position={[0, 1.38, -6.1]}>
+          <boxGeometry args={[21.2, 0.06, 6.05]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.marble}
+            map={textures?.stoneMasonry}
+            roughness={0.82}
+          />
+        </mesh>
+
+        {/* Elevated Center Imperial Dais (Thành Chính Summit Plateau) */}
+        <mesh receiveShadow castShadow position={[0, 1.48, -6.6]}>
+          <boxGeometry args={[5.4, 0.16, 5.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.marble}
+            map={textures?.stoneMasonry}
+            roughness={0.82}
+          />
+        </mesh>
+        {[-2.82, 2.82].map((sx) => (
+          <mesh key={sx} receiveShadow position={[sx, 1.44, -6.5]}>
+            <boxGeometry args={[0.24, 0.08, 4.6]} />
+            <meshStandardMaterial color="#dad2c3" roughness={0.84} />
           </mesh>
         ))}
 
-      {/* SE Elevated Military Terrace (Training Ground) */}
-      <mesh receiveShadow castShadow position={[4.7, 0.5, 1.4]}>
-        <boxGeometry args={[4.4, 0.7, 3.6]} />
-        <meshStandardMaterial
-          key={texKey}
-          color={palette.stoneWall}
-          map={textures?.stoneMasonry}
-          roughness={0.88}
-        />
-      </mesh>
-      <mesh receiveShadow position={[4.7, 0.86, 1.4]}>
-        <boxGeometry args={[4.2, 0.06, 3.45]} />
-        <meshStandardMaterial color={palette.stoneBase} roughness={0.85} />
-      </mesh>
+        {/* Upper Terrace Inlaid Marble Pad Borders (Active + Reserved Slots) */}
+        {marblePads.map((pad) => (
+          <group
+            key={pad.slotId}
+            position={[pad.localPos[0], pad.localPos[1] + 0.006, pad.localPos[2]]}
+          >
+            <mesh receiveShadow position={[0, 0, 0]}>
+              <boxGeometry args={[pad.footprint[0] + 0.36, 0.02, pad.footprint[1] + 0.36]} />
+              <meshStandardMaterial color="#cfc6b5" roughness={0.84} />
+            </mesh>
+            <mesh receiveShadow position={[0, 0.008, 0]}>
+              <boxGeometry args={[pad.footprint[0] + 0.12, 0.018, pad.footprint[1] + 0.12]} />
+              <meshStandardMaterial color={palette.marble} roughness={0.8} />
+            </mesh>
+          </group>
+        ))}
 
-      {/* Twin Waterfalls Cascading from Upper Terrace into Canal */}
-      <AnimatedWaterfall
-        position={[-1.65, 0.16, -1.85]}
-        waterColor={palette.water}
-        foamColor={palette.waterfallFoam}
-        waterMap={textures?.waterRipple}
-        textureSize={lod.textureSize}
-        ringSegments={lod.ringSegments}
-        showMist={lod.showBuildingFineProps}
-      />
-      <AnimatedWaterfall
-        position={[2.55, 0.16, -1.85]}
-        waterColor={palette.water}
-        foamColor={palette.waterfallFoam}
-        waterMap={textures?.waterRipple}
-        textureSize={lod.textureSize}
-        ringSegments={lod.ringSegments}
-        showMist={lod.showBuildingFineProps}
-      />
-
-      {/* Northern Mountain Cliff Backdrop */}
-      {[
-        [-5.8, 2.2, -7.8, 3.2, 3.4],
-        [-1.8, 2.5, -8.1, 3.8, 3.9],
-        [2.6, 2.7, -8.0, 4.1, 4.2],
-        [6.8, 2.4, -7.5, 3.5, 3.6],
-        [8.4, 1.9, -4.2, 2.8, 2.8],
-      ].map(([cx, cy, cz, radius, height], idx) => (
-        <mesh key={idx} castShadow receiveShadow position={[cx, cy, cz]}>
-          <coneGeometry args={[radius, height, 6]} />
+        {/* Sunken Forecourt Landing Supporting MainHallBuilding Red-Carpeted Stairs */}
+        <mesh receiveShadow castShadow position={[0, 0.48, -2.9]}>
+          <boxGeometry args={[4.4, 0.58, 2.2]} />
           <meshStandardMaterial
-            color={season === 'winter' ? '#8c99a6' : '#576258'}
-            roughness={0.94}
+            key={texKey}
+            color={palette.stoneWall}
+            map={textures?.stoneMasonry}
+            roughness={0.86}
           />
         </mesh>
-      ))}
+        <mesh receiveShadow position={[0, 0.78, -2.9]}>
+          <boxGeometry args={[4.25, 0.04, 2.08]} />
+          <meshStandardMaterial color={palette.marble} roughness={0.82} />
+        </mesh>
+        {[0, 1, 2].map((step) => (
+          <mesh
+            key={step}
+            receiveShadow
+            castShadow
+            position={[0, 0.65 - step * 0.16, -1.65 + step * 0.34]}
+          >
+            <boxGeometry args={[2.1, 0.16, 0.36]} />
+            <meshStandardMaterial color={palette.marble} roughness={0.84} />
+          </mesh>
+        ))}
+
+        {/* Carved White-Marble Balustrades along Upper Imperial Terrace */}
+        <MarbleBalustradeRun
+          x0={-10.55}
+          z0={-3.08}
+          x1={-2.85}
+          z1={-3.08}
+          y={1.41}
+          marbleColor={palette.marble}
+          showPosts={lod.showBuildingTrims}
+          castShadowsOnProps={lod.castShadowsOnProps}
+        />
+        <MarbleBalustradeRun
+          x0={2.85}
+          z0={-3.08}
+          x1={6.35}
+          z1={-3.08}
+          y={1.41}
+          marbleColor={palette.marble}
+          showPosts={lod.showBuildingTrims}
+          castShadowsOnProps={lod.castShadowsOnProps}
+        />
+        <MarbleBalustradeRun
+          x0={8.45}
+          z0={-3.08}
+          x1={10.55}
+          z1={-3.08}
+          y={1.41}
+          marbleColor={palette.marble}
+          showPosts={lod.showBuildingTrims}
+          castShadowsOnProps={lod.castShadowsOnProps}
+        />
+        <MarbleBalustradeRun
+          x0={-10.55}
+          z0={-9.05}
+          x1={-10.55}
+          z1={-3.08}
+          y={1.41}
+          marbleColor={palette.marble}
+          showPosts={lod.showBuildingTrims}
+          castShadowsOnProps={lod.castShadowsOnProps}
+        />
+        <MarbleBalustradeRun
+          x0={10.55}
+          z0={-9.05}
+          x1={10.55}
+          z1={-3.08}
+          y={1.41}
+          marbleColor={palette.marble}
+          showPosts={lod.showBuildingTrims}
+          castShadowsOnProps={lod.castShadowsOnProps}
+        />
+
+        {/* Procedural Dragon & Cloud Bas-Relief Wall Panels along Upper Retaining Wall (High only) */}
+        {lod.showBuildingFineProps &&
+          reliefPanelX.map((rx) => (
+            <group key={rx} position={[rx, 0.82, -2.98]}>
+              <mesh castShadow={lod.castShadowsOnProps} position={[0, 0, 0]}>
+                <boxGeometry args={[1.65, 0.78, 0.08]} />
+                <meshStandardMaterial color="#8f8677" roughness={0.85} />
+              </mesh>
+              <mesh position={[0, 0, 0.045]}>
+                <planeGeometry args={[1.48, 0.64]} />
+                <meshStandardMaterial
+                  key={textures ? `relief-${lod.textureSize}` : 'relief-flat'}
+                  color="#d9ceb8"
+                  map={textures?.dragonRelief}
+                  roughness={0.72}
+                />
+              </mesh>
+            </group>
+          ))}
+
+        {/* Grand SE Stone Side Staircase Descending from Upper SE Wing to Lower SE Courtyard */}
+        <group position={[7.4, 0, -1.7]}>
+          {Array.from({ length: 8 }).map((_, idx) => {
+            const treadHeight = 1.24 - idx * 0.14
+            const treadZ = -1.22 + idx * 0.35
+            return (
+              <mesh
+                key={idx}
+                receiveShadow
+                castShadow
+                position={[0, 0.2 + treadHeight * 0.5, treadZ]}
+              >
+                <boxGeometry args={[2.0, treadHeight, 0.36]} />
+                <meshStandardMaterial
+                  key={texKey}
+                  color={palette.marble}
+                  map={textures?.stoneMasonry}
+                  roughness={0.84}
+                />
+              </mesh>
+            )
+          })}
+          {lod.showBuildingTrims &&
+            [-1.06, 1.06].map((sx) => (
+              <mesh
+                key={sx}
+                castShadow={lod.castShadowsOnProps}
+                receiveShadow
+                position={[sx, 0.92, 0]}
+                rotation={[0.38, 0, 0]}
+              >
+                <boxGeometry args={[0.16, 0.36, 3.05]} />
+                <meshStandardMaterial color="#d8d0c2" roughness={0.84} />
+              </mesh>
+            ))}
+        </group>
+
+        {/* Twin Waterfalls Cascading from Upper Terrace into Transverse Lotus Canal */}
+        <AnimatedWaterfall
+          position={[-2.1, 0.08, -2.98]}
+          waterColor={palette.water}
+          foamColor={palette.waterfallFoam}
+          waterMap={textures?.waterRipple}
+          textureSize={lod.textureSize}
+          ringSegments={lod.ringSegments}
+          showMist={lod.showBuildingFineProps}
+        />
+        <AnimatedWaterfall
+          position={[2.1, 0.08, -2.98]}
+          waterColor={palette.water}
+          foamColor={palette.waterfallFoam}
+          waterMap={textures?.waterRipple}
+          textureSize={lod.textureSize}
+          ringSegments={lod.ringSegments}
+          showMist={lod.showBuildingFineProps}
+        />
+
+        {/* Northern Mountain Cliff Backdrop Behind Upper Imperial Terrace */}
+        {[
+          [-8.8, 2.3, -10.8, 3.4, 3.8],
+          [-4.4, 2.7, -11.3, 3.9, 4.3],
+          [0.2, 3.0, -11.5, 4.3, 4.8],
+          [4.8, 2.6, -11.2, 3.8, 4.1],
+          [9.2, 2.2, -10.5, 3.3, 3.6],
+        ].map(([cx, cy, cz, radius, height], idx) => (
+          <mesh key={idx} castShadow receiveShadow position={[cx, cy, cz]}>
+            <coneGeometry args={[radius, height, 6]} />
+            <meshStandardMaterial
+              color={season === 'winter' ? '#8c99a6' : '#576258'}
+              roughness={0.94}
+            />
+          </mesh>
+        ))}
+      </group>
 
       {/* Seasonal Trees */}
       {TREE_PLACEMENTS.map((tree, idx) => {
@@ -587,8 +959,8 @@ export function CitadelScene({
         autoRotateSpeed={0.5}
         enableDamping
         dampingFactor={0.07}
-        minDistance={8}
-        maxDistance={28}
+        minDistance={7}
+        maxDistance={40}
         minPolarAngle={0.28}
         maxPolarAngle={Math.PI / 2.28}
         onStart={() => {
