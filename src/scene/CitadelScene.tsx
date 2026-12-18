@@ -30,6 +30,7 @@ import {
   QilinGatePlaza,
   SELakesidePavilion,
 } from './CitadelLandmarks.tsx'
+import { CitadelEnvironment } from './CitadelEnvironment.tsx'
 import {
   BUILDING_POSITIONS,
   CITADEL_AXIS_ROTATION_Y,
@@ -46,6 +47,9 @@ import {
   getProceduralTextures,
   getSeasonSkyTexture,
 } from './textures.ts'
+
+const CITADEL_TARGET_MIN = new Vector3(-11, 0.4, -11)
+const CITADEL_TARGET_MAX = new Vector3(11, 5.5, 11)
 
 interface CitadelSceneProps {
   season: Season
@@ -325,6 +329,13 @@ export function CitadelScene({
         glideStateRef.current = 'idle'
       }
     }
+
+    if (controlsRef.current) {
+      controlsRef.current.target.clamp(CITADEL_TARGET_MIN, CITADEL_TARGET_MAX)
+      if (camera.position.y < 1.2) {
+        camera.position.setY(1.2)
+      }
+    }
   })
 
   const canUpgradeBuilding = (id: BuildingId): boolean => {
@@ -343,12 +354,12 @@ export function CitadelScene({
   return (
     <>
       <color attach="background" args={[palette.sky]} />
-      <fog attach="fog" args={[palette.fog, 28, 62]} />
+      <fog attach="fog" args={[palette.fog, 36, 92]} />
 
       {/* Atmospheric Seasonal Sky Dome */}
       {skyTexture && (
         <mesh>
-          <sphereGeometry args={[58, skyWidthSegments, skyHeightSegments]} />
+          <sphereGeometry args={[125, skyWidthSegments, skyHeightSegments]} />
           <meshBasicMaterial map={skyTexture} side={BackSide} depthWrite={false} fog={false} />
         </mesh>
       )}
@@ -371,17 +382,14 @@ export function CitadelScene({
       />
       <directionalLight position={[-12, 9, -10]} intensity={0.45} color="#a4c3de" />
 
+      {/* Continuous Grounded World Environment (NW River, Fields, Forests, Cliffs, Waterfalls, Karst Horizon) */}
+      <CitadelEnvironment season={season} graphics={graphics} />
+
       {/* Canonical SW -> NE Axial Citadel Grounds, Moats, Courtyards & Upper Imperial Terrace */}
       <group rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
-        {/* Base Earth Slab */}
-        <mesh receiveShadow position={[0.5, -0.44, 1.5]}>
-          <boxGeometry args={[34, 0.88, 32]} />
-          <meshStandardMaterial color="#4b4236" roughness={0.95} />
-        </mesh>
-
-        {/* Main Grassy Ground */}
-        <mesh receiveShadow position={[0.5, 0.1, 1.5]}>
-          <boxGeometry args={[31.5, 0.2, 29.5]} />
+        {/* Main Citadel Inner Grassy Ground (flush at y = 0.20 with CitadelEnvironment outer skirts) */}
+        <mesh receiveShadow position={[0.725, 0.1, 1.5]}>
+          <boxGeometry args={[31.05, 0.2, 29.5]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.grass}
@@ -390,9 +398,9 @@ export function CitadelScene({
           />
         </mesh>
 
-        {/* Outer Moat Water Strip (SW Exterior) */}
-        <mesh receiveShadow position={[0.5, 0.13, 12.9]}>
-          <boxGeometry args={[30.4, 0.16, 1.45]} />
+        {/* Outer Moat Water Strip Connecting NW River to Eastern Stream */}
+        <mesh receiveShadow position={[-0.25, 0.13, 12.9]}>
+          <boxGeometry args={[29.4, 0.16, 1.45]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.water}
@@ -403,8 +411,8 @@ export function CitadelScene({
         </mesh>
         {lod.showBuildingTrims &&
           [12.15, 13.65].map((mz) => (
-            <mesh key={mz} receiveShadow position={[0.5, 0.21, mz]}>
-              <boxGeometry args={[30.4, 0.06, 0.15]} />
+            <mesh key={mz} receiveShadow position={[-0.75, 0.21, mz]}>
+              <boxGeometry args={[28.0, 0.06, 0.15]} />
               <meshStandardMaterial color={palette.stoneWall} roughness={0.88} />
             </mesh>
           ))}
@@ -430,8 +438,8 @@ export function CitadelScene({
         </group>
 
         {/* Inner Moat Water Strip Directly Outside SW Curtain Wall */}
-        <mesh receiveShadow position={[0.5, 0.14, 10.35]}>
-          <boxGeometry args={[27.2, 0.16, 1.15]} />
+        <mesh receiveShadow position={[-0.1, 0.14, 10.35]}>
+          <boxGeometry args={[25.8, 0.16, 1.15]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.water}
@@ -442,8 +450,8 @@ export function CitadelScene({
         </mesh>
         {lod.showBuildingTrims &&
           [9.75, 10.95].map((mz) => (
-            <mesh key={mz} receiveShadow position={[0.5, 0.21, mz]}>
-              <boxGeometry args={[27.2, 0.06, 0.14]} />
+            <mesh key={mz} receiveShadow position={[-0.1, 0.21, mz]}>
+              <boxGeometry args={[25.8, 0.06, 0.14]} />
               <meshStandardMaterial color={palette.stoneWall} roughness={0.88} />
             </mesh>
           ))}
@@ -867,23 +875,6 @@ export function CitadelScene({
           ringSegments={lod.ringSegments}
           showMist={lod.showBuildingFineProps}
         />
-
-        {/* Northern Mountain Cliff Backdrop Behind Upper Imperial Terrace */}
-        {[
-          [-8.8, 2.3, -10.8, 3.4, 3.8],
-          [-4.4, 2.7, -11.3, 3.9, 4.3],
-          [0.2, 3.0, -11.5, 4.3, 4.8],
-          [4.8, 2.6, -11.2, 3.8, 4.1],
-          [9.8, 2.2, -10.5, 3.4, 3.7],
-        ].map(([cx, cy, cz, radius, height], idx) => (
-          <mesh key={idx} castShadow receiveShadow position={[cx, cy, cz]}>
-            <coneGeometry args={[radius, height, 6]} />
-            <meshStandardMaterial
-              color={season === 'winter' ? '#8c99a6' : '#576258'}
-              roughness={0.94}
-            />
-          </mesh>
-        ))}
       </group>
 
       {/* Seasonal Trees */}
@@ -1043,9 +1034,9 @@ export function CitadelScene({
         enableDamping
         dampingFactor={0.07}
         minDistance={7}
-        maxDistance={40}
+        maxDistance={38}
         minPolarAngle={0.28}
-        maxPolarAngle={Math.PI / 2.28}
+        maxPolarAngle={Math.PI / 2.32}
         onStart={() => {
           glideStateRef.current = 'idle'
         }}

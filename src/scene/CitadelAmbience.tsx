@@ -96,11 +96,11 @@ function DriftingClouds() {
   const cloudsRef = useRef<Group>(null)
   const cloudConfigs = useMemo(
     () => [
-      { baseX: -12, y: 6.8, z: -13.0, speed: 0.36, scale: 1.2 },
-      { baseX: -4, y: 7.4, z: -14.2, speed: 0.28, scale: 1.45 },
-      { baseX: 5, y: 6.5, z: -12.6, speed: 0.32, scale: 1.15 },
-      { baseX: 11, y: 7.2, z: -15.0, speed: 0.25, scale: 1.35 },
-      { baseX: -8, y: 8.6, z: -15.8, speed: 0.3, scale: 1.1 },
+      { baseX: -14, y: 10.4, z: -23.0, speed: 0.36, scale: 1.45 },
+      { baseX: -5, y: 11.2, z: -25.2, speed: 0.28, scale: 1.75 },
+      { baseX: 6, y: 10.2, z: -22.4, speed: 0.32, scale: 1.4 },
+      { baseX: 13, y: 11.0, z: -26.0, speed: 0.25, scale: 1.65 },
+      { baseX: -9, y: 12.6, z: -27.5, speed: 0.3, scale: 1.35 },
     ],
     [],
   )

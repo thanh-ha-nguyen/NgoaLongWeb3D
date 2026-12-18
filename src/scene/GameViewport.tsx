@@ -98,7 +98,7 @@ export function GameViewport({
     <Canvas
       shadows
       dpr={graphicsPreset.dpr}
-      camera={{ position: DEFAULT_CITADEL_CAMERA, fov: 42, near: 0.1, far: 120 }}
+      camera={{ position: DEFAULT_CITADEL_CAMERA, fov: 42, near: 0.2, far: 240 }}
     >
       <Suspense fallback={null}>
         {activeBattle ? (
