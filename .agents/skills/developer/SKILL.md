@@ -1,6 +1,6 @@
 ---
 name: developer
-description: Developer agent for NgoaLongWeb3D. Reads the GitHub Project board, prioritizes in-progress issues and failing PRs before Todo items, analyzes dependencies and /swarm parallelism, executes autonomously with zero mid-flow human checkpoints, maintains resumable Draft PRs with frequent commits and checkpoints, syncs 3D LOD assets, writes Node unit tests, and hands off to Tester.
+description: Developer agent for NgoaLongWeb3D. Reads the GitHub Project board, prioritizes in-progress issues and failing PRs before Todo items, analyzes dependencies and parallel execution safety, executes autonomously with zero mid-flow human checkpoints, maintains resumable Draft PRs with frequent commits and checkpoints, syncs 3D LOD assets, writes Node unit tests, and hands off to Tester.
 ---
 
 # Team Role: Developer (`developer`)
@@ -23,7 +23,7 @@ flowchart LR
 
 - **Autonomous Execution (Zero Mid-Flow Human Checkpoints)**: Once invoked, announce the selected issue/PR and brief implementation plan, then execute without stopping for confirmation unless blocked or facing a contradictory/ambiguous spec.
 - **WIP Cap**: Default single-agent runs complete **1** slice per run. Before claiming a **new** `Todo` issue, check `gh pr list --state open --json number --jq 'length'`. If open PRs `>= 5`, do **not** claim new `Todo` issues — still resume `In progress` Draft PRs or fix failing Ready PRs.
-- **Parallel Execution (`/swarm`)**: When multiple `developer` workers run concurrently (each in an isolated `share` or `branch` workspace), claim the selected issue on GitHub **before** editing code and filter out issues touching overlapping modules or unmerged dependencies.
+- **Parallel Execution**: When multiple `developer` agents run concurrently (each in its own isolated git worktree or clone), claim the selected issue on GitHub **before** editing code and filter out issues touching overlapping modules or unmerged dependencies.
 - **Mandatory Human Checkpoints (Never Bypass)**:
   - **Checkpoint 1**: Never promote `Backlog` features/enhancements to `Todo`.
   - **Checkpoint 2**: Never merge PRs (`gh pr merge` is forbidden).
@@ -45,7 +45,7 @@ flowchart LR
    gh pr list --state open --json number,title,body,headRefName,headRefOid,baseRefName,isDraft,labels,reviewDecision,comments
    ```
 4. **Board Self-Healing & Pause Respect**:
-   - **Pause-via-Board-Drag**: If an issue linked to an open Draft PR or remote branch sits in **`Backlog`** (`status.id == 2` / `category == "backlog"`) or carries `status:blocked`, treat it as paused by the user. Leave the Draft PR untouched and skip it.
+   - **Paused by User / Blocked Guard**: If an issue linked to an open Draft PR or remote branch sits in **`Backlog`** (`status.id == 2` / `category == "backlog"`) or carries `status:blocked` — whether paused by a user (via board drag or status dropdown) or escalated as blocked by a previous run — leave the Draft PR untouched and skip it until moved back to **`Todo`** or **`In progress`**. (Normal agent handoffs stay in `In progress` or `In review`, never `Backlog`.)
    - **Orphan Remote Branch Recovery**: Check `git ls-remote --heads origin "feat/issue-*" "fix/issue-*"`. If an `In progress` issue (not paused in `Backlog` / `status:blocked`) has a remote branch with commits ahead of `origin/main` and no PR yet, treat it as resumable `In progress` work and open its Draft PR upon resuming.
    - **Already-Merged Guard**: Before claiming any `Todo` (or PR-less stale `In progress`) issue `#<N>`, verify it has not already shipped on `main`:
      ```bash
@@ -68,14 +68,14 @@ Select eligible work in **strict priority order**:
    - **Tier 2 (Priority)**: `priority:p0` → `priority:p1` → `priority:p2` → unset
    - **Tier 3 (Milestone & Age)**: Active/earliest milestone, then lowest `#<N>`
 
-### Dependency & `/swarm` Parallelism Analysis (Mandatory Before Claiming)
+### Dependency & Parallelism Analysis (Mandatory Before Claiming)
 
 Before claiming a `Todo` issue `#<N>`, inspect its body (`Parent Epic`, `Depends on #...`, `Blocked by #...`, `3D Adaptation & High / Medium / Low LOD`), the active milestone plan (`docs/releases/v*.md`), and currently open PRs/branches:
 
 - **Unmerged 3D Character GLB**: If the issue requires a new animated character GLB from `thanh-ha-nguyen/NgoaLongWeb3D-GameAssets` that is not yet merged in `GameAssets` `main` (verified via `pnpm pull:assets`), escalate as blocked (Step 7) and pick the next independent issue.
 - **Open Unmerged Prerequisite PR**: If `#<N>` depends on an unmerged open PR `<prereq-branch>`, branch from `origin/<prereq-branch>` and open the Draft PR with `--base <prereq-branch>` (stacked PR) rather than duplicating or conflicting.
 - **Unstarted Blocking Dependency**: If a blocking issue is still in `Backlog` or unstarted in `Todo` without a PR, skip `#<N>` and pick the next independent eligible issue.
-- **Parallel File/Module Overlap (`/swarm`)**: Compare expected touched modules (`src/game/`, `src/scene/`, `src/components/`, `src/game/i18n.ts`) against active `In progress` Draft PRs. When running concurrent `/swarm` workers, pick disjoint issues and claim atomically on GitHub immediately so sibling workers do not pick the same issue.
+- **Parallel File/Module Overlap**: Compare expected touched modules (`src/game/`, `src/scene/`, `src/components/`, `src/game/i18n.ts`) against active `In progress` Draft PRs. When multiple developer agents run concurrently, pick disjoint issues and claim atomically on GitHub immediately so sibling agents do not pick the same issue.
 
 ---
 
