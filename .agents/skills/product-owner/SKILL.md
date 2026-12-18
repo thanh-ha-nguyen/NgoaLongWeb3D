@@ -99,7 +99,7 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 ### Delivering Docs Changes
 
-1. Branch from latest `main`: `git switch -c docs/<slug>`. Never commit directly to `main`.
+1. Branch from latest `origin/main`: `git fetch origin && git switch -c docs/<slug> origin/main`. Never commit directly to `main`.
 2. Edit only owned documents, then run the docs-only gate: `pnpm format && pnpm format:check`.
 3. Commit with a Conventional Commit, e.g. `docs(roadmap): add Tháp Thí Luyện epic #<N>`.
 4. Push and open a PR (`gh pr create`) referencing the related issues (`Refs #<N>`; never `Closes` a feature/enhancement from a docs PR).
