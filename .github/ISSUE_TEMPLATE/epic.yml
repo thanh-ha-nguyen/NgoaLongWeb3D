@@ -1,7 +1,7 @@
 name: Gameplay Pillar Epic
-description: Parent Epic tracking a major 2D Ngọa Long VNG gameplay pillar or visual system in 3D
+description: Parent Epic tracking a major gameplay pillar or visual system requested by users
 title: '[Epic] '
-labels: ['type:epic', 'role:planner', 'status:needs-triage']
+labels: ['type:epic', 'role:product-owner', 'status:needs-triage']
 body:
   - type: markdown
     attributes:
@@ -9,17 +9,24 @@ body:
         Use English engineering terminology paired with Vietnamese in-game terms (e.g., `Thành Chính`, `Tháp Thí Luyện`).
         Gameplay scope only — never include account registration, login, or payment flows.
   - type: textarea
+    id: user-requirement
+    attributes:
+      label: User Requirement / Problem
+      description: Quote or summarize the user's request, the problem it solves, and who asked.
+    validations:
+      required: true
+  - type: textarea
     id: pillar-goal
     attributes:
       label: Gameplay Pillar Goal & 2D Reference
-      description: Summarize how this pillar functions in 2D Ngọa Long VNG and the target 3D player experience.
+      description: Target 3D player experience, plus how this pillar functions in 2D Ngọa Long VNG (or `N/A — new 3D-only mechanic`).
     validations:
       required: true
   - type: textarea
     id: child-slices
     attributes:
-      label: Child Vertical-Slice Features
-      description: List planned child feature issues (`- [ ] #<num> ...`) and cross-cutting LOD/QA dependencies.
+      label: Child Vertical-Slice Issues
+      description: List planned child feature/enhancement issues (`- [ ] #<num> ...`, also attached as native sub-issues) and cross-cutting LOD/QA dependencies. Link `docs/specs/<epic-slug>.md` if one exists.
     validations:
       required: true
   - type: textarea

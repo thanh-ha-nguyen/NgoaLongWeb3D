@@ -1,0 +1,55 @@
+name: Enhancement
+description: Improvement to an existing gameplay, HUD, or 3D behavior for Coder and Tester
+title: '[Enhancement] '
+labels: ['type:enhancement', 'role:product-owner', 'status:needs-triage']
+body:
+  - type: input
+    id: parent-epic
+    attributes:
+      label: Parent Epic (Optional)
+      description: 'Link to parent Epic if any (e.g., `Parent Epic: #1`); also attach this issue as a native sub-issue of the Epic.'
+      placeholder: '#1'
+    validations:
+      required: false
+  - type: textarea
+    id: user-requirement
+    attributes:
+      label: User Requirement / Problem
+      description: Quote or summarize the user's request, the problem it solves, and who asked.
+    validations:
+      required: true
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: Current Behavior
+      description: How the existing feature behaves today, including affected files/modules (`src/game/`, `src/scene/`, `src/components/`).
+    validations:
+      required: true
+  - type: textarea
+    id: reference-2d
+    attributes:
+      label: 2D Gameplay Reference (Gameplay Only, Optional)
+      description: Describe how this behaves in 2D Ngọa Long VNG, or write `N/A — new 3D-only mechanic`.
+    validations:
+      required: false
+  - type: textarea
+    id: art-lod
+    attributes:
+      label: 3D Adaptation & High / Medium / Low LOD Requirements
+      description: Specify 3D meshes, procedural textures, animations, VFX, and High/Medium/Low LOD expectations (new character GLBs come from NgoaLongWeb3D-GameAssets), or `N/A`.
+    validations:
+      required: true
+  - type: textarea
+    id: domain-hud
+    attributes:
+      label: Domain Logic & Monolingual HUD Scope
+      description: Specify changes needed across `src/game/`, `src/components/`, and `src/game/i18n.ts` (`vi` and `en`).
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Testable checklist verified by Node unit tests and Playwright E2E checks.
+    validations:
+      required: true

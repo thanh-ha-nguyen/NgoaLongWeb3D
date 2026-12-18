@@ -1,28 +1,35 @@
 name: Feature Request
-description: Vertical-slice gameplay or 3D resource feature ready for Game Artist, Coder, and Tester
+description: New vertical-slice gameplay or 3D resource feature for Coder and Tester
 title: '[Feature] '
-labels: ['type:feature', 'role:planner', 'status:ready']
+labels: ['type:feature', 'role:product-owner', 'status:needs-triage']
 body:
   - type: input
     id: parent-epic
     attributes:
       label: Parent Epic
-      description: 'Link to parent Epic (e.g., `Parent Epic: #1`)'
+      description: 'Link to parent Epic (e.g., `Parent Epic: #1`); also attach this issue as a native sub-issue of the Epic.'
       placeholder: '#1'
+    validations:
+      required: true
+  - type: textarea
+    id: user-requirement
+    attributes:
+      label: User Requirement / Problem
+      description: Quote or summarize the user's request, the problem it solves, and who asked.
     validations:
       required: true
   - type: textarea
     id: reference-2d
     attributes:
-      label: 2D Gameplay Reference (Gameplay Only)
-      description: Describe how this feature behaves in 2D Ngọa Long VNG (UI flow, formulas, resources, combat rules).
+      label: 2D Gameplay Reference (Gameplay Only, Optional)
+      description: Describe how this feature behaves in 2D Ngọa Long VNG (UI flow, formulas, resources, combat rules), or write `N/A — new 3D-only mechanic`.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: art-lod
     attributes:
       label: 3D Adaptation & High / Medium / Low LOD Requirements
-      description: Specify 3D meshes, procedural textures, animations, VFX, and High/Medium/Low LOD expectations for Game Artist.
+      description: Specify 3D meshes, procedural textures, animations, VFX, and High/Medium/Low LOD expectations (new character GLBs come from NgoaLongWeb3D-GameAssets), or `N/A`.
     validations:
       required: true
   - type: textarea
