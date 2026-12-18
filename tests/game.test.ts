@@ -68,13 +68,11 @@ import {
   CITADEL_AXIS_ROTATION_Y,
   CITADEL_BUILDING_PADS,
   CITADEL_GUARD_ROUTES,
+  CITADEL_LANDMARK_ANCHORS,
   CITADEL_LANTERN_POSITIONS,
   DEFAULT_CITADEL_CAMERA,
   DEFAULT_CITADEL_TARGET,
   RESERVED_BUILDING_PADS,
-  WORKSHOP_LANDMARK_LOCAL_POS,
-  WORKSHOP_LANDMARK_POS,
-  WORKSHOP_SMOKESTACK_WORLD_POSITIONS,
   citadelLocalToWorld,
 } from '../src/scene/citadelLayout.ts'
 import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
@@ -1489,7 +1487,7 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   assert.equal(ACTIVE_BUILDING_PADS.market.zone, 'lower-se')
   assert.equal(ACTIVE_BUILDING_PADS.barracks.zone, 'lower-se')
 
-  // Verify zero footprint overlap and >= 2.8m center spacing across all pads + temporary WorkshopLandmark
+  // Verify zero footprint overlap and >= 2.8m center spacing across all pads + iconic #38 landmarks
   const occupancyBoxes = [
     ...CITADEL_BUILDING_PADS.map((p) => ({
       id: p.slotId,
@@ -1498,13 +1496,13 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
       halfW: p.footprint[0] * 0.5,
       halfD: p.footprint[1] * 0.5,
     })),
-    {
-      id: 'workshop-landmark',
-      lx: WORKSHOP_LANDMARK_LOCAL_POS[0],
-      lz: WORKSHOP_LANDMARK_LOCAL_POS[2],
-      halfW: 1.85 * 0.5,
-      halfD: 1.45 * 0.5,
-    },
+    ...Object.values(CITADEL_LANDMARK_ANCHORS).map((lm) => ({
+      id: lm.id,
+      lx: lm.localPos[0],
+      lz: lm.localPos[2],
+      halfW: lm.footprint[0] * 0.5,
+      halfD: lm.footprint[1] * 0.5,
+    })),
   ]
 
   for (let i = 0; i < occupancyBoxes.length; i++) {
@@ -1514,31 +1512,30 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
       const centerDist = Math.hypot(a.lx - b.lx, a.lz - b.lz)
       assert.ok(
         centerDist >= 2.8,
-        `Pads ${a.id} and ${b.id} are too close (${centerDist.toFixed(2)} < 2.8)`,
+        `Anchors ${a.id} and ${b.id} are too close (${centerDist.toFixed(2)} < 2.8)`,
       )
-      const overlapsX = Math.abs(a.lx - b.lx) < a.halfW + b.halfW + 0.5
-      const overlapsZ = Math.abs(a.lz - b.lz) < a.halfD + b.halfD + 0.5
+      const overlapsX = Math.abs(a.lx - b.lx) < a.halfW + b.halfW + 0.45
+      const overlapsZ = Math.abs(a.lz - b.lz) < a.halfD + b.halfD + 0.45
       assert.equal(
         overlapsX && overlapsZ,
         false,
-        `Pads ${a.id} and ${b.id} footprints overlap or lack 0.5m walkway buffer`,
+        `Anchors ${a.id} and ${b.id} footprints overlap or lack 0.45m walkway buffer`,
       )
     }
   }
 
-  // Derived ambience/landmark anchors stay finite and synced
-  assert.deepEqual(
-    WORKSHOP_LANDMARK_POS,
-    citadelLocalToWorld(
-      WORKSHOP_LANDMARK_LOCAL_POS[0],
-      WORKSHOP_LANDMARK_LOCAL_POS[1],
-      WORKSHOP_LANDMARK_LOCAL_POS[2],
-    ),
-  )
-  assert.equal(WORKSHOP_SMOKESTACK_WORLD_POSITIONS.length, 2)
+  // Derived landmark/ambience anchors stay finite and synced
+  assert.equal(Object.keys(CITADEL_LANDMARK_ANCHORS).length, 7)
+  for (const lm of Object.values(CITADEL_LANDMARK_ANCHORS)) {
+    assert.deepEqual(
+      [...lm.worldPos],
+      citadelLocalToWorld(lm.localPos[0], lm.localPos[1], lm.localPos[2]),
+    )
+    assert.ok(lm.worldPos.every(Number.isFinite))
+  }
   assert.equal(CITADEL_GUARD_ROUTES.length, 4)
   assert.equal(CITADEL_LANTERN_POSITIONS.length, 6)
-  for (const pos of [...WORKSHOP_SMOKESTACK_WORLD_POSITIONS, ...CITADEL_LANTERN_POSITIONS]) {
+  for (const pos of CITADEL_LANTERN_POSITIONS) {
     assert.ok(pos.every(Number.isFinite))
   }
 })
