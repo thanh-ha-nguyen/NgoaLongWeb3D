@@ -14,6 +14,7 @@ import {
   BUILDINGS,
   CAMPAIGN_MAPS,
   GENERALS,
+  SEASON_ORDER,
   TAVERN_HERO_IDS,
   TAVERN_TALK_SILVER_COST,
   TROOP_COUNTER_MATRIX,
@@ -67,11 +68,14 @@ import {
   BUILDING_POSITIONS,
   CITADEL_AXIS_ROTATION_Y,
   CITADEL_BUILDING_PADS,
+  CITADEL_FOCUS_CAMERA_OFFSET,
   CITADEL_GUARD_ROUTES,
   CITADEL_LANTERN_POSITIONS,
   DEFAULT_CITADEL_CAMERA,
   DEFAULT_CITADEL_TARGET,
   RESERVED_BUILDING_PADS,
+  SEASON_PALETTES,
+  TREE_PLACEMENTS,
   WORKSHOP_LANDMARK_LOCAL_POS,
   WORKSHOP_LANDMARK_POS,
   WORKSHOP_SMOKESTACK_WORLD_POSITIONS,
@@ -1540,5 +1544,47 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   assert.equal(CITADEL_LANTERN_POSITIONS.length, 6)
   for (const pos of [...WORKSHOP_SMOKESTACK_WORLD_POSITIONS, ...CITADEL_LANTERN_POSITIONS]) {
     assert.ok(pos.every(Number.isFinite))
+  }
+
+  // Focus camera offset remains finite on SW side looking NE
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET.every(Number.isFinite))
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[0] < 0)
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[1] > 0)
+  assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[2] > 0)
+
+  // Zone <-> surfaceKind consistency and reserved pad null buildingId
+  for (const pad of CITADEL_BUILDING_PADS) {
+    const expectedSurface = pad.zone.startsWith('upper-') ? 'marble' : 'turf'
+    assert.equal(pad.surfaceKind, expectedSurface, `Pad ${pad.slotId} surfaceKind mismatch`)
+    if (pad.status === 'reserved') {
+      assert.equal(pad.buildingId, null)
+    }
+  }
+})
+
+test('TREE_PLACEMENTS stay finite and clear of all 12 Citadel building pads, and SEASON_PALETTES cover all 4 seasons', () => {
+  assert.ok(TREE_PLACEMENTS.length >= 12)
+  for (const tree of TREE_PLACEMENTS) {
+    assert.ok(tree.pos.every(Number.isFinite))
+    assert.ok(tree.scale > 0)
+    assert.ok(['primary', 'secondary', 'blossom'].includes(tree.variant))
+
+    for (const pad of CITADEL_BUILDING_PADS) {
+      const dist = Math.hypot(tree.pos[0] - pad.worldPos[0], tree.pos[2] - pad.worldPos[2])
+      const minClearance = Math.max(pad.footprint[0], pad.footprint[1]) * 0.5 + 0.45
+      assert.ok(
+        dist >= minClearance,
+        `Tree at (${tree.pos[0].toFixed(2)}, ${tree.pos[2].toFixed(2)}) encroaches on pad ${pad.slotId} (${dist.toFixed(2)} < ${minClearance.toFixed(2)})`,
+      )
+    }
+  }
+
+  assert.deepEqual(Object.keys(SEASON_PALETTES).sort(), [...SEASON_ORDER].sort())
+  for (const season of SEASON_ORDER) {
+    const p = SEASON_PALETTES[season]
+    assert.ok(p.sky.startsWith('#') && p.fog.startsWith('#'))
+    assert.ok(p.grass.startsWith('#') && p.water.startsWith('#'))
+    assert.ok(p.marble.startsWith('#') && p.stoneWall.startsWith('#'))
+    assert.ok(p.sunIntensity > 0 && p.hemiIntensity > 0)
   }
 })
