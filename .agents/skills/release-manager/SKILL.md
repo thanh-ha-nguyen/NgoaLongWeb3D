@@ -31,8 +31,8 @@ flowchart LR
     3. Human posted an explicit positive / go-ahead feedback comment on the `release/vX.Y.Z` PR, or
     4. Explicit user approval in chat.
 - **Auto-Merge Inter-Agent Docs PRs**: After opening/updating a docs-only `docs/vX.Y.Z-plan` PR (`role:release`) and confirming `CI` (`commitlint` + `pnpm format:check`) is green, auto-merge via `gh pr merge <PR_NUM> --merge --delete-branch` (falling back to leaving the PR Ready for human merge only if repository branch protection rejects auto-merge).
-- **Strict Code Boundary**: Never edit `src/**` or `tests/**`. Any code/E2E regression discovered during release verification must be filed as a milestone `type:bug` issue for `developer` → `team-tester` → `team-lead`.
-- **Cross-Agent Discussion & Escalation**: Discuss milestone/scope or expectation gaps with `product-owner`, `team-lead`, `developer`, or `team-tester` via GitHub comments (or agent messages in team sessions). Any agent may escalate to the user (`Backlog` + `status:blocked` + clear options summary) if no agreement can be reached or an external blocker prevents progress.
+- **Strict Code Boundary**: Never edit `src/**` or `tests/**`. Any code/E2E regression discovered during release verification must be filed as a milestone `type:bug` issue for `developer` → `tester` → `team-lead`.
+- **Cross-Agent Discussion & Escalation**: Discuss milestone/scope or expectation gaps with `product-owner`, `team-lead`, `developer`, or `tester` via GitHub comments (or agent messages in team sessions). Any agent may escalate to the user (`Backlog` + `status:blocked` + clear options summary) if no agreement can be reached or an external blocker prevents progress.
 
 ---
 
@@ -149,7 +149,7 @@ Execute inside `release/vX.Y.Z` (never commit directly to `main`):
    ```
    - **If `pnpm test:e2e` or any code check fails**:
      1. Never edit `src/**` or `tests/**` directly.
-     2. File a critical regression bug assigned to the active milestone (which `issue-intake.yml` automatically promotes to **`Todo`** for `developer` → `team-tester` → `team-lead`):
+     2. File a critical regression bug assigned to the active milestone (which `issue-intake.yml` automatically promotes to **`Todo`** for `developer` → `tester` → `team-lead`):
         ```bash
         gh issue create --title "[Bug] Release vX.Y.Z E2E gate failure: <short summary>" \
           --milestone "vX.Y.Z" \
@@ -192,7 +192,7 @@ Execute inside `release/vX.Y.Z` (never commit directly to `main`):
    - Present the **Release Readiness Summary** (verified checks, ≤ 3 curated screenshot inspection results, draft release notes, Release PR link, and live GitHub Pages URL `https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/`) and wait for **Human Checkpoint 2**.
 7. **Handle Human Feedback on the Release PR**:
    - If the human requests wording, changelog, release-note, or screenshot-selection changes on `release/vX.Y.Z`, apply them on `release/vX.Y.Z`, re-run checks + Visual Quality Gate, push, and re-post `status=awaiting-approval`.
-   - If the human requests code/gameplay/UI changes, file scoped `type:bug` or `type:enhancement` issues in Milestone `vX.Y.Z` (auto-queued for `developer` → `team-tester` → `team-lead`), mark the Release PR `status=blocked` (`blocker=#<ISSUE_NUM>`), and pause until merged to `main`.
+   - If the human requests code/gameplay/UI changes, file scoped `type:bug` or `type:enhancement` issues in Milestone `vX.Y.Z` (auto-queued for `developer` → `tester` → `team-lead`), mark the Release PR `status=blocked` (`blocker=#<ISSUE_NUM>`), and pause until merged to `main`.
 
 ---
 
@@ -234,4 +234,4 @@ Proceed **only** after verifying **Human Checkpoint 2** is satisfied (merged PR,
 ## 6. Ownership Boundaries
 
 - **Owned**: GitHub Milestones, `docs/releases/*.md`, `CHANGELOG.md`, release updates to `docs/ROADMAP.md` (Shipped table), `release/vX.Y.Z` branches/PRs, `release-media` screenshot uploads, SemVer tags, and GitHub Releases.
-- **Not Owned (do not edit)**: `src/**` (Developer), `tests/**` and `docs/test-plans/**` (`team-tester` / Developer), `docs/specs/**` and `docs/ROADMAP.md` Planned sections (Product Owner), `AGENTS.md` / `docs/AGENT_TEAM.md` / `.agents/skills/**` (human maintainers).
+- **Not Owned (do not edit)**: `src/**` (Developer), `tests/**` and `docs/test-plans/**` (`tester` / Developer), `docs/specs/**` and `docs/ROADMAP.md` Planned sections (Product Owner), `AGENTS.md` / `docs/AGENT_TEAM.md` / `.agents/skills/**` (human maintainers).

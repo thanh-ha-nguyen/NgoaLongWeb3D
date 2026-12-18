@@ -63,8 +63,8 @@ pnpm dev
 
 ## Documentation & Agent Workflows
 
-- **[Agent Team Charter](./docs/AGENT_TEAM.md)** — 5-agent workflow (`product_owner`, `release_manager`, `developer`, `team_tester`, `team_lead`), issue/PR templates, and streamlined 2-checkpoint approval flow
+- **[Agent Team Charter](./docs/AGENT_TEAM.md)** — 5-agent workflow (`product_owner`, `release_manager`, `developer`, `tester`, `team_lead`), issue/PR templates, and streamlined 2-checkpoint approval flow
 - **[Architecture Guide](./docs/ARCHITECTURE.md)** — Module breakdown, data flow, combat/progression invariants, and extension registries
 - **[Post-MVP Roadmap](./docs/ROADMAP.md)** — Shipped milestones (`v0.1.0`, `v0.2.0`) and planned `v0.3.0+` enhancements
 - **[Workspace Rules](./AGENTS.md)** — Always-on conventions for contributors and AI agents
-- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`), screenshot-based releasing (`ngoalong-release-and-demo`), and the 5-agent engineering team (`product-owner`, `release-manager`, `developer`, `team-tester`, `team-lead`)
+- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`), screenshot-based releasing (`ngoalong-release-and-demo`), and the 5-agent engineering team (`product-owner`, `release-manager`, `developer`, `tester`, `team-lead`)

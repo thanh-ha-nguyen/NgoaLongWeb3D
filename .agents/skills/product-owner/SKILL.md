@@ -83,7 +83,7 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 - **Epics** stay off the Kanban board (`status:needs-triage`).
 - **Features & Enhancements** start in **`Backlog`** (`status:needs-triage`). **Human Checkpoint 1** happens here in your brainstorm and `docs/ROADMAP.md` approval session with the user (not via manual board drags). Once approved and placed on `docs/ROADMAP.md`, Release Manager (`release-manager`) scopes them into a Milestone and autonomously promotes active-milestone issues to **`Todo`**. Never set `status:ready` yourself.
-- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:high`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`team-tester`) with `role:tester`.
+- **Bugs** from user reports are automatically promoted to **`Todo`** (`status:ready`, `role:developer`, default `priority:high`) by [`issue-intake.yml`](../../../.github/workflows/issue-intake.yml). QA defects found during PR verification remain filed by Tester (`tester`) with `role:tester`.
 
 ## 5. Create & Update Documentation
 
@@ -107,7 +107,7 @@ gh api -X POST repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<EPIC>/sub_issues -F s
 
 ## 6. Hand Off & Boundaries
 
-- After filing and merging the approved docs PR, summarize the issue numbers and merged docs PR for the user and hand off to Release Manager (`release-manager`) for milestone scoping and active-milestone promotion to **`Todo`**. Developer (`developer`), Tester (`team-tester`), and Team Lead (`team-lead`) execute autonomously through PR merge; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
-- **Cross-Agent Discussion & Escalation**: When `team-lead`, `developer`, `team-tester`, or `release-manager` surfaces an expectation or requirement ambiguity, clarify it directly in PR/issue comments (or agent messages). Any agent may escalate to the user (`Backlog` + `status:blocked` + options summary) if no agreement can be reached.
+- After filing and merging the approved docs PR, summarize the issue numbers and merged docs PR for the user and hand off to Release Manager (`release-manager`) for milestone scoping and active-milestone promotion to **`Todo`**. Developer (`developer`), Tester (`tester`), and Team Lead (`team-lead`) execute autonomously through PR merge; 3D asset work happens in `NgoaLongWeb3D-GameAssets` via its `artist` skill.
+- **Cross-Agent Discussion & Escalation**: When `team-lead`, `developer`, `tester`, or `release-manager` surfaces an expectation or requirement ambiguity, clarify it directly in PR/issue comments (or agent messages). Any agent may escalate to the user (`Backlog` + `status:blocked` + options summary) if no agreement can be reached.
 - Do **not** implement code under `src/`, edit tests, merge non-docs code PRs, move features/enhancements to `Todo`, or create milestones/tags/releases.
 - Never research, file, or document account/login/billing flows from the original 2D game.
