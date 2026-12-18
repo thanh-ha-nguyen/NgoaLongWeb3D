@@ -20,8 +20,16 @@ import {
   StrategyHallBuilding,
   TavernBuilding,
   TrainingGroundBuilding,
-  WorkshopLandmark,
 } from './CitadelBuildings.tsx'
+import {
+  CeremonialForecourtAndNguDao,
+  DinhDongSanctuary,
+  EastRockeryPond,
+  LotusCanalFloraAndBridges,
+  NhatQuySundialPlaza,
+  QilinGatePlaza,
+  SELakesidePavilion,
+} from './CitadelLandmarks.tsx'
 import {
   BUILDING_POSITIONS,
   CITADEL_AXIS_ROTATION_Y,
@@ -330,7 +338,7 @@ export function CitadelScene({
 
   const turfPads = CITADEL_BUILDING_PADS.filter((pad) => pad.surfaceKind === 'turf')
   const marblePads = CITADEL_BUILDING_PADS.filter((pad) => pad.surfaceKind === 'marble')
-  const reliefPanelX = [-8.8, -6.2, -3.9, 3.9, 5.4, 9.6]
+  const reliefPanelX = [-9.2, -6.8, -4.8, 4.8, 10.4]
 
   return (
     <>
@@ -355,10 +363,10 @@ export function CitadelScene({
         shadow-mapSize={[preset.shadowMapSize, preset.shadowMapSize]}
         shadow-camera-near={1}
         shadow-camera-far={60}
-        shadow-camera-left={-18}
-        shadow-camera-right={18}
-        shadow-camera-top={18}
-        shadow-camera-bottom={-18}
+        shadow-camera-left={-19}
+        shadow-camera-right={19}
+        shadow-camera-top={19}
+        shadow-camera-bottom={-19}
         shadow-bias={-0.0005}
       />
       <directionalLight position={[-12, 9, -10]} intensity={0.45} color="#a4c3de" />
@@ -366,14 +374,14 @@ export function CitadelScene({
       {/* Canonical SW -> NE Axial Citadel Grounds, Moats, Courtyards & Upper Imperial Terrace */}
       <group rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
         {/* Base Earth Slab */}
-        <mesh receiveShadow position={[0, -0.44, 1.5]}>
-          <boxGeometry args={[32, 0.88, 32]} />
+        <mesh receiveShadow position={[0.5, -0.44, 1.5]}>
+          <boxGeometry args={[34, 0.88, 32]} />
           <meshStandardMaterial color="#4b4236" roughness={0.95} />
         </mesh>
 
         {/* Main Grassy Ground */}
-        <mesh receiveShadow position={[0, 0.1, 1.5]}>
-          <boxGeometry args={[29.5, 0.2, 29.5]} />
+        <mesh receiveShadow position={[0.5, 0.1, 1.5]}>
+          <boxGeometry args={[31.5, 0.2, 29.5]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.grass}
@@ -383,8 +391,8 @@ export function CitadelScene({
         </mesh>
 
         {/* Outer Moat Water Strip (SW Exterior) */}
-        <mesh receiveShadow position={[0, 0.13, 12.9]}>
-          <boxGeometry args={[28.4, 0.16, 1.45]} />
+        <mesh receiveShadow position={[0.5, 0.13, 12.9]}>
+          <boxGeometry args={[30.4, 0.16, 1.45]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.water}
@@ -395,8 +403,8 @@ export function CitadelScene({
         </mesh>
         {lod.showBuildingTrims &&
           [12.15, 13.65].map((mz) => (
-            <mesh key={mz} receiveShadow position={[0, 0.21, mz]}>
-              <boxGeometry args={[28.4, 0.06, 0.15]} />
+            <mesh key={mz} receiveShadow position={[0.5, 0.21, mz]}>
+              <boxGeometry args={[30.4, 0.06, 0.15]} />
               <meshStandardMaterial color={palette.stoneWall} roughness={0.88} />
             </mesh>
           ))}
@@ -422,8 +430,8 @@ export function CitadelScene({
         </group>
 
         {/* Inner Moat Water Strip Directly Outside SW Curtain Wall */}
-        <mesh receiveShadow position={[0, 0.14, 10.35]}>
-          <boxGeometry args={[25.2, 0.16, 1.15]} />
+        <mesh receiveShadow position={[0.5, 0.14, 10.35]}>
+          <boxGeometry args={[27.2, 0.16, 1.15]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.water}
@@ -434,8 +442,8 @@ export function CitadelScene({
         </mesh>
         {lod.showBuildingTrims &&
           [9.75, 10.95].map((mz) => (
-            <mesh key={mz} receiveShadow position={[0, 0.21, mz]}>
-              <boxGeometry args={[25.2, 0.06, 0.14]} />
+            <mesh key={mz} receiveShadow position={[0.5, 0.21, mz]}>
+              <boxGeometry args={[27.2, 0.06, 0.14]} />
               <meshStandardMaterial color={palette.stoneWall} roughness={0.88} />
             </mesh>
           ))}
@@ -530,17 +538,31 @@ export function CitadelScene({
         {lod.showBuildingTrims && (
           <>
             {[-2.45, 2.45].map((cx) => (
-              <mesh key={cx} receiveShadow position={[cx, 0.22, 2.55]}>
-                <boxGeometry args={[0.16, 0.06, 5.65]} />
-                <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
-              </mesh>
+              <group key={cx}>
+                <mesh receiveShadow position={[cx, 0.22, 0.72]}>
+                  <boxGeometry args={[0.16, 0.06, 1.75]} />
+                  <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+                </mesh>
+                <mesh receiveShadow position={[cx, 0.22, 4.2]}>
+                  <boxGeometry args={[0.16, 0.06, 2.25]} />
+                  <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+                </mesh>
+              </group>
             ))}
-            <mesh receiveShadow position={[-6.4, 0.22, -0.22]}>
-              <boxGeometry args={[7.8, 0.06, 0.16]} />
+            <mesh receiveShadow position={[-8.25, 0.22, -0.22]}>
+              <boxGeometry args={[3.9, 0.06, 0.16]} />
               <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
             </mesh>
-            <mesh receiveShadow position={[4.3, 0.22, -0.22]}>
-              <boxGeometry args={[3.7, 0.06, 0.16]} />
+            <mesh receiveShadow position={[-3.7, 0.22, -0.22]}>
+              <boxGeometry args={[2.5, 0.06, 0.16]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+            </mesh>
+            <mesh receiveShadow position={[3.1, 0.22, -0.22]}>
+              <boxGeometry args={[1.3, 0.06, 0.16]} />
+              <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
+            </mesh>
+            <mesh receiveShadow position={[5.6, 0.22, -0.22]}>
+              <boxGeometry args={[1.1, 0.06, 0.16]} />
               <meshStandardMaterial color={palette.stoneWall} roughness={0.86} />
             </mesh>
           </>
@@ -610,9 +632,9 @@ export function CitadelScene({
           </group>
         ))}
 
-        {/* Unified Multi-Winged White-Marble Upper Imperial Terrace */}
-        <mesh receiveShadow castShadow position={[0, 0.78, -6.1]}>
-          <boxGeometry args={[21.4, 1.16, 6.2]} />
+        {/* Unified Multi-Winged White-Marble Upper Imperial Terrace with Recessed Center Forecourt */}
+        <mesh receiveShadow castShadow position={[0.8, 0.78, -6.7]}>
+          <boxGeometry args={[23.0, 1.16, 5.0]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.stoneWall}
@@ -620,8 +642,46 @@ export function CitadelScene({
             roughness={0.86}
           />
         </mesh>
-        <mesh receiveShadow position={[0, 1.38, -6.1]}>
-          <boxGeometry args={[21.2, 0.06, 6.05]} />
+        <mesh receiveShadow position={[0.8, 1.38, -6.7]}>
+          <boxGeometry args={[22.8, 0.06, 4.9]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.marble}
+            map={textures?.stoneMasonry}
+            roughness={0.82}
+          />
+        </mesh>
+
+        {/* Upper NW & SE Front Wing Projections Flanking Recessed Sunken Forecourt */}
+        <mesh receiveShadow castShadow position={[-6.7, 0.78, -3.6]}>
+          <boxGeometry args={[8.0, 1.16, 1.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneWall}
+            map={textures?.stoneMasonry}
+            roughness={0.86}
+          />
+        </mesh>
+        <mesh receiveShadow position={[-6.7, 1.38, -3.6]}>
+          <boxGeometry args={[7.85, 0.06, 1.15]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.marble}
+            map={textures?.stoneMasonry}
+            roughness={0.82}
+          />
+        </mesh>
+        <mesh receiveShadow castShadow position={[7.5, 0.78, -3.6]}>
+          <boxGeometry args={[9.6, 1.16, 1.2]} />
+          <meshStandardMaterial
+            key={texKey}
+            color={palette.stoneWall}
+            map={textures?.stoneMasonry}
+            roughness={0.86}
+          />
+        </mesh>
+        <mesh receiveShadow position={[7.5, 1.38, -3.6]}>
+          <boxGeometry args={[9.45, 0.06, 1.15]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.marble}
@@ -631,8 +691,8 @@ export function CitadelScene({
         </mesh>
 
         {/* Elevated Center Imperial Dais (Thành Chính Summit Plateau) */}
-        <mesh receiveShadow castShadow position={[0, 1.48, -6.6]}>
-          <boxGeometry args={[5.4, 0.16, 5.2]} />
+        <mesh receiveShadow castShadow position={[0, 1.48, -6.7]}>
+          <boxGeometry args={[5.4, 0.16, 5.0]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.marble}
@@ -641,8 +701,8 @@ export function CitadelScene({
           />
         </mesh>
         {[-2.82, 2.82].map((sx) => (
-          <mesh key={sx} receiveShadow position={[sx, 1.44, -6.5]}>
-            <boxGeometry args={[0.24, 0.08, 4.6]} />
+          <mesh key={sx} receiveShadow position={[sx, 1.44, -6.6]}>
+            <boxGeometry args={[0.24, 0.08, 4.5]} />
             <meshStandardMaterial color="#dad2c3" roughness={0.84} />
           </mesh>
         ))}
@@ -664,9 +724,9 @@ export function CitadelScene({
           </group>
         ))}
 
-        {/* Sunken Forecourt Landing Supporting MainHallBuilding Red-Carpeted Stairs */}
-        <mesh receiveShadow castShadow position={[0, 0.48, -2.9]}>
-          <boxGeometry args={[4.4, 0.58, 2.2]} />
+        {/* Sunken Forecourt Deck Supporting Ngự Đạo Stairs, War Drums & Side Stairs */}
+        <mesh receiveShadow castShadow position={[0, 0.48, -3.0]}>
+          <boxGeometry args={[5.4, 0.58, 2.4]} />
           <meshStandardMaterial
             key={texKey}
             color={palette.stoneWall}
@@ -674,21 +734,10 @@ export function CitadelScene({
             roughness={0.86}
           />
         </mesh>
-        <mesh receiveShadow position={[0, 0.78, -2.9]}>
-          <boxGeometry args={[4.25, 0.04, 2.08]} />
+        <mesh receiveShadow position={[0, 0.78, -3.0]}>
+          <boxGeometry args={[5.25, 0.04, 2.3]} />
           <meshStandardMaterial color={palette.marble} roughness={0.82} />
         </mesh>
-        {[0, 1, 2].map((step) => (
-          <mesh
-            key={step}
-            receiveShadow
-            castShadow
-            position={[0, 0.65 - step * 0.16, -1.65 + step * 0.34]}
-          >
-            <boxGeometry args={[2.1, 0.16, 0.36]} />
-            <meshStandardMaterial color={palette.marble} roughness={0.84} />
-          </mesh>
-        ))}
 
         {/* Carved White-Marble Balustrades along Upper Imperial Terrace */}
         <MarbleBalustradeRun
@@ -714,7 +763,7 @@ export function CitadelScene({
         <MarbleBalustradeRun
           x0={8.45}
           z0={-3.08}
-          x1={10.55}
+          x1={12.15}
           z1={-3.08}
           y={1.41}
           marbleColor={palette.marble}
@@ -732,9 +781,9 @@ export function CitadelScene({
           castShadowsOnProps={lod.castShadowsOnProps}
         />
         <MarbleBalustradeRun
-          x0={10.55}
+          x0={12.15}
           z0={-9.05}
-          x1={10.55}
+          x1={12.15}
           z1={-3.08}
           y={1.41}
           marbleColor={palette.marble}
@@ -799,9 +848,9 @@ export function CitadelScene({
             ))}
         </group>
 
-        {/* Twin Waterfalls Cascading from Upper Terrace into Transverse Lotus Canal */}
+        {/* Twin Waterfalls Cascading from Upper Terrace Flanking Sunken Forecourt & Gilded Bridge */}
         <AnimatedWaterfall
-          position={[-2.1, 0.08, -2.98]}
+          position={[-3.25, 0.08, -2.96]}
           waterColor={palette.water}
           foamColor={palette.waterfallFoam}
           waterMap={textures?.waterRipple}
@@ -810,7 +859,7 @@ export function CitadelScene({
           showMist={lod.showBuildingFineProps}
         />
         <AnimatedWaterfall
-          position={[2.1, 0.08, -2.98]}
+          position={[3.25, 0.08, -2.96]}
           waterColor={palette.water}
           foamColor={palette.waterfallFoam}
           waterMap={textures?.waterRipple}
@@ -825,7 +874,7 @@ export function CitadelScene({
           [-4.4, 2.7, -11.3, 3.9, 4.3],
           [0.2, 3.0, -11.5, 4.3, 4.8],
           [4.8, 2.6, -11.2, 3.8, 4.1],
-          [9.2, 2.2, -10.5, 3.3, 3.6],
+          [9.8, 2.2, -10.5, 3.4, 3.7],
         ].map(([cx, cy, cz, radius, height], idx) => (
           <mesh key={idx} castShadow receiveShadow position={[cx, cy, cz]}>
             <coneGeometry args={[radius, height, 6]} />
@@ -863,14 +912,48 @@ export function CitadelScene({
       {/* Ambient World Life & Upgrade Burst Effects */}
       <CitadelAmbience season={season} graphics={graphics} upgradePulse={upgradePulse} />
 
-      {/* Non-Interactive Iconic 2D Landmarks */}
+      {/* Non-Interactive Iconic 2D Landmarks & Ceremonial Spine */}
       <CentralOctagonalPavilion graphics={graphics} useTextures={preset.useProceduralTextures} />
       <CityGateWall
         stoneColor={palette.stoneWall}
         graphics={graphics}
         useTextures={preset.useProceduralTextures}
       />
-      <WorkshopLandmark graphics={graphics} useTextures={preset.useProceduralTextures} />
+      <QilinGatePlaza
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <LotusCanalFloraAndBridges
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <CeremonialForecourtAndNguDao
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <DinhDongSanctuary
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <NhatQuySundialPlaza
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <SELakesidePavilion
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
+      <EastRockeryPond
+        season={season}
+        graphics={graphics}
+        useTextures={preset.useProceduralTextures}
+      />
 
       {/* 7 Interactive Core Ngọa Long Buildings */}
       <MainHallBuilding

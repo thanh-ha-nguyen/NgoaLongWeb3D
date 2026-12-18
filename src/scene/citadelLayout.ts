@@ -214,7 +214,7 @@ export const CITADEL_BUILDING_PADS: readonly CitadelBuildingPad[] = [
     [3.1, 2.5],
     'marble',
   ),
-  defineReservedPad('upper-se-reserved-1', 'upper-se', [8.6, 1.4, -6.3], [2.2, 2.0], 'marble'),
+  defineReservedPad('upper-se-reserved-1', 'upper-se', [8.3, 1.4, -6.3], [2.2, 2.0], 'marble'),
 
   // Lower NW Courtyard (2 active + 2 reserved)
   defineActivePad('lower-nw-armory', 'armory', 'lower-nw', [-8.2, 0.25, 2.3], [2.7, 2.25], 'turf'),
@@ -222,7 +222,7 @@ export const CITADEL_BUILDING_PADS: readonly CitadelBuildingPad[] = [
   defineReservedPad('lower-nw-reserved-1', 'lower-nw', [-4.7, 0.22, 2.3], [2.3, 2.0], 'turf'),
   defineReservedPad('lower-nw-reserved-2', 'lower-nw', [-8.2, 0.22, 5.5], [2.3, 2.0], 'turf'),
 
-  // Lower SE Courtyard (2 active + 2 reserved)
+  // Lower SE Courtyard (2 active + 1 reserved; [4.7, 0.22, 5.5] hosts Nhật Quỹ Sundial Plaza)
   defineActivePad('lower-se-market', 'market', 'lower-se', [4.7, 0.25, 2.5], [2.75, 2.3], 'turf'),
   defineActivePad(
     'lower-se-barracks',
@@ -232,7 +232,6 @@ export const CITADEL_BUILDING_PADS: readonly CitadelBuildingPad[] = [
     [2.75, 2.35],
     'turf',
   ),
-  defineReservedPad('lower-se-reserved-1', 'lower-se', [4.7, 0.22, 5.5], [2.3, 2.0], 'turf'),
   defineReservedPad('lower-se-reserved-2', 'lower-se', [8.4, 0.22, 2.4], [2.3, 2.0], 'turf'),
 ]
 
@@ -258,25 +257,48 @@ export const BUILDING_POSITIONS: Record<BuildingId, [number, number, number]> = 
   tavern: [...ACTIVE_BUILDING_PADS.tavern.worldPos],
 }
 
-export const WORKSHOP_LANDMARK_LOCAL_POS: readonly [number, number, number] = [-8.2, 1.4, -6.2]
-export const WORKSHOP_LANDMARK_POS: [number, number, number] = citadelLocalToWorld(
-  WORKSHOP_LANDMARK_LOCAL_POS[0],
-  WORKSHOP_LANDMARK_LOCAL_POS[1],
-  WORKSHOP_LANDMARK_LOCAL_POS[2],
-)
+export type CitadelLandmarkId =
+  | 'qilin-nw'
+  | 'qilin-se'
+  | 'dinh-bat-giac'
+  | 'dinh-dong'
+  | 'nhat-quy'
+  | 'se-lakeside-pavilion'
+  | 'east-rockery-pond'
 
-export const WORKSHOP_SMOKESTACK_WORLD_POSITIONS: Array<[number, number, number]> = [
-  citadelLocalToWorld(
-    WORKSHOP_LANDMARK_LOCAL_POS[0] - 0.45,
-    WORKSHOP_LANDMARK_LOCAL_POS[1] + 2.0,
-    WORKSHOP_LANDMARK_LOCAL_POS[2] - 0.35,
+export interface CitadelLandmarkAnchor {
+  id: CitadelLandmarkId
+  localPos: readonly [number, number, number]
+  worldPos: readonly [number, number, number]
+  footprint: readonly [number, number]
+}
+
+function defineLandmarkAnchor(
+  id: CitadelLandmarkId,
+  localPos: readonly [number, number, number],
+  footprint: readonly [number, number],
+): CitadelLandmarkAnchor {
+  return {
+    id,
+    localPos,
+    worldPos: citadelLocalToWorld(localPos[0], localPos[1], localPos[2]),
+    footprint,
+  }
+}
+
+export const CITADEL_LANDMARK_ANCHORS: Record<CitadelLandmarkId, CitadelLandmarkAnchor> = {
+  'qilin-nw': defineLandmarkAnchor('qilin-nw', [-1.85, 0.24, 6.55], [0.72, 0.72]),
+  'qilin-se': defineLandmarkAnchor('qilin-se', [1.85, 0.24, 6.55], [0.72, 0.72]),
+  'dinh-bat-giac': defineLandmarkAnchor('dinh-bat-giac', [0, 0.08, 2.3], [3.1, 3.1]),
+  'dinh-dong': defineLandmarkAnchor('dinh-dong', [-8.4, 1.41, -6.3], [3.2, 3.6]),
+  'nhat-quy': defineLandmarkAnchor('nhat-quy', [4.7, 0.23, 5.5], [2.4, 2.2]),
+  'se-lakeside-pavilion': defineLandmarkAnchor(
+    'se-lakeside-pavilion',
+    [10.6, 0.14, -0.5],
+    [3.4, 2.8],
   ),
-  citadelLocalToWorld(
-    WORKSHOP_LANDMARK_LOCAL_POS[0] + 0.42,
-    WORKSHOP_LANDMARK_LOCAL_POS[1] + 2.0,
-    WORKSHOP_LANDMARK_LOCAL_POS[2] - 0.35,
-  ),
-]
+  'east-rockery-pond': defineLandmarkAnchor('east-rockery-pond', [11.1, 1.41, -6.1], [2.1, 2.4]),
+}
 
 export interface CitadelGuardRoute {
   x0: number
@@ -303,7 +325,7 @@ function makeGuardRoute(
 }
 
 export const CITADEL_GUARD_ROUTES: readonly CitadelGuardRoute[] = [
-  makeGuardRoute(-2.1, 7.1, 2.1, 7.1, 0.24, 0.38, 0),
+  makeGuardRoute(-1.25, 6.15, 1.25, 6.15, 0.24, 0.38, 0),
   makeGuardRoute(-9.8, 3.95, -3.2, 3.95, 0.24, 0.32, 1.4),
   makeGuardRoute(3.2, 3.95, 9.8, 3.95, 0.24, 0.34, 2.3),
   makeGuardRoute(-6.2, -3.55, 6.2, -3.55, 1.44, 0.28, 0.8),
@@ -342,17 +364,17 @@ export const TREE_PLACEMENTS: Array<{
   variant: 'primary' | 'secondary' | 'blossom'
 }> = [
   // Upper terrace northern/flank framing
-  makeTree(-10.1, 1.4, -8.3, 1.12, 'blossom'),
+  makeTree(-10.3, 1.4, -8.3, 1.12, 'blossom'),
   makeTree(-6.5, 1.4, -8.5, 1.05, 'primary'),
   makeTree(-2.7, 1.55, -8.4, 0.98, 'secondary'),
   makeTree(2.7, 1.55, -8.4, 1.02, 'blossom'),
   makeTree(6.8, 1.4, -8.5, 1.15, 'primary'),
-  makeTree(10.1, 1.4, -8.2, 1.08, 'secondary'),
+  makeTree(11.6, 1.4, -8.3, 1.08, 'secondary'),
 
   // Courtyard perimeter & outer meadows outside SW wall/moats
   makeTree(-12.7, 0.2, 2.0, 1.05, 'blossom'),
   makeTree(-12.8, 0.2, 6.2, 0.95, 'primary'),
-  makeTree(12.7, 0.2, 1.8, 1.02, 'secondary'),
+  makeTree(13.2, 0.2, 2.2, 1.02, 'secondary'),
   makeTree(12.8, 0.2, 6.2, 0.96, 'blossom'),
   makeTree(-8.8, 0.2, 11.6, 1.08, 'primary'),
   makeTree(-3.4, 0.2, 14.3, 0.92, 'blossom'),

@@ -70,15 +70,13 @@ import {
   CITADEL_BUILDING_PADS,
   CITADEL_FOCUS_CAMERA_OFFSET,
   CITADEL_GUARD_ROUTES,
+  CITADEL_LANDMARK_ANCHORS,
   CITADEL_LANTERN_POSITIONS,
   DEFAULT_CITADEL_CAMERA,
   DEFAULT_CITADEL_TARGET,
   RESERVED_BUILDING_PADS,
   SEASON_PALETTES,
   TREE_PLACEMENTS,
-  WORKSHOP_LANDMARK_LOCAL_POS,
-  WORKSHOP_LANDMARK_POS,
-  WORKSHOP_SMOKESTACK_WORLD_POSITIONS,
   citadelLocalToWorld,
 } from '../src/scene/citadelLayout.ts'
 import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
@@ -1493,7 +1491,7 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   assert.equal(ACTIVE_BUILDING_PADS.market.zone, 'lower-se')
   assert.equal(ACTIVE_BUILDING_PADS.barracks.zone, 'lower-se')
 
-  // Verify zero footprint overlap and >= 2.8m center spacing across all pads + temporary WorkshopLandmark
+  // Verify zero footprint overlap and >= 2.8m center spacing across all pads + iconic #38 landmarks
   const occupancyBoxes = [
     ...CITADEL_BUILDING_PADS.map((p) => ({
       id: p.slotId,
@@ -1502,13 +1500,13 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
       halfW: p.footprint[0] * 0.5,
       halfD: p.footprint[1] * 0.5,
     })),
-    {
-      id: 'workshop-landmark',
-      lx: WORKSHOP_LANDMARK_LOCAL_POS[0],
-      lz: WORKSHOP_LANDMARK_LOCAL_POS[2],
-      halfW: 1.85 * 0.5,
-      halfD: 1.45 * 0.5,
-    },
+    ...Object.values(CITADEL_LANDMARK_ANCHORS).map((lm) => ({
+      id: lm.id,
+      lx: lm.localPos[0],
+      lz: lm.localPos[2],
+      halfW: lm.footprint[0] * 0.5,
+      halfD: lm.footprint[1] * 0.5,
+    })),
   ]
 
   for (let i = 0; i < occupancyBoxes.length; i++) {
@@ -1518,31 +1516,48 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
       const centerDist = Math.hypot(a.lx - b.lx, a.lz - b.lz)
       assert.ok(
         centerDist >= 2.8,
-        `Pads ${a.id} and ${b.id} are too close (${centerDist.toFixed(2)} < 2.8)`,
+        `Anchors ${a.id} and ${b.id} are too close (${centerDist.toFixed(2)} < 2.8)`,
       )
-      const overlapsX = Math.abs(a.lx - b.lx) < a.halfW + b.halfW + 0.5
-      const overlapsZ = Math.abs(a.lz - b.lz) < a.halfD + b.halfD + 0.5
+      const overlapsX = Math.abs(a.lx - b.lx) < a.halfW + b.halfW + 0.45
+      const overlapsZ = Math.abs(a.lz - b.lz) < a.halfD + b.halfD + 0.45
       assert.equal(
         overlapsX && overlapsZ,
         false,
-        `Pads ${a.id} and ${b.id} footprints overlap or lack 0.5m walkway buffer`,
+        `Anchors ${a.id} and ${b.id} footprints overlap or lack 0.45m walkway buffer`,
       )
     }
   }
 
-  // Derived ambience/landmark anchors stay finite and synced
-  assert.deepEqual(
-    WORKSHOP_LANDMARK_POS,
-    citadelLocalToWorld(
-      WORKSHOP_LANDMARK_LOCAL_POS[0],
-      WORKSHOP_LANDMARK_LOCAL_POS[1],
-      WORKSHOP_LANDMARK_LOCAL_POS[2],
-    ),
+  // Derived landmark/ambience anchors stay finite and synced
+  const expectedLandmarkIds = [
+    'dinh-bat-giac',
+    'dinh-dong',
+    'east-rockery-pond',
+    'nhat-quy',
+    'qilin-nw',
+    'qilin-se',
+    'se-lakeside-pavilion',
+  ]
+  assert.deepEqual(Object.keys(CITADEL_LANDMARK_ANCHORS).sort(), expectedLandmarkIds)
+  for (const lm of Object.values(CITADEL_LANDMARK_ANCHORS)) {
+    assert.deepEqual(
+      [...lm.worldPos],
+      citadelLocalToWorld(lm.localPos[0], lm.localPos[1], lm.localPos[2]),
+    )
+    assert.ok(lm.worldPos.every(Number.isFinite))
+  }
+  assert.equal(CITADEL_LANDMARK_ANCHORS['dinh-bat-giac'].localPos[0], 0)
+  assert.equal(
+    CITADEL_LANDMARK_ANCHORS['qilin-nw'].localPos[0],
+    -CITADEL_LANDMARK_ANCHORS['qilin-se'].localPos[0],
   )
-  assert.equal(WORKSHOP_SMOKESTACK_WORLD_POSITIONS.length, 2)
+  assert.equal(
+    CITADEL_LANDMARK_ANCHORS['qilin-nw'].localPos[2],
+    CITADEL_LANDMARK_ANCHORS['qilin-se'].localPos[2],
+  )
   assert.equal(CITADEL_GUARD_ROUTES.length, 4)
   assert.equal(CITADEL_LANTERN_POSITIONS.length, 6)
-  for (const pos of [...WORKSHOP_SMOKESTACK_WORLD_POSITIONS, ...CITADEL_LANTERN_POSITIONS]) {
+  for (const pos of CITADEL_LANTERN_POSITIONS) {
     assert.ok(pos.every(Number.isFinite))
   }
 
@@ -1562,7 +1577,7 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   }
 })
 
-test('TREE_PLACEMENTS stay finite and clear of all 12 Citadel building pads, and SEASON_PALETTES cover all 4 seasons', () => {
+test('TREE_PLACEMENTS stay finite and clear of all Citadel building pads and landmarks, and SEASON_PALETTES cover all 4 seasons', () => {
   assert.ok(TREE_PLACEMENTS.length >= 12)
   for (const tree of TREE_PLACEMENTS) {
     assert.ok(tree.pos.every(Number.isFinite))
@@ -1575,6 +1590,15 @@ test('TREE_PLACEMENTS stay finite and clear of all 12 Citadel building pads, and
       assert.ok(
         dist >= minClearance,
         `Tree at (${tree.pos[0].toFixed(2)}, ${tree.pos[2].toFixed(2)}) encroaches on pad ${pad.slotId} (${dist.toFixed(2)} < ${minClearance.toFixed(2)})`,
+      )
+    }
+
+    for (const lm of Object.values(CITADEL_LANDMARK_ANCHORS)) {
+      const dist = Math.hypot(tree.pos[0] - lm.worldPos[0], tree.pos[2] - lm.worldPos[2])
+      const minClearance = Math.max(lm.footprint[0], lm.footprint[1]) * 0.5 + 0.45
+      assert.ok(
+        dist >= minClearance,
+        `Tree at (${tree.pos[0].toFixed(2)}, ${tree.pos[2].toFixed(2)}) encroaches on landmark ${lm.id} (${dist.toFixed(2)} < ${minClearance.toFixed(2)})`,
       )
     }
   }

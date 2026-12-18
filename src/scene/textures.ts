@@ -12,6 +12,9 @@ export interface ProceduralTextureSet {
   waterRipple: CanvasTexture
   meadowNoise: CanvasTexture
   dragonRelief: CanvasTexture
+  crimsonCarpet: CanvasTexture
+  gildedRunner: CanvasTexture
+  bronzePatina: CanvasTexture
 }
 
 const cachedTexturesByQuality = new Map<GraphicsQuality, ProceduralTextureSet>()
@@ -373,6 +376,115 @@ export function getProceduralTextures(
     1,
   )
 
+  const crimsonCarpet = makeCanvasTexture(
+    size,
+    size,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#991f1a'
+      ctx.fillRect(0, 0, w, h)
+
+      // Gold imperial border trim along left & right edges
+      const trimW = Math.round(14 * scale)
+      ctx.fillStyle = '#dfb152'
+      ctx.fillRect(0, 0, trimW, h)
+      ctx.fillRect(w - trimW, 0, trimW, h)
+
+      ctx.fillStyle = '#681410'
+      ctx.fillRect(trimW, 0, Math.round(3 * scale), h)
+      ctx.fillRect(w - trimW - Math.round(3 * scale), 0, Math.round(3 * scale), h)
+
+      // Coiled imperial gold dragon medallion & step weave
+      if (isHigh) {
+        for (let y = 0; y < h; y += 16) {
+          ctx.fillStyle = 'rgba(255, 224, 150, 0.1)'
+          ctx.fillRect(trimW + 4, y, w - trimW * 2 - 8, 2)
+        }
+      }
+      ctx.strokeStyle = '#f2cc6c'
+      ctx.lineWidth = Math.max(2, Math.round(4 * scale))
+      ctx.beginPath()
+      ctx.arc(w * 0.5, h * 0.5, w * 0.18, 0, Math.PI * 2)
+      ctx.stroke()
+
+      ctx.strokeStyle = '#ffd97e'
+      ctx.lineWidth = Math.max(1, Math.round(2.5 * scale))
+      ctx.beginPath()
+      ctx.arc(w * 0.5, h * 0.5, w * 0.1, 0.25, Math.PI * 1.8)
+      ctx.stroke()
+    },
+    1,
+    2,
+  )
+
+  const gildedRunner = makeCanvasTexture(
+    size,
+    size,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#e5cf9d'
+      ctx.fillRect(0, 0, w, h)
+
+      // Golden imperial dragon runner down the center
+      const runnerW = Math.round(w * 0.44)
+      const runnerX = Math.round((w - runnerW) * 0.5)
+      ctx.fillStyle = '#d99e32'
+      ctx.fillRect(runnerX, 0, runnerW, h)
+
+      ctx.fillStyle = '#f6da7c'
+      ctx.fillRect(runnerX + Math.round(4 * scale), 0, runnerW - Math.round(8 * scale), h)
+
+      // Carved stone stair lines & dragon motif
+      const stepY = 20 * scale
+      for (let y = 0; y < h; y += stepY) {
+        ctx.fillStyle = 'rgba(130, 102, 56, 0.28)'
+        ctx.fillRect(0, y, w, Math.round(2 * scale))
+      }
+
+      ctx.strokeStyle = '#a86716'
+      ctx.lineWidth = Math.max(2, Math.round(4 * scale))
+      ctx.beginPath()
+      ctx.moveTo(w * 0.5, h * 0.12)
+      ctx.bezierCurveTo(w * 0.38, h * 0.35, w * 0.62, h * 0.65, w * 0.5, h * 0.88)
+      ctx.stroke()
+    },
+    1,
+    2,
+  )
+
+  const bronzePatina = makeCanvasTexture(
+    size,
+    size,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#6f653d'
+      ctx.fillRect(0, 0, w, h)
+
+      const bandCount = 6
+      for (let i = 0; i < bandCount; i++) {
+        const y = (i * h) / bandCount
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(104, 138, 114, 0.28)' : 'rgba(176, 148, 82, 0.24)'
+        ctx.fillRect(0, y, w, h / bandCount)
+      }
+
+      // Archaic bronze Taotie key-fret band
+      ctx.strokeStyle = '#b99d55'
+      ctx.lineWidth = Math.max(1.5, Math.round(3 * scale))
+      const step = 16 * scale
+      for (let x = 0; x < w; x += step) {
+        ctx.strokeRect(x + 2 * scale, h * 0.35, step - 4 * scale, h * 0.3)
+      }
+
+      if (isHigh) {
+        for (let i = 0; i < 140; i++) {
+          const px = (i * 67) % w
+          const py = (i * 101) % h
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(84, 142, 122, 0.35)' : 'rgba(220, 194, 116, 0.22)'
+          ctx.fillRect(px, py, 3, 2)
+        }
+      }
+    },
+    2,
+    1,
+  )
+
   const textureSet: ProceduralTextureSet = {
     cobaltRoof,
     ochreRoof,
@@ -382,6 +494,9 @@ export function getProceduralTextures(
     waterRipple,
     meadowNoise,
     dragonRelief,
+    crimsonCarpet,
+    gildedRunner,
+    bronzePatina,
   }
   cachedTexturesByQuality.set(quality, textureSet)
   return textureSet
@@ -426,4 +541,11 @@ export function advanceWaterTextureOffset(deltaY: number, deltaX = 0): void {
     const nextY = (texSet.waterRipple.offset.y + deltaY) % 1
     texSet.waterRipple.offset.set(nextX, nextY)
   }
+}
+
+export function resolveBuildingTextures(graphics: GraphicsQuality, useTextures: boolean) {
+  const lod = getLodProfile(graphics)
+  const textures = useTextures && lod.textureSize > 0 ? getProceduralTextures(graphics) : null
+  const texKey = textures ? `tex-${lod.textureSize}` : 'flat'
+  return { lod, textures, texKey }
 }

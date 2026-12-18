@@ -10,8 +10,6 @@ import {
   CITADEL_AXIS_ROTATION_Y,
   CITADEL_GUARD_ROUTES,
   CITADEL_LANTERN_POSITIONS,
-  WORKSHOP_LANDMARK_POS,
-  WORKSHOP_SMOKESTACK_WORLD_POSITIONS,
 } from './citadelLayout.ts'
 
 export interface UpgradePulse {
@@ -183,52 +181,6 @@ function ImperialLanterns() {
   )
 }
 
-function ChimneySmoke() {
-  const groupRef = useRef<Group>(null)
-  const puffs = useMemo(() => {
-    const [stackA, stackB] = WORKSHOP_SMOKESTACK_WORLD_POSITIONS
-    return [
-      { x: stackA[0], z: stackA[2], offset: 0 },
-      { x: stackA[0], z: stackA[2], offset: 0.33 },
-      { x: stackA[0], z: stackA[2], offset: 0.66 },
-      { x: stackB[0], z: stackB[2], offset: 0.18 },
-      { x: stackB[0], z: stackB[2], offset: 0.52 },
-      { x: stackB[0], z: stackB[2], offset: 0.84 },
-    ]
-  }, [])
-
-  const baseSmokeY = WORKSHOP_LANDMARK_POS[1] + 2.0
-
-  useFrame(({ clock }) => {
-    const g = groupRef.current
-    if (!g) return
-    const t = clock.elapsedTime
-    g.children.forEach((child, idx) => {
-      const p = puffs[idx]
-      if (!p) return
-      const cycle = (t * 0.32 + p.offset) % 1
-      child.position.set(
-        p.x + Math.sin(cycle * 5 + idx) * 0.14,
-        baseSmokeY + cycle * 2.1,
-        p.z - cycle * 0.35,
-      )
-      const s = 0.14 + cycle * 0.28
-      child.scale.setScalar(s)
-    })
-  })
-
-  return (
-    <group ref={groupRef}>
-      {puffs.map((_, idx) => (
-        <mesh key={idx}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color="#dde3e8" transparent opacity={0.42} roughness={0.95} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
 function PatrollingGuards() {
   const guardsRef = useRef<Group>(null)
 
@@ -351,7 +303,6 @@ export function CitadelAmbience({ season, graphics, upgradePulse }: CitadelAmbie
       <SeasonalParticles season={season} count={preset.particleCount} />
       {preset.showClouds && <DriftingClouds />}
       {preset.showLanternGlow && <ImperialLanterns />}
-      {preset.showChimneySmoke && <ChimneySmoke />}
       {preset.showPatrolGuards && <PatrollingGuards />}
       {upgradePulse && <UpgradeBurstEffect pulse={upgradePulse} />}
     </>

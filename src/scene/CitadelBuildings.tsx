@@ -7,13 +7,8 @@ import { BUILDINGS, getBuildingTier } from '../game/data.ts'
 import { pickLocalized } from '../game/i18n.ts'
 import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { BuildingId } from '../game/types.ts'
-import {
-  BUILDING_POSITIONS,
-  CITADEL_AXIS_ROTATION_Y,
-  WORKSHOP_LANDMARK_POS,
-} from './citadelLayout.ts'
-import { getLodProfile } from './lod.ts'
-import { getProceduralTextures } from './textures.ts'
+import { BUILDING_POSITIONS, CITADEL_AXIS_ROTATION_Y } from './citadelLayout.ts'
+import { resolveBuildingTextures } from './textures.ts'
 
 export interface InteractiveBuildingProps {
   id: BuildingId
@@ -25,13 +20,6 @@ export interface InteractiveBuildingProps {
   upgradeSeq?: number
   language?: Language
   onSelect: (id: BuildingId) => void
-}
-
-function resolveBuildingTextures(graphics: GraphicsQuality, useTextures: boolean) {
-  const lod = getLodProfile(graphics)
-  const textures = useTextures && lod.textureSize > 0 ? getProceduralTextures(graphics) : null
-  const texKey = textures ? `tex-${lod.textureSize}` : 'flat'
-  return { lod, textures, texKey }
 }
 
 function BuildingBounceGroup({
@@ -204,7 +192,7 @@ function BuildingTag({
   )
 }
 
-function CobaltHipRoof({
+export function CobaltHipRoof({
   width,
   depth,
   height,
@@ -262,7 +250,7 @@ function CobaltHipRoof({
   )
 }
 
-function RedBanner({
+export function RedBanner({
   position,
   color = '#b22c24',
   height = 1.15,
@@ -1795,11 +1783,20 @@ export function CentralOctagonalPavilion({
         )}
       </group>
 
-      {/* Axial stone arched bridges linking Gate Plaza -> Đình Bát Giác -> Forecourt */}
-      {[4.65, -0.1].map((bz, bIdx) => (
-        <group key={bIdx} position={[0, 0.14, bz]}>
-          <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
-            <boxGeometry args={[1.45, 0.24, 2.15]} />
+      {/* Stepped Cruciform White-Stone Bridge (4 cardinal arms linking Đình Bát Giác dais) */}
+      {[
+        { pos: [0, 0.14, 4.65] as const, rotY: 0, len: 2.15 },
+        { pos: [0, 0.14, 0.35] as const, rotY: 0, len: 1.5 },
+        { pos: [-1.9, 0.14, 2.3] as const, rotY: Math.PI / 2, len: 1.65 },
+        { pos: [1.9, 0.14, 2.3] as const, rotY: Math.PI / 2, len: 1.65 },
+      ].map((arm, bIdx) => (
+        <group
+          key={bIdx}
+          position={[arm.pos[0], arm.pos[1], arm.pos[2]]}
+          rotation={[0, arm.rotY, 0]}
+        >
+          <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
+            <boxGeometry args={[1.38, 0.22, arm.len]} />
             <meshStandardMaterial
               key={texKey}
               color="#d8d2c7"
@@ -1807,15 +1804,16 @@ export function CentralOctagonalPavilion({
               roughness={0.85}
             />
           </mesh>
+          {/* Stepped central crest & stone balustrades */}
           {lod.showBuildingTrims && (
             <>
-              <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.34, 0]}>
-                <boxGeometry args={[1.55, 0.1, 1.1]} />
-                <meshStandardMaterial color="#e1dbd0" roughness={0.82} />
+              <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.33, 0]}>
+                <boxGeometry args={[1.46, 0.1, arm.len * 0.54]} />
+                <meshStandardMaterial color="#e5dfd4" roughness={0.82} />
               </mesh>
-              {[-0.66, 0.66].map((rx) => (
-                <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.44, 0]}>
-                  <boxGeometry args={[0.1, 0.22, 2.1]} />
+              {[-0.63, 0.63].map((rx) => (
+                <mesh key={rx} castShadow={lod.castShadowsOnProps} position={[rx, 0.42, 0]}>
+                  <boxGeometry args={[0.1, 0.22, arm.len - 0.06]} />
                   <meshStandardMaterial color="#bfb8aa" roughness={0.85} />
                 </mesh>
               ))}
@@ -2093,47 +2091,6 @@ export function CityGateWall({
             ))}
           </group>
         ))}
-    </group>
-  )
-}
-
-export function WorkshopLandmark({
-  useTextures = true,
-  graphics = 'high',
-}: {
-  useTextures?: boolean
-  graphics?: GraphicsQuality
-}) {
-  const { lod, textures, texKey } = resolveBuildingTextures(graphics, useTextures)
-  return (
-    <group position={WORKSHOP_LANDMARK_POS} rotation={[0, CITADEL_AXIS_ROTATION_Y, 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.36, 0]}>
-        <boxGeometry args={[1.65, 0.72, 1.25]} />
-        <meshStandardMaterial
-          key={texKey}
-          color="#8d6b47"
-          map={textures?.timberPlank}
-          roughness={0.86}
-        />
-      </mesh>
-      <CobaltHipRoof
-        width={1.85}
-        depth={1.45}
-        height={0.5}
-        y={0.72}
-        highlighted={false}
-        graphics={graphics}
-        useTextures={useTextures}
-        roofColor="#4f5863"
-        roofHighlight="#5e6875"
-      />
-      {/* Twin industrial brick/stone smokestacks */}
-      {[-0.45, 0.42].map((sx, idx) => (
-        <mesh key={idx} castShadow={lod.castShadowsOnProps} position={[sx, 1.25, -0.35]}>
-          <cylinderGeometry args={[0.14, 0.2, 1.65, lod.cylinderSegments]} />
-          <meshStandardMaterial color="#7d7267" roughness={0.9} />
-        </mesh>
-      ))}
     </group>
   )
 }
