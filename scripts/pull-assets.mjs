@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
   existsSync,
@@ -58,13 +59,22 @@ async function fetchJson(url) {
   return res.json()
 }
 
-async function fetchBinary(url) {
-  const res = await fetch(url)
+async function fetchBinary(url, headers = undefined) {
+  const res = await fetch(url, headers ? { headers } : undefined)
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching ${url}`)
   }
   const arrayBuf = await res.arrayBuffer()
   return Buffer.from(arrayBuf)
+}
+
+function hasGdriveCli() {
+  try {
+    execFileSync('gdrive', ['--version'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
 }
 
 function cleanStalePublicModels(dir) {
@@ -115,6 +125,8 @@ async function main() {
     throw new Error('Asset manifest must be a JSON array.')
   }
 
+  const accessToken = (process.env.GDRIVE_ACCESS_TOKEN || '').trim()
+  const useGdriveCli = !localDir && !accessToken && hasGdriveCli()
   const normalized = []
   for (const raw of rawEntries) {
     const entry = normalizeEntry(raw)
@@ -122,6 +134,7 @@ async function main() {
       typeof raw.relativeGlbPath === 'string' && raw.relativeGlbPath.trim()
         ? raw.relativeGlbPath.replace(/^\/+/, '')
         : `models/${entry.id}/${entry.id}.glb`
+    const glbDriveId = typeof raw.glbDriveId === 'string' ? raw.glbDriveId.trim() : ''
     const outGlbPath = path.join(OUT_DIR, `${entry.id}.glb`)
 
     if (localDir) {
@@ -133,6 +146,29 @@ async function main() {
       validateGlbBuffer(buf, srcGlbPath)
       copyFileSync(srcGlbPath, outGlbPath)
       console.log(`  Copied ${entry.id}.glb (${(buf.byteLength / (1024 * 1024)).toFixed(2)} MB)`)
+    } else if (glbDriveId) {
+      if (accessToken) {
+        const driveUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(glbDriveId)}?alt=media`
+        const buf = await fetchBinary(driveUrl, { Authorization: `Bearer ${accessToken}` })
+        validateGlbBuffer(buf, driveUrl)
+        writeFileSync(outGlbPath, buf)
+        console.log(
+          `  Downloaded ${entry.id}.glb (${(buf.byteLength / (1024 * 1024)).toFixed(2)} MB) via Google Drive API`,
+        )
+      } else if (useGdriveCli) {
+        execFileSync('gdrive', ['readonly', 'download', glbDriveId, '--out', outGlbPath], {
+          stdio: 'inherit',
+        })
+        const buf = readFileSync(outGlbPath)
+        validateGlbBuffer(buf, outGlbPath)
+        console.log(
+          `  Downloaded ${entry.id}.glb (${(buf.byteLength / (1024 * 1024)).toFixed(2)} MB) via gdrive CLI`,
+        )
+      } else {
+        throw new Error(
+          `Model ${entry.id} is hosted on Google Drive (${glbDriveId}). Set GDRIVE_ACCESS_TOKEN (CI WIF), connect the gdrive CLI, or pass --local-dir.`,
+        )
+      }
     } else {
       const mediaUrl = `https://media.githubusercontent.com/media/${repo}/${ref}/${relGlb}`
       const buf = await fetchBinary(mediaUrl)
