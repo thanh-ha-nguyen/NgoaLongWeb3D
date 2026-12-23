@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Game Studio Team">
+  <!-- Transparent square logo with ~10% margin, legible on light & dark themes -->
+  <path
+    d="M64 14L108 32v30c0 27-19 46-44 52-25-6-44-25-44-52V32L64 14z"
+    fill="#1f9d74"
+    stroke="#d9a441"
+    stroke-width="6"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M64 28L92 40v21c0 18-12 31-28 36-16-5-28-18-28-36V40L64 28z"
+    fill="none"
+    stroke="#fef3c7"
+    stroke-width="2.5"
+    stroke-opacity="0.7"
+  />
+  <!-- Connected triad emblem representing collaborative team agents -->
+  <line x1="64" y1="45" x2="46" y2="75" stroke="#fef3c7" stroke-width="4" stroke-linecap="round" />
+  <line x1="64" y1="45" x2="82" y2="75" stroke="#fef3c7" stroke-width="4" stroke-linecap="round" />
+  <line x1="46" y1="75" x2="82" y2="75" stroke="#fef3c7" stroke-width="4" stroke-linecap="round" />
+  <circle cx="64" cy="45" r="8" fill="#d9a441" stroke="#0b3b2c" stroke-width="2.5" />
+  <circle cx="46" cy="75" r="7" fill="#fef3c7" stroke="#0b3b2c" stroke-width="2.5" />
+  <circle cx="82" cy="75" r="7" fill="#fef3c7" stroke="#0b3b2c" stroke-width="2.5" />
+</svg>
