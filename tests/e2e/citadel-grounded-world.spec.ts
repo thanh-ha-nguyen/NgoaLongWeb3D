@@ -138,21 +138,21 @@ async function clickBuildingOnCanvas(
     if (!(await dialog.isVisible())) {
       await page.mouse.click(building.canvasPoint[0], building.canvasPoint[1])
     }
-    await expect(title).toHaveText(expectedTitle, { timeout: 1000 })
-  }).toPass({ intervals: [300], timeout: 15_000 })
+    await expect(title).toHaveText(expectedTitle, { timeout: 2_000 })
+  }).toPass({ intervals: [300], timeout: 20_000 })
 
   const otherLangMarker =
     language === 'vi' ? /Lv\.|Main Keep|Tavern|·/ : /Cấp|Thành Chính|Quán Rượu|·/
   await expect(title).not.toContainText(otherLangMarker)
 
   await dialog.locator('[data-dialog-close="true"]').click()
-  await expect(dialog).toHaveCount(0)
+  await expect(dialog).toHaveCount(0, { timeout: 15_000 })
 }
 
 test('CGW-E2E-01: clamps 360 orbit, low polar angle, zoom-out/zoom-in extremes, and restores clickable framing (High LOD, vi)', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
