@@ -162,17 +162,27 @@ async function skipBattleToReport(page: Page) {
   const skipBtn = page.locator('#battle-skip-btn')
   const cutsceneOverlay = page.locator('.cutscene-root')
 
-  await expect(reportOverlay.or(skipBtn)).toBeVisible({ timeout: 25_000 })
+  await expect(reportOverlay.or(skipBtn)).toBeVisible({ timeout: 30_000 })
 
-  const deadline = Date.now() + 45_000
+  const deadline = Date.now() + 60_000
   while (!(await reportOverlay.isVisible())) {
     if (await cutsceneOverlay.isVisible()) {
       await page.keyboard.press('Space')
-      if (await cutsceneOverlay.isVisible()) {
-        await cutsceneOverlay.click({ timeout: 1500 }).catch(() => undefined)
+      const dismissed = await cutsceneOverlay
+        .waitFor({ state: 'hidden', timeout: 2_500 })
+        .then(() => true)
+        .catch(() => false)
+      if (!dismissed && (await cutsceneOverlay.isVisible())) {
+        await cutsceneOverlay.click({ timeout: 3_000 }).catch(() => undefined)
+        await cutsceneOverlay.waitFor({ state: 'hidden', timeout: 2_500 }).catch(() => undefined)
+      }
+      if (await skipBtn.isVisible()) {
+        await skipBtn.click({ timeout: 5_000 }).catch(() => undefined)
+        await reportOverlay.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined)
       }
     } else if (await skipBtn.isVisible()) {
-      await skipBtn.click({ timeout: 1500 }).catch(() => undefined)
+      await skipBtn.click({ timeout: 5_000 }).catch(() => undefined)
+      await reportOverlay.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined)
     }
     if (Date.now() > deadline) {
       break
@@ -180,7 +190,7 @@ async function skipBattleToReport(page: Page) {
     await page.waitForTimeout(150)
   }
 
-  await expect(reportOverlay).toBeVisible()
+  await expect(reportOverlay).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('#battle-return-citadel-btn')).toBeVisible()
 }
 
@@ -503,7 +513,7 @@ test('renders strictly monolingual SceneLoadingShell while lazy chunks are delay
 test('preserves WebGL canvas health, LOD presets, and monolingual UI across multi-LOD Citadel <-> Battle round trips', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   ensureBuiltDist()
 
   await withDistServer(async (baseUrl) => {

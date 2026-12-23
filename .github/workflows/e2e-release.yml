@@ -21,8 +21,14 @@ concurrency:
 
 jobs:
   e2e:
-    name: Playwright E2E Suite
+    name: Playwright E2E Suite (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: >-
+          ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.spec != '') && '["1/1"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
 
     steps:
       - name: Checkout repository
@@ -56,22 +62,23 @@ jobs:
       - name: Run Playwright E2E tests
         env:
           E2E_SPEC: ${{ inputs.spec }}
+          PLAYWRIGHT_SHARD: ${{ matrix.shard }}
         run: |
           if [ -n "$E2E_SPEC" ]; then
             if [[ "$E2E_SPEC" == -* ]]; then
               echo "Invalid spec input: cannot start with '-'" >&2
               exit 1
             fi
-            pnpm exec playwright test "$E2E_SPEC"
+            pnpm exec playwright test --workers=1 "$E2E_SPEC"
           else
-            pnpm test:e2e
+            pnpm exec playwright test --workers=1 --shard="$PLAYWRIGHT_SHARD"
           fi
 
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ github.run_id }}
+          name: playwright-report-${{ github.run_id }}-${{ strategy.job-index }}
           path: |
             playwright-report/
             test-results/
