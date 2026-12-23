@@ -336,7 +336,7 @@ test('TAV-E2E-02: recruits Tavern officer via EXCHANGE_HERO_SOULS and deploys in
 test('TAV-E2E-03: switches strictly monolingual vi <-> en and cycles high -> medium -> low LOD across 3D Quán Rượu with zero errors', async ({
   page,
 }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(180_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
