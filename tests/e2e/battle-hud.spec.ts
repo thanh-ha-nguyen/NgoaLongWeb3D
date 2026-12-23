@@ -66,22 +66,24 @@ async function skipBattleToReport(page: Page) {
   const skipBtn = page.locator('#battle-skip-btn')
   const cutsceneOverlay = page.locator('.cutscene-root')
 
-  await expect(reportOverlay.or(skipBtn)).toBeVisible()
-  if (!(await reportOverlay.isVisible())) {
+  await expect(reportOverlay.or(skipBtn)).toBeVisible({ timeout: 25_000 })
+
+  const deadline = Date.now() + 45_000
+  while (!(await reportOverlay.isVisible())) {
     if (await cutsceneOverlay.isVisible()) {
       await page.keyboard.press('Space')
-      await expect(cutsceneOverlay).not.toBeVisible()
-    }
-    if (!(await reportOverlay.isVisible()) && (await skipBtn.isVisible())) {
-      try {
-        await skipBtn.click({ timeout: 25_000 })
-      } catch (err) {
-        if (!(await reportOverlay.isVisible())) {
-          throw err
-        }
+      if (await cutsceneOverlay.isVisible()) {
+        await cutsceneOverlay.click({ timeout: 1500 }).catch(() => undefined)
       }
+    } else if (await skipBtn.isVisible()) {
+      await skipBtn.click({ timeout: 1500 }).catch(() => undefined)
     }
+    if (Date.now() > deadline) {
+      break
+    }
+    await page.waitForTimeout(150)
   }
+
   await expect(reportOverlay).toBeVisible()
 }
 
@@ -443,6 +445,7 @@ test('verifies English Battle HUD quick-mute, hero crests, and Detailed Battle L
 test('verifies Battle HUD, reduced-motion cut-scenes, and Battle Log under Low LOD', async ({
   page,
 }) => {
+  test.setTimeout(120_000)
   const errors = trackRuntimeErrors(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')

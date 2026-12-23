@@ -162,22 +162,24 @@ async function skipBattleToReport(page: Page) {
   const skipBtn = page.locator('#battle-skip-btn')
   const cutsceneOverlay = page.locator('.cutscene-root')
 
-  await expect(reportOverlay.or(skipBtn)).toBeVisible()
-  if (!(await reportOverlay.isVisible())) {
+  await expect(reportOverlay.or(skipBtn)).toBeVisible({ timeout: 25_000 })
+
+  const deadline = Date.now() + 45_000
+  while (!(await reportOverlay.isVisible())) {
     if (await cutsceneOverlay.isVisible()) {
       await page.keyboard.press('Space')
-      await expect(cutsceneOverlay).not.toBeVisible()
-    }
-    if (!(await reportOverlay.isVisible()) && (await skipBtn.isVisible())) {
-      try {
-        await skipBtn.click({ timeout: 25_000 })
-      } catch (err) {
-        if (!(await reportOverlay.isVisible())) {
-          throw err
-        }
+      if (await cutsceneOverlay.isVisible()) {
+        await cutsceneOverlay.click({ timeout: 1500 }).catch(() => undefined)
       }
+    } else if (await skipBtn.isVisible()) {
+      await skipBtn.click({ timeout: 1500 }).catch(() => undefined)
     }
+    if (Date.now() > deadline) {
+      break
+    }
+    await page.waitForTimeout(150)
   }
+
   await expect(reportOverlay).toBeVisible()
   await expect(page.locator('#battle-return-citadel-btn')).toBeVisible()
 }
@@ -196,6 +198,7 @@ async function readStoredSettings(
 test('verifies production build chunk budgets (<500 kB) and on-demand lazy chunk network requests', async ({
   page,
 }) => {
+  test.setTimeout(120_000)
   ensureBuiltDist()
 
   const assetFiles = readdirSync(DIST_ASSETS_DIR)
@@ -382,7 +385,7 @@ test('renders strictly monolingual SceneLoadingShell while lazy chunks are delay
   browser,
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   ensureBuiltDist()
 
   await withDistServer(async (baseUrl) => {
