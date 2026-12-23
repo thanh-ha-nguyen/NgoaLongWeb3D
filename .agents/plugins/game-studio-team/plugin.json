@@ -1,0 +1,13 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "game-studio-team",
+  "displayName": "Game Studio Team",
+  "version": "1.0.0",
+  "description": "Multi-agent game studio engineering team: custom role agents (product-owner, developer, tester, team-lead, release-manager), verb-named workflow skills, glob-scoped rules, and git safety hooks.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Triage and clarify a new feature request as product-owner",
+    "Claim and deliver the highest-priority issue as developer",
+    "Audit the next In review PR as team-lead"
+  ]
+}

@@ -1,6 +1,7 @@
 # NgoaLongWeb3D
 
 [![CI](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/ci.yml)
+[![Plugin CI](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/plugin-ci.yml/badge.svg?branch=main)](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/actions/workflows/plugin-ci.yml)
 
 A 3D Three Kingdoms strategy web game inspired by **Ngọa Long VNG** (`https://idngoalong.zing.vn/`), built with Vite, React 19, TypeScript 7, and React Three Fiber (Three.js).
 
@@ -67,4 +68,4 @@ pnpm dev
 - **[Architecture Guide](./docs/ARCHITECTURE.md)** — Module breakdown, data flow, combat/progression invariants, and extension registries
 - **[Post-MVP Roadmap](./docs/ROADMAP.md)** — Shipped milestones (`v0.1.0`, `v0.2.0`) and planned `v0.3.0+` enhancements
 - **[Workspace Rules](./AGENTS.md)** — Always-on conventions for contributors and AI agents
-- **[Workspace Skills](./.agents/skills/)** — Reusable procedures for feature development (`ngoalong-3d-feature`), screenshot-based releasing (`ngoalong-release-and-demo`), and the 5-agent engineering team (`product-owner`, `release-manager`, `developer`, `tester`, `team-lead`)
+- **[Game Studio Team Plugin](./.agents/plugins/game-studio-team/)** — 5 custom role agents (`product-owner`, `release-manager`, `developer`, `tester`, `team-lead`), 7 verb-named workflow skills, glob-scoped rules, shared board scripts, and git safety hooks (`pnpm validate:plugins`)
