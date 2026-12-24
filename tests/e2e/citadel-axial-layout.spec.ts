@@ -114,6 +114,15 @@ async function clickBuildingOnCanvas(
 
   await page.locator('#reset-camera-btn').click()
 
+  if (building.id === 'main-hall') {
+    await expect
+      .poll(
+        async () => page.evaluate("window.__NGOALONG_BUILDINGS__?.['main-hall']?.status ?? null"),
+        { timeout: 45_000 },
+      )
+      .toMatch(/^(ready|fallback|missing|error)$/)
+  }
+
   await expect(async () => {
     if (!(await dialog.isVisible())) {
       await page.mouse.click(building.canvasPoint[0], building.canvasPoint[1])
