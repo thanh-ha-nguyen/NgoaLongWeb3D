@@ -81,7 +81,9 @@ jobs:
             const hasPriority = [...labels].some((l) =>
               l.startsWith('priority:')
             );
-            const hasType = [...labels].some((l) => l.startsWith('type:'));
+            const hasType =
+              Boolean(issue.type?.name) ||
+              [...labels].some((l) => l.startsWith('type:'));
 
             const toAdd = [];
             const toRemove = new Set();

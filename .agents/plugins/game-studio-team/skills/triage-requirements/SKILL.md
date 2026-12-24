@@ -31,20 +31,21 @@ Present every issue to file/update (type, title, labels, parent epic, body summa
 
 Write **English specs with Vietnamese in-game terms** (e.g., `Thành Chính`, `Tháp Thí Luyện`, `Ngư Lân Trận`), matching [`.github/ISSUE_TEMPLATE/`](../../../../../.github/ISSUE_TEMPLATE/):
 
-| Type        | Prefix           | Labels                                                                             | Required Sections                                                                                                           |
-| :---------- | :--------------- | :--------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| Epic        | `[Epic] `        | `type:epic`, `role:product-owner`, `area:*`                                        | User Requirement/Problem, Gameplay Pillar Goal & 2D Ref, Child Vertical-Slice Issues, Exit Criteria                         |
-| Feature     | `[Feature] `     | `type:feature`, `role:product-owner`, `role:developer`, `area:*`, `priority:*`     | Parent Epic, Requirement, 2D Ref (opt), 3D/LOD, Domain & Monolingual HUD Scope, Acceptance Criteria                         |
-| Enhancement | `[Enhancement] ` | `type:enhancement`, `role:product-owner`, `role:developer`, `area:*`, `priority:*` | Parent Epic (opt), Requirement, Current Behavior, 2D Ref (opt), 3D/LOD, Domain & Monolingual HUD Scope, Acceptance Criteria |
-| Bug         | `[Bug] `         | `type:bug`, `role:product-owner`, `area:*`, `priority:*`                           | Graphics/LOD Mode, UI Language, Repro Steps, Expected vs Actual, Console/Build Logs                                         |
+| Type        | Prefix                     | Labels                                                                             | Required Sections                                                                                                           |
+| :---------- | :------------------------- | :--------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| Epic        | `[Epic] `                  | `type:epic`, `role:product-owner`, `area:*`                                        | User Requirement/Problem, Gameplay Pillar Goal & 2D Ref, Child Vertical-Slice Issues, Exit Criteria                         |
+| Feature     | _(none; `--type Feature`)_ | `role:product-owner`, `role:developer`, `area:*`, `priority:*`                     | Parent Epic, Requirement, 2D Ref (opt), 3D/LOD, Domain & Monolingual HUD Scope, Acceptance Criteria                         |
+| Enhancement | `[Enhancement] `           | `type:enhancement`, `role:product-owner`, `role:developer`, `area:*`, `priority:*` | Parent Epic (opt), Requirement, Current Behavior, 2D Ref (opt), 3D/LOD, Domain & Monolingual HUD Scope, Acceptance Criteria |
+| Bug         | `[Bug] `                   | `type:bug`, `role:product-owner`, `area:*`, `priority:*`                           | Graphics/LOD Mode, UI Language, Repro Steps, Expected vs Actual, Console/Build Logs                                         |
 
 - New animated character GLBs come from `thanh-ha-nguyen/NgoaLongWeb3D-GameAssets` (`artist` agent, pulled via `pnpm pull:assets`). Name the needed troop code/slug and keep the issue in **`Backlog`** until its asset PR merges to `GameAssets` `main`.
 - Use `N/A — new 3D-only mechanic` when no 2D ref applies; `N/A` when no art is needed.
 
 ```bash
+# Features use native --type Feature with clean titles (no [Feature] prefix or type:feature label)
 # Features/enhancements start in Backlog (status:needs-triage) — never set status:ready
-gh issue create --title "[Feature] <title>" --body-file <body.md> \
-  --label "type:feature,role:product-owner,role:developer,area:<area>,priority:normal,status:needs-triage"
+gh issue create --type Feature --title "<title>" --body-file <body.md> \
+  --label "role:product-owner,role:developer,area:<area>,priority:normal,status:needs-triage"
 
 # Link child to parent epic (also keep "Parent Epic: #<EPIC>" in body & update epic checklist)
 CHILD_ID=$(gh api repos/thanh-ha-nguyen/NgoaLongWeb3D/issues/<CHILD> --jq .id)

@@ -1,7 +1,7 @@
 name: Feature Request
 description: New vertical-slice gameplay or 3D resource feature for Developer and Tester
-title: '[Feature] '
-labels: ['type:feature', 'role:product-owner', 'status:needs-triage']
+type: Feature
+labels: ['role:product-owner', 'status:needs-triage']
 body:
   - type: input
     id: parent-epic
