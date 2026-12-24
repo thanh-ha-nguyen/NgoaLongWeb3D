@@ -38,18 +38,22 @@ Read [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) for active, shipped, an
 4. **Mode B — Start new release prep**: Open milestone `vX.Y.Z` with `closed_issues > 0`, `open_issues == 0`, zero open non-release PRs for that milestone, and no `release/vX.Y.Z` PR/tag/release.
 5. **Mode A — Triage Backlog & sync plan**: Un-milestoned non-epic issues, active-milestone `Backlog` issues ready for `Todo`, or missing/stale `docs/releases/vX.Y.Z-plan.md`.
 
-## 3. Mode A — Milestone Plan & `Todo` Promotion
+## 3. Mode A — Milestone Plan, Sub-Issues & `Todo` Promotion
 
 1. **Assign milestones** (create if missing; skip `type:epic` and unapproved future scope):
    ```bash
    gh api repos/thanh-ha-nguyen/NgoaLongWeb3D/milestones -f title="vX.Y.Z" -f description="<theme from ROADMAP.md>"
    gh issue edit <N> --milestone "vX.Y.Z"
    ```
-2. **Sync `docs/releases/vX.Y.Z-plan.md`** on `docs/vX.Y.Z-plan` (from `origin/main`): goals, `#issue` list + owners + order, art/LOD deliverables, E2E exit criteria, curated ≤ 3 `1280×720` screenshot plan, deferred items. Run `pnpm format && pnpm format:check`, commit, push, open PR (`--label "role:release"`), wait for CI (`gh pr checks <PR_NUM> --watch`), then `gh pr merge <PR_NUM> --merge --delete-branch`.
-3. **Promote eligible `Backlog` → `Todo`** only when in **active** milestone per `ROADMAP.md`, not `status:blocked` / paused (no open Draft PR or remote branch), not `type:epic`, and any required `GameAssets` GLB is merged in `GameAssets` `main`:
+2. **Decompose into native sub-issues & wire `blocked_by` DAG** (when a Feature/Enhancement/Bug has no children yet):
+   - Use clean titles **without** `[Task]` / `[Artist]` / `[Developer]` prefixes; track ownership via `role:artist` / `role:developer` labels and same milestone.
+   - Include optional `Budget: <N> cr` in Artist Tasks (defaults: `20` cr/building, `101` cr/char).
+   - Link sub-issues (`POST .../issues/<PARENT>/sub_issues -F sub_issue_id=<CHILD_ID>`) and native dependencies (`POST .../issues/<BLOCKED>/dependencies/blocked_by -F issue_id=<BLOCKER_ID>`): Developer Task `blocked_by` Artist Task and any cross-feature infra blocker.
+3. **Sync `docs/releases/vX.Y.Z-plan.md`** on `docs/vX.Y.Z-plan` (from `origin/main`): goals, parent/child Task & dependency DAG, owners, art/LOD deliverables, E2E exit criteria, ≤ 3 PNG plan, deferred items. Run `pnpm format && pnpm format:check`, commit, push, open PR (`--label "role:release"`), watch CI, then `gh pr merge <PR_NUM> --merge --delete-branch`.
+4. **Promote ONLY unblocked root Tasks `Backlog` → `Todo`** (`blocked_by_count == 0`, not `status:blocked`, not `type:epic`, not paused):
    ```bash
    .agents/plugins/game-studio-team/scripts/transition-issue.sh <N> "Todo"
-   gh issue comment <N> --body "Scoped into milestone \`vX.Y.Z\` and promoted to **Todo** (\`status:ready\`) by Release Manager (\`release-manager\`) per \`docs/ROADMAP.md\`."
+   gh issue comment <N> --body "Unblocked in milestone \`vX.Y.Z\`; promoted to **Todo** (\`status:ready\`) by \`release-manager\`."
    ```
 
 ## 4. Mode B — Release Prep (`release/vX.Y.Z`)
