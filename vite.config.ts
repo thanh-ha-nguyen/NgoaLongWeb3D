@@ -13,44 +13,88 @@ interface PublicGlbEntry {
   titleEn?: string
 }
 
-function readGeneratedManifestMap(publicModelsDir: string): Map<string, PublicGlbEntry> {
-  const map = new Map<string, PublicGlbEntry>()
-  const manifestPath = path.join(publicModelsDir, 'manifest.json')
-  if (!existsSync(manifestPath)) return map
+interface BuildingLodEntry {
+  glbPath: string
+  relativeGlbPath?: string
+  glbDriveId?: string
+  fileSizeBytes?: number
+  vertices?: number
+  triangles?: number
+}
+
+interface BuildingManifestEntry {
+  id: string
+  buildingId?: string
+  nameVi?: string
+  nameEn?: string
+  titleVi?: string
+  titleEn?: string
+  footprint?: [number, number]
+  hasSnow?: boolean
+  hasCourtyard?: boolean
+  parts?: string[]
+  blendDriveId?: string
+  lods?: Partial<Record<'low' | 'medium' | 'high', BuildingLodEntry>>
+}
+
+const BUILDING_TIERS = ['low', 'medium', 'high'] as const
+
+function readJsonArray<T>(filePath: string): T[] {
+  if (!existsSync(filePath)) return []
   try {
-    const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (item && typeof item === 'object' && typeof (item as PublicGlbEntry).id === 'string') {
-          map.set((item as PublicGlbEntry).id, item as PublicGlbEntry)
-        }
-      }
-    }
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+    return Array.isArray(parsed) ? (parsed as T[]) : []
   } catch {
-    // Ignore malformed local manifest and fall back to scanning directory
+    return []
+  }
+}
+
+function readCharacterManifestMap(publicModelsDir: string): Map<string, PublicGlbEntry> {
+  const map = new Map<string, PublicGlbEntry>()
+  const splitEntries = readJsonArray<PublicGlbEntry>(
+    path.join(publicModelsDir, 'characters', 'manifest.json'),
+  )
+  const legacyEntries =
+    splitEntries.length > 0
+      ? splitEntries
+      : readJsonArray<PublicGlbEntry>(path.join(publicModelsDir, 'manifest.json'))
+  for (const item of legacyEntries) {
+    if (item && typeof item === 'object' && typeof item.id === 'string') {
+      map.set(item.id, item)
+    }
   }
   return map
 }
 
-function scanPublicModels(publicModelsDir: string): PublicGlbEntry[] {
+function scanCharacterModels(publicModelsDir: string): PublicGlbEntry[] {
   if (!existsSync(publicModelsDir)) return []
-  const generatedMap = readGeneratedManifestMap(publicModelsDir)
+  const generatedMap = readCharacterManifestMap(publicModelsDir)
   const entries: PublicGlbEntry[] = []
 
-  function walk(currentDir: string, prefix: string) {
-    const items = readdirSync(currentDir, { withFileTypes: true }).sort((a, b) =>
+  const charsDir = path.join(publicModelsDir, 'characters')
+  if (existsSync(charsDir)) {
+    for (const item of readdirSync(charsDir, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),
-    )
-    for (const item of items) {
+    )) {
       if (item.isDirectory()) {
-        walk(path.join(currentDir, item.name), prefix ? `${prefix}/${item.name}` : item.name)
+        const expected = path.join(charsDir, item.name, `${item.name}.glb`)
+        if (!existsSync(expected)) continue
+        const fromManifest = generatedMap.get(item.name)
+        const entry: PublicGlbEntry = {
+          id: item.name,
+          glbPath: `/models/characters/${item.name}/${item.name}.glb`,
+        }
+        if (fromManifest?.nameVi) entry.nameVi = fromManifest.nameVi
+        if (fromManifest?.nameEn) entry.nameEn = fromManifest.nameEn
+        if (fromManifest?.titleVi) entry.titleVi = fromManifest.titleVi
+        if (fromManifest?.titleEn) entry.titleEn = fromManifest.titleEn
+        entries.push(entry)
       } else if (item.isFile() && item.name.toLowerCase().endsWith('.glb')) {
         const stem = item.name.slice(0, -4)
-        const id = prefix ? `${prefix}/${stem}` : stem
-        const fromManifest = generatedMap.get(id)
+        const fromManifest = generatedMap.get(stem)
         const entry: PublicGlbEntry = {
-          id,
-          glbPath: `/models/${id}.glb`,
+          id: stem,
+          glbPath: `/models/characters/${item.name}`,
         }
         if (fromManifest?.nameVi) entry.nameVi = fromManifest.nameVi
         if (fromManifest?.nameEn) entry.nameEn = fromManifest.nameEn
@@ -59,10 +103,85 @@ function scanPublicModels(publicModelsDir: string): PublicGlbEntry[] {
         entries.push(entry)
       }
     }
+    return entries
   }
 
-  walk(publicModelsDir, '')
+  // Legacy fallback: scan top-level /models/*.glb excluding buildings/ and environment/
+  for (const item of readdirSync(publicModelsDir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    if (item.isDirectory()) {
+      if (item.name === 'buildings' || item.name === 'environment') continue
+      const nestedGlb = path.join(publicModelsDir, item.name, `${item.name}.glb`)
+      if (!existsSync(nestedGlb)) continue
+      const fromManifest = generatedMap.get(item.name)
+      const entry: PublicGlbEntry = {
+        id: item.name,
+        glbPath: `/models/${item.name}/${item.name}.glb`,
+      }
+      if (fromManifest?.nameVi) entry.nameVi = fromManifest.nameVi
+      if (fromManifest?.nameEn) entry.nameEn = fromManifest.nameEn
+      if (fromManifest?.titleVi) entry.titleVi = fromManifest.titleVi
+      if (fromManifest?.titleEn) entry.titleEn = fromManifest.titleEn
+      entries.push(entry)
+    } else if (item.isFile() && item.name.toLowerCase().endsWith('.glb')) {
+      const stem = item.name.slice(0, -4)
+      const fromManifest = generatedMap.get(stem)
+      const entry: PublicGlbEntry = {
+        id: stem,
+        glbPath: `/models/${stem}.glb`,
+      }
+      if (fromManifest?.nameVi) entry.nameVi = fromManifest.nameVi
+      if (fromManifest?.nameEn) entry.nameEn = fromManifest.nameEn
+      if (fromManifest?.titleVi) entry.titleVi = fromManifest.titleVi
+      if (fromManifest?.titleEn) entry.titleEn = fromManifest.titleEn
+      entries.push(entry)
+    }
+  }
+
   return entries
+}
+
+function scanBuildingModels(publicModelsDir: string): BuildingManifestEntry[] {
+  const buildingsDir = path.join(publicModelsDir, 'buildings')
+  if (!existsSync(buildingsDir)) return []
+
+  const manifestEntries = readJsonArray<BuildingManifestEntry>(
+    path.join(buildingsDir, 'manifest.json'),
+  )
+  const manifestMap = new Map<string, BuildingManifestEntry>()
+  for (const item of manifestEntries) {
+    if (item && typeof item === 'object' && typeof item.id === 'string' && item.id.trim()) {
+      manifestMap.set(item.id.trim(), item)
+    }
+  }
+
+  const result: BuildingManifestEntry[] = []
+  for (const item of readdirSync(buildingsDir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    if (!item.isDirectory()) continue
+    const slug = item.name
+    const lods: Partial<Record<'low' | 'medium' | 'high', BuildingLodEntry>> = {}
+    const fromManifest = manifestMap.get(slug)
+    for (const tier of BUILDING_TIERS) {
+      const glbFile = path.join(buildingsDir, slug, `${slug}.${tier}.glb`)
+      if (!existsSync(glbFile)) continue
+      const tierMeta = fromManifest?.lods?.[tier]
+      lods[tier] = {
+        ...tierMeta,
+        glbPath: `/models/buildings/${slug}/${slug}.${tier}.glb`,
+      }
+    }
+    if (Object.keys(lods).length === 0) continue
+    result.push({
+      ...fromManifest,
+      id: slug,
+      buildingId: fromManifest?.buildingId ?? slug,
+      lods,
+    })
+  }
+  return result
 }
 
 function publicModelsManifestPlugin(): Plugin {
@@ -77,8 +196,23 @@ function publicModelsManifestPlugin(): Plugin {
       server.middlewares.use((req, res, next) => {
         const rawUrl = req.url ?? ''
         const pathname = rawUrl.split('?')[0]
-        if (req.method === 'GET' && pathname.endsWith('/models/manifest.json')) {
-          const payload = JSON.stringify(scanPublicModels(publicModelsDir))
+        if (req.method !== 'GET') {
+          next()
+          return
+        }
+        if (
+          pathname.endsWith('/models/manifest.json') ||
+          pathname.endsWith('/models/characters/manifest.json')
+        ) {
+          const payload = JSON.stringify(scanCharacterModels(publicModelsDir))
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(payload)
+          return
+        }
+        if (pathname.endsWith('/models/buildings/manifest.json')) {
+          const payload = JSON.stringify(scanBuildingModels(publicModelsDir))
           res.statusCode = 200
           res.setHeader('Content-Type', 'application/json; charset=utf-8')
           res.setHeader('Cache-Control', 'no-store')
@@ -89,10 +223,22 @@ function publicModelsManifestPlugin(): Plugin {
       })
     },
     generateBundle() {
+      const characters = JSON.stringify(scanCharacterModels(publicModelsDir), null, 2)
+      const buildings = JSON.stringify(scanBuildingModels(publicModelsDir), null, 2)
       this.emitFile({
         type: 'asset',
         fileName: 'models/manifest.json',
-        source: JSON.stringify(scanPublicModels(publicModelsDir), null, 2),
+        source: characters,
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'models/characters/manifest.json',
+        source: characters,
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'models/buildings/manifest.json',
+        source: buildings,
       })
     },
   }

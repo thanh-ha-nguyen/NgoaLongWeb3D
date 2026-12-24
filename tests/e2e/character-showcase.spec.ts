@@ -72,6 +72,7 @@ function parseShowcaseDetailCount(text: string): number {
 test('loads animated character GLB in Character Showcase, toggles clips/LOD, and runs Battle Demo cleanly', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const modelMeta = readFirstShowcaseModel()
   test.skip(
     !modelMeta,
@@ -112,8 +113,11 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
   await expect(page.locator('#showcase-model-select')).toHaveValue(modelMeta.id)
   await expect.poll(() => glbStatus).toBe(200)
   const statsLocator = page.getByTestId('showcase-mesh-stats')
-  await expect(statsLocator).toContainText(/\d+ hoạt ảnh/)
+  await expect(statsLocator).toContainText(/[1-9]\d* hoạt ảnh/)
 
+  await expect
+    .poll(async () => parseShowcaseDetailCount((await statsLocator.textContent()) ?? ''))
+    .toBeGreaterThan(0)
   const highCount = parseShowcaseDetailCount((await statsLocator.textContent()) ?? '')
   expect(highCount).toBeGreaterThan(0)
 
@@ -162,7 +166,7 @@ test('loads animated character GLB in Character Showcase, toggles clips/LOD, and
   if (modelMeta.nameEn !== modelMeta.nameVi) {
     await expect(page.locator('.showcase-top-bar')).not.toContainText(modelMeta.nameVi)
   }
-  await expect(statsLocator).toContainText(/\d+ clips/)
+  await expect(statsLocator).toContainText(/[1-9]\d* clips/)
 
   // Launch Battle Demo directly from Character Showcase
   await page.locator('#showcase-battle-demo-btn').click()

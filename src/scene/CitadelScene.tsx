@@ -41,6 +41,7 @@ import {
   SEASON_PALETTES,
   TREE_PLACEMENTS,
 } from './citadelLayout.ts'
+import { installCitadelEnvironment } from './glbLoader.ts'
 import { getLodProfile } from './lod.ts'
 import {
   advanceWaterTextureOffset,
@@ -257,7 +258,7 @@ export function CitadelScene({
   const controlsRef = useRef<ComponentRef<typeof OrbitControls>>(null)
   const initializedRef = useRef(false)
   const glideStateRef = useRef<'idle' | 'to-building' | 'to-overview'>('idle')
-  const { camera } = useThree()
+  const { camera, gl, scene } = useThree()
 
   const palette = SEASON_PALETTES[season]
   const preset = GRAPHICS_PRESETS[graphics]
@@ -271,6 +272,15 @@ export function CitadelScene({
 
   const desiredTarget = useMemo(() => new Vector3(...DEFAULT_CITADEL_TARGET), [])
   const desiredCam = useMemo(() => new Vector3(...DEFAULT_CITADEL_CAMERA), [])
+
+  useEffect(() => {
+    return installCitadelEnvironment(gl, scene, {
+      sky: palette.sky,
+      sunColor: palette.sunColor,
+      hemiSky: palette.hemiSky,
+      hemiGround: palette.hemiGround,
+    })
+  }, [gl, scene, palette.sky, palette.sunColor, palette.hemiSky, palette.hemiGround])
 
   useEffect(() => {
     initializedRef.current = false
@@ -952,6 +962,7 @@ export function CitadelScene({
         level={buildings['main-hall']}
         selected={selectedBuilding === 'main-hall'}
         canUpgrade={canUpgradeBuilding('main-hall')}
+        season={season}
         graphics={graphics}
         useTextures={preset.useProceduralTextures}
         upgradeSeq={getUpgradeSeq('main-hall')}

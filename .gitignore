@@ -14,9 +14,12 @@ dist-ssr
 playwright-report
 test-results
 
-# Released 3D GLB outputs & manifest (pulled via `pnpm pull:assets` from NgoaLongWeb3D-GameAssets)
+# Released 3D GLB outputs & manifests (pulled via `pnpm pull:assets` from NgoaLongWeb3D-GameAssets)
 public/models/*.glb
+public/models/**/*.glb
 public/models/manifest.json
+public/models/characters/
+public/models/buildings/
 
 .env
 .env.*

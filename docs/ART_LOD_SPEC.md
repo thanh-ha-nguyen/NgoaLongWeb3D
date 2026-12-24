@@ -150,3 +150,23 @@ Released animated character `.glb` assets live in `thanh-ha-nguyen/NgoaLongWeb3D
    - **Additive Suffix Fallback**: Legacy `*_Core` (always visible), `*_LOD1` (`medium` + `high`), and `*_LOD0` (`high` only) node suffixes remain supported deterministically via `classifyGlbNodeLod`.
 3. **Embedded PBR Textures & PascalCase Animation Convention**: Packed character `.glb` models embed WebP PBR textures alongside **6 animation categories** (`Idle_1..3`, `Move_1..2`, `Attack_1..3`, `Skill_1..3`, `Hit_1..3`, `Death_1..3`); runtime cloning uses `SkeletonUtils.clone` so skinned rigs animate cleanly, randomly selecting variants per category and clamping `Death` on its final frame.
 4. **Material, IBL & Shadow Scaling (`applyLodToGlbRoot`)**: Clones materials per mounted instance, enables studio IBL (`installStudioEnvironment`), enforces `flatShading = (lod.textureSize === 0)` while stripping `normalMap` on `low`, and scales shadow casting across LOD tiers.
+
+---
+
+## 8. Static Building `.glb` Progressive LOD Contract (`models/buildings/`)
+
+Released static building `.glb` assets live in `thanh-ha-nguyen/NgoaLongWeb3D-GameAssets` under `models/buildings/<slug>/` (`models/buildings/manifest.json`) alongside `models/characters/<8-digit>/` (`models/characters/manifest.json`), synced into git-ignored `public/models/{characters,buildings}/` via `pnpm pull:assets` (preserving backward-compatible `public/models/manifest.json` for characters only):
+
+1. **Pure Registry & Policy (`src/scene/buildingModels.ts`)**: Node-22-clean module (zero Three.js/DOM imports) providing `normalizeCharacterManifest`, `normalizeBuildingManifest`, `resolveProgressiveLodPlan`, `resolveAvailableLodPlan`, `classifyBuildingPart`, `shouldShowBuildingPart`, `getBuildingSeasonTint`, `getBuildingGlbCastShadow`, and `shouldUseProceduralBuildingFallback`.
+2. **3-File Progressive Streaming (`EXT_meshopt_compression` + `EXT_texture_webp`)**:
+   - `low`: `<slug>.low.glb` (`LOD2_Low`, `~150–350 KB`, `512px` WebP) — instant first paint; **`low` quality halts streaming here**.
+   - `medium`: streams `<slug>.low.glb` → `<slug>.medium.glb` (`LOD1_Medium`, `~600 KB–1.2 MB`, `1024px` WebP).
+   - `high`: streams `<slug>.low.glb` → `<slug>.high.glb` (`LOD0_High`, `~2–4 MB`, `2048px` WebP).
+   - `src/scene/glbLoader.ts` registers `MeshoptDecoder` (`three/examples/jsm/libs/meshopt_decoder.module.js`) on `GLTFLoader` and ref-counts superseded tiers so hot-swapping disposes old cloned materials, geometries, and textures cleanly (`disposeClonedGlbScene` + `disposeGlbResources`).
+   - Unlike character GLBs, building tiers retain their tier-baked WebP PBR textures and smooth normals across all 3 LOD levels.
+3. **Modular Sub-Meshes (`<ProgressiveBuildingGlb>` in `src/scene/CitadelBuildingGlb.tsx`)**:
+   - `*_Core`: always visible, `castShadow={true}`.
+   - `*_Courtyard`: toggled via `showCourtyard` (hidden on `main-hall` so the palace sits flush on the elevated Imperial Dais above `Ngự Đạo`).
+   - `*_SnowCore` / `*_SnowCourtyard`: auto-enabled in `winter` (`season === 'winter'`); `SnowCourtyard` requires both `winter` and `showCourtyard`.
+   - Seasonal tinting (`getBuildingSeasonTint`), hover/selection emissive highlights, click raycasting, `SelectionRing`, `BuildingBounceGroup`, `BuildingTag`, and Tier 2/3 ornaments (`RedBanner`, spire) remain preserved.
+4. **Test-Only Procedural Fallback**: Real gameplay renders progressive GLBs exclusively. Procedural fallbacks (such as `ProceduralMainHallFallback`) are gated strictly via `shouldUseProceduralBuildingFallback` to automated headless tests (`navigator.webdriver` / `HeadlessChrome` / `Playwright` / `MODE === 'test'`) when no local building manifest entry exists, and never mask failed GLB loads.
