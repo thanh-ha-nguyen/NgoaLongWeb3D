@@ -18,7 +18,7 @@ fi
 
 for DEP_NUM in $DEPS; do
   IS_BLOCKED_LABEL="$(gh api "repos/${REPO}/issues/${DEP_NUM}" --jq '[.labels[].name] | index("status:blocked") != null')"
-  STATUS="$(gh api "repos/${REPO}/issues/${DEP_NUM}" --jq '.status // ""')"
+  STATUS="$(gh api "repos/${REPO}/issues/${DEP_NUM}" --jq 'if (.status | type) == "object" then (.status.name // "") else (.status // "") end')"
   OPEN_BLOCKERS="$(gh api "repos/${REPO}/issues/${DEP_NUM}/dependencies/blocked_by" --jq '[.[] | select(.state == "open") | .number] | length')"
 
   if [ "$IS_BLOCKED_LABEL" = "true" ]; then
