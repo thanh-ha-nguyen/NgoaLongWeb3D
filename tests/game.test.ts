@@ -1833,7 +1833,7 @@ test('building part classification, winter snow/courtyard visibility, seasonal t
     assert.ok(getBuildingSeasonTint(season).startsWith('#'))
   }
 
-  // Explicit snow override works even outside winter
+  // Explicit snow overrides work in both directions
   assert.equal(
     shouldShowBuildingPart('LOD0_High_SnowCore', {
       season: 'spring',
@@ -1842,6 +1842,25 @@ test('building part classification, winter snow/courtyard visibility, seasonal t
     }),
     true,
   )
+  assert.equal(
+    shouldShowBuildingPart('LOD0_High_Snow_Core', {
+      season: 'winter',
+      showCourtyard: false,
+      showSnow: false,
+    }),
+    false,
+  )
+  assert.equal(classifyBuildingPart('lod0_high_snow_courtyard'), 'snow-courtyard')
+  assert.deepEqual(resolveAvailableLodPlan({ lods: { high: { glbPath: '/h.glb' } } }, 'low'), [
+    'high',
+  ])
+  assert.deepEqual(resolveAvailableLodPlan({ lods: { low: { glbPath: '/l.glb' } } }, 'high'), [
+    'low',
+  ])
+  const invalidFootprint = normalizeBuildingManifest([
+    { id: 'bad-fp', footprint: [-1, Number.NaN] as unknown as [number, number] },
+  ])
+  assert.deepEqual(invalidFootprint[0].footprint, [2.5, 2.5])
 
   // Shadow policy: Core always casts; secondary parts follow LOD castShadowsOnProps
   assert.equal(getBuildingGlbCastShadow('LOD2_Low_Core', 'low'), true)
