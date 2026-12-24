@@ -47,6 +47,19 @@ import type {
   FactionId,
 } from '../src/game/types.ts'
 import {
+  classifyBuildingPart,
+  getBuildingGlbCastShadow,
+  getBuildingSeasonTint,
+  isHeadlessTestRuntime,
+  normalizeBuildingManifest,
+  normalizeCharacterManifest,
+  resolveAvailableLodPlan,
+  resolveBuildingTierUrl,
+  resolveProgressiveLodPlan,
+  shouldShowBuildingPart,
+  shouldUseProceduralBuildingFallback,
+} from '../src/scene/buildingModels.ts'
+import {
   CHARACTER_ANIMATION_CLIPS,
   SHOWCASE_AUTO_CYCLE_CLIPS,
   SHOWCASE_AUTO_CYCLE_MS,
@@ -1064,19 +1077,37 @@ test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and 
   assert.equal(migratedExisting.tavernTalkCount, 4)
 })
 
-test('generated public/models/*.glb assets have valid glTF2 binary headers, embedded animations, and LOD nodes', (t) => {
+test('generated public/models/**/*.glb assets have valid glTF2 binary headers, PBR textures, animations (characters), and Meshopt tiers (buildings)', (t) => {
   const testDir = path.dirname(fileURLToPath(import.meta.url))
   const modelsDir = path.resolve(testDir, '..', 'public', 'models')
-  const glbFiles = existsSync(modelsDir)
-    ? readdirSync(modelsDir).filter((file) => file.endsWith('.glb'))
+  const collectGlbs = (dir: string): string[] => {
+    if (!existsSync(dir)) return []
+    const found: string[] = []
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) found.push(...collectGlbs(full))
+      else if (entry.isFile() && entry.name.endsWith('.glb')) found.push(full)
+    }
+    return found.sort()
+  }
+
+  const charDir = path.join(modelsDir, 'characters')
+  const buildingDir = path.join(modelsDir, 'buildings')
+  const legacyCharGlbs = existsSync(modelsDir)
+    ? readdirSync(modelsDir, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.glb'))
+        .map((entry) => path.join(modelsDir, entry.name))
     : []
-  if (glbFiles.length === 0) {
-    t.skip('public/models/*.glb files are git-ignored and generated in deploy-pages.yml')
+  const charGlbs = [...legacyCharGlbs, ...collectGlbs(charDir)]
+  const buildingGlbs = collectGlbs(buildingDir)
+
+  if (charGlbs.length === 0 && buildingGlbs.length === 0) {
+    t.skip('public/models/**/*.glb files are git-ignored and generated in deploy-pages.yml')
     return
   }
 
-  for (const fileName of glbFiles) {
-    const glbPath = path.resolve(modelsDir, fileName)
+  for (const glbPath of charGlbs) {
+    const fileName = path.relative(modelsDir, glbPath)
     const buf = readFileSync(glbPath)
 
     assert.ok(buf.byteLength > 10_000, `${fileName} should be non-trivial`)
@@ -1128,6 +1159,41 @@ test('generated public/models/*.glb assets have valid glTF2 binary headers, embe
     assert.ok(
       hasExclusiveLods || hasAdditiveLods,
       `${fileName} expected exclusive (LOD0_High/LOD1_Medium/LOD2_Low) or additive (_LOD0/_LOD1/_Core) LOD nodes`,
+    )
+  }
+
+  for (const glbPath of buildingGlbs) {
+    const fileName = path.relative(modelsDir, glbPath)
+    const buf = readFileSync(glbPath)
+
+    assert.ok(buf.byteLength > 10_000, `${fileName} should be non-trivial`)
+    assert.ok(
+      buf.byteLength < 4.5 * 1024 * 1024,
+      `${fileName} (${buf.byteLength} bytes) should stay under 4.5 MB`,
+    )
+    assert.equal(buf.toString('ascii', 0, 4), 'glTF')
+    assert.equal(buf.readUInt32LE(4), 2)
+    assert.equal(buf.readUInt32LE(8), buf.byteLength)
+
+    const jsonChunkLength = buf.readUInt32LE(12)
+    assert.equal(buf.readUInt32LE(16), 0x4e4f534a, `${fileName} first GLB chunk must be JSON`)
+    const gltfJson = JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLength)) as {
+      extensionsRequired?: string[]
+      nodes: Array<{ name?: string }>
+      images?: unknown[]
+      textures?: unknown[]
+    }
+
+    assert.ok(
+      gltfJson.extensionsRequired?.includes('EXT_meshopt_compression'),
+      `${fileName} must use EXT_meshopt_compression`,
+    )
+    assert.ok((gltfJson.images?.length ?? 0) >= 1, `${fileName} should embed PBR texture images`)
+    assert.ok((gltfJson.textures?.length ?? 0) >= 1, `${fileName} should define PBR textures`)
+    const nodeNames = gltfJson.nodes.map((n) => n.name ?? '')
+    assert.ok(
+      nodeNames.some((n) => classifyBuildingPart(n) === 'core'),
+      `${fileName} must contain a Core mesh node`,
     )
   }
 })
@@ -1626,4 +1692,223 @@ test('TREE_PLACEMENTS stay finite and clear of all Citadel building pads and lan
     assert.ok(p.marble.startsWith('#') && p.stoneWall.startsWith('#'))
     assert.ok(p.sunIntensity > 0 && p.hemiIntensity > 0)
   }
+})
+
+test('dual-manifest normalizers handle characters and 3-tier buildings with defaults and invalid input filtering', () => {
+  const chars = normalizeCharacterManifest([
+    {
+      id: '01050003',
+      nameVi: 'Diệm Thủ',
+      nameEn: 'Flame Guardian',
+      titleVi: 'Bộ Binh · Cấp 5',
+      titleEn: 'Infantry · Lv. 5',
+    },
+    { id: '' },
+    null,
+  ])
+  assert.equal(chars.length, 1)
+  assert.equal(chars[0].id, '01050003')
+  assert.equal(chars[0].glbPath, '/models/characters/01050003/01050003.glb')
+  assert.equal(chars[0].nameVi, 'Diệm Thủ')
+  assert.deepEqual(normalizeCharacterManifest({ bad: true }), [])
+
+  const buildings = normalizeBuildingManifest([
+    {
+      id: 'main-hall',
+      nameVi: 'Thành Chính',
+      nameEn: 'Main Keep',
+      titleVi: 'Trung Tâm Triều Chính',
+      titleEn: 'Imperial Citadel Keep',
+      footprint: [3.9, 2.8],
+      hasSnow: true,
+      hasCourtyard: true,
+      parts: ['Core', 'Courtyard', 'SnowCore', 'SnowCourtyard'],
+      blendDriveId: 'blend-123',
+      lods: {
+        high: {
+          glbPath: '/models/buildings/main-hall/main-hall.high.glb',
+          relativeGlbPath: '/models/buildings/main-hall/main-hall.high.glb',
+          glbDriveId: 'drive-h',
+          fileSizeBytes: 2378752,
+          vertices: 35312,
+          triangles: 18813,
+        },
+        medium: {
+          glbPath: '/models/buildings/main-hall/main-hall.medium.glb',
+          glbDriveId: 'drive-m',
+          fileSizeBytes: 738732,
+          vertices: 16247,
+          triangles: 8889,
+        },
+        low: {
+          glbPath: '/models/buildings/main-hall/main-hall.low.glb',
+          glbDriveId: 'drive-l',
+          fileSizeBytes: 262200,
+          vertices: 6384,
+          triangles: 3151,
+        },
+      },
+    },
+    { id: '   ' },
+    42,
+  ])
+
+  assert.equal(buildings.length, 1)
+  const mh = buildings[0]
+  assert.equal(mh.buildingId, 'main-hall')
+  assert.deepEqual(mh.footprint, [3.9, 2.8])
+  assert.equal(mh.hasSnow, true)
+  assert.equal(mh.hasCourtyard, true)
+  assert.equal(mh.blendDriveId, 'blend-123')
+  assert.equal(mh.lods.high?.relativeGlbPath, 'models/buildings/main-hall/main-hall.high.glb')
+  assert.equal(resolveBuildingTierUrl(mh, 'low'), '/models/buildings/main-hall/main-hall.low.glb')
+  assert.equal(
+    resolveBuildingTierUrl(mh, 'medium'),
+    '/models/buildings/main-hall/main-hall.medium.glb',
+  )
+  assert.equal(resolveBuildingTierUrl(mh, 'high'), '/models/buildings/main-hall/main-hall.high.glb')
+
+  // Minimal entry defaults cleanly
+  const minimal = normalizeBuildingManifest([{ id: 'watch-tower' }])
+  assert.equal(minimal[0].nameVi, 'Watch Tower')
+  assert.equal(minimal[0].nameEn, 'Watch Tower')
+  assert.deepEqual(minimal[0].footprint, [2.5, 2.5])
+  assert.equal(minimal[0].hasSnow, false)
+  assert.equal(minimal[0].hasCourtyard, false)
+  assert.equal(resolveBuildingTierUrl(minimal[0], 'low'), null)
+})
+
+test('progressive building LOD plan streams low first, halts in low mode, and handles missing tiers', () => {
+  assert.deepEqual(resolveProgressiveLodPlan('low'), ['low'])
+  assert.deepEqual(resolveProgressiveLodPlan('medium'), ['low', 'medium'])
+  assert.deepEqual(resolveProgressiveLodPlan('high'), ['low', 'high'])
+
+  const fullLods = {
+    lods: {
+      low: { glbPath: '/a.low.glb' },
+      medium: { glbPath: '/a.medium.glb' },
+      high: { glbPath: '/a.high.glb' },
+    },
+  }
+  assert.deepEqual(resolveAvailableLodPlan(fullLods, 'low'), ['low'])
+  assert.deepEqual(resolveAvailableLodPlan(fullLods, 'medium'), ['low', 'medium'])
+  assert.deepEqual(resolveAvailableLodPlan(fullLods, 'high'), ['low', 'high'])
+
+  const mediumOnly = { lods: { medium: { glbPath: '/a.medium.glb' } } }
+  assert.deepEqual(resolveAvailableLodPlan(mediumOnly, 'high'), ['medium'])
+  assert.deepEqual(resolveAvailableLodPlan(mediumOnly, 'low'), ['medium'])
+  assert.deepEqual(resolveAvailableLodPlan({ lods: {} }, 'high'), [])
+})
+
+test('building part classification, winter snow/courtyard visibility, seasonal tint, and shadow rules behave consistently', () => {
+  assert.equal(classifyBuildingPart('LOD0_High_Core'), 'core')
+  assert.equal(classifyBuildingPart('LOD1_Medium_Courtyard'), 'courtyard')
+  assert.equal(classifyBuildingPart('LOD2_Low_SnowCore'), 'snow-core')
+  assert.equal(classifyBuildingPart('LOD0_High_SnowCourtyard'), 'snow-courtyard')
+  assert.equal(classifyBuildingPart('LOD2_Low'), 'other')
+
+  for (const season of SEASON_ORDER) {
+    const isWinter = season === 'winter'
+    assert.equal(shouldShowBuildingPart('LOD0_High_Core', { season, showCourtyard: false }), true)
+    assert.equal(
+      shouldShowBuildingPart('LOD0_High_Courtyard', { season, showCourtyard: false }),
+      false,
+    )
+    assert.equal(
+      shouldShowBuildingPart('LOD0_High_Courtyard', { season, showCourtyard: true }),
+      true,
+    )
+    assert.equal(
+      shouldShowBuildingPart('LOD0_High_SnowCore', { season, showCourtyard: false }),
+      isWinter,
+    )
+    assert.equal(
+      shouldShowBuildingPart('LOD0_High_SnowCourtyard', { season, showCourtyard: false }),
+      false,
+    )
+    assert.equal(
+      shouldShowBuildingPart('LOD0_High_SnowCourtyard', { season, showCourtyard: true }),
+      isWinter,
+    )
+    assert.ok(getBuildingSeasonTint(season).startsWith('#'))
+  }
+
+  // Explicit snow override works even outside winter
+  assert.equal(
+    shouldShowBuildingPart('LOD0_High_SnowCore', {
+      season: 'spring',
+      showCourtyard: false,
+      showSnow: true,
+    }),
+    true,
+  )
+
+  // Shadow policy: Core always casts; secondary parts follow LOD castShadowsOnProps
+  assert.equal(getBuildingGlbCastShadow('LOD2_Low_Core', 'low'), true)
+  assert.equal(getBuildingGlbCastShadow('LOD1_Medium_Core', 'medium'), true)
+  assert.equal(getBuildingGlbCastShadow('LOD0_High_SnowCore', 'high'), true)
+  assert.equal(getBuildingGlbCastShadow('LOD1_Medium_SnowCore', 'medium'), false)
+  assert.equal(getBuildingGlbCastShadow('LOD2_Low_Courtyard', 'low'), false)
+})
+
+test('procedural building fallback is strictly gated to automated headless tests with absent GLB manifest', () => {
+  assert.equal(
+    isHeadlessTestRuntime({ webdriver: false, userAgent: 'Mozilla/5.0 Chrome/130' }),
+    false,
+  )
+  assert.equal(isHeadlessTestRuntime({ webdriver: true }), true)
+  assert.equal(isHeadlessTestRuntime({ userAgent: 'Mozilla/5.0 HeadlessChrome/130' }), true)
+  assert.equal(isHeadlessTestRuntime({ userAgent: 'Playwright/1.65' }), true)
+  assert.equal(isHeadlessTestRuntime({ mode: 'test' }), true)
+
+  // Real browser never uses procedural fallback
+  assert.equal(
+    shouldUseProceduralBuildingFallback({
+      hasManifestEntry: false,
+      loadFailed: false,
+      isHeadlessTest: false,
+    }),
+    false,
+  )
+  assert.equal(
+    shouldUseProceduralBuildingFallback({
+      hasManifestEntry: true,
+      loadFailed: true,
+      isHeadlessTest: false,
+    }),
+    false,
+  )
+  // Headless tests use fallback ONLY when no local manifest entry exists and load didn't fail
+  assert.equal(
+    shouldUseProceduralBuildingFallback({
+      hasManifestEntry: false,
+      loadFailed: false,
+      isHeadlessTest: true,
+    }),
+    true,
+  )
+  assert.equal(
+    shouldUseProceduralBuildingFallback({
+      hasManifestEntry: true,
+      loadFailed: false,
+      isHeadlessTest: true,
+    }),
+    false,
+  )
+  assert.equal(
+    shouldUseProceduralBuildingFallback({
+      hasManifestEntry: true,
+      loadFailed: true,
+      isHeadlessTest: true,
+    }),
+    false,
+  )
+  assert.equal(
+    shouldUseProceduralBuildingFallback({
+      hasManifestEntry: false,
+      loadFailed: true,
+      isHeadlessTest: true,
+    }),
+    false,
+  )
 })

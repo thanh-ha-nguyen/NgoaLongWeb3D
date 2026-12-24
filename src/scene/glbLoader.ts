@@ -15,10 +15,19 @@ import {
   Vector3,
 } from 'three'
 import type { Texture, WebGLRenderer } from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeletonScene } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { GraphicsQuality } from '../game/settings.ts'
+import type { Season } from '../game/types.ts'
+import {
+  getBuildingGlbCastShadow,
+  getBuildingSeasonTint,
+  normalizeBuildingManifest,
+  shouldShowBuildingPart,
+} from './buildingModels.ts'
+import type { NormalizedBuildingModelMeta } from './buildingModels.ts'
 import {
   classifyExclusiveLodNode,
   shouldCastShadowForGlbNode,
@@ -28,7 +37,11 @@ import {
 import { getLodProfile } from './lod.ts'
 
 const gltfPromiseCache = new Map<string, Promise<GLTF>>()
+const gltfRefCounts = new Map<string, number>()
+const gltfEvictTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const sharedLoader = new GLTFLoader()
+sharedLoader.setMeshoptDecoder(MeshoptDecoder)
+let buildingManifestPromise: Promise<NormalizedBuildingModelMeta[]> | null = null
 
 const ADDITIVE_VFX_MATERIAL_NAMES = new Set([
   'Mat_AuraRay',
@@ -517,6 +530,118 @@ export function loadGlbAsset(url: string): Promise<GLTF> {
   return promise
 }
 
+export function loadBuildingManifest(): Promise<NormalizedBuildingModelMeta[]> {
+  if (buildingManifestPromise) return buildingManifestPromise
+  const manifestUrl = resolveGlbFetchUrl('/models/buildings/manifest.json')
+  buildingManifestPromise = fetch(manifestUrl, { cache: 'no-store' })
+    .then((res) => (res.ok ? (res.json() as Promise<unknown>) : []))
+    .then((raw) => normalizeBuildingManifest(raw))
+    .catch(() => [])
+  return buildingManifestPromise
+}
+
+export function resetBuildingManifestCache(): void {
+  buildingManifestPromise = null
+}
+
+function disposeMaterialTextures(mat: Material, disposedTextures: Set<Texture>): void {
+  const rec = mat as unknown as Record<string, unknown>
+  const textureKeys = [
+    'map',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'emissiveMap',
+    'aoMap',
+    'alphaMap',
+    'bumpMap',
+    'displacementMap',
+    'lightMap',
+  ]
+  for (const key of textureKeys) {
+    const tex = rec[key]
+    if (tex && typeof tex === 'object' && 'dispose' in tex && typeof tex.dispose === 'function') {
+      const texture = tex as Texture
+      if (!disposedTextures.has(texture)) {
+        disposedTextures.add(texture)
+        texture.dispose()
+      }
+    }
+  }
+  const origNormal = mat.userData?._origNormalMap as Texture | null | undefined
+  if (origNormal && !disposedTextures.has(origNormal)) {
+    disposedTextures.add(origNormal)
+    origNormal.dispose()
+  }
+}
+
+export function disposeGlbResources(root: Object3D): void {
+  const disposedGeos = new Set<object>()
+  const disposedMats = new Set<Material>()
+  const disposedTextures = new Set<Texture>()
+
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return
+    if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+      disposedGeos.add(obj.geometry)
+      obj.geometry.dispose()
+    }
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+    for (const mat of mats) {
+      if (mat instanceof Material && !disposedMats.has(mat)) {
+        disposedMats.add(mat)
+        disposeMaterialTextures(mat, disposedTextures)
+        mat.dispose()
+      }
+    }
+  })
+}
+
+export function acquireBuildingGlbAsset(url: string): Promise<GLTF> {
+  const resolvedUrl = resolveGlbFetchUrl(url)
+  const pendingTimer = gltfEvictTimers.get(resolvedUrl)
+  if (pendingTimer !== undefined) {
+    clearTimeout(pendingTimer)
+    gltfEvictTimers.delete(resolvedUrl)
+  }
+  gltfRefCounts.set(resolvedUrl, (gltfRefCounts.get(resolvedUrl) ?? 0) + 1)
+  return loadGlbAsset(resolvedUrl).catch((err) => {
+    releaseBuildingGlbAsset(resolvedUrl, false)
+    throw err
+  })
+}
+
+export function releaseBuildingGlbAsset(url: string, evictIfUnused = true): void {
+  const resolvedUrl = resolveGlbFetchUrl(url)
+  const nextCount = Math.max(0, (gltfRefCounts.get(resolvedUrl) ?? 0) - 1)
+  if (nextCount > 0) {
+    gltfRefCounts.set(resolvedUrl, nextCount)
+    return
+  }
+  gltfRefCounts.delete(resolvedUrl)
+  if (!evictIfUnused) return
+
+  const existingTimer = gltfEvictTimers.get(resolvedUrl)
+  if (existingTimer !== undefined) {
+    clearTimeout(existingTimer)
+  }
+  const timer = setTimeout(() => {
+    gltfEvictTimers.delete(resolvedUrl)
+    if ((gltfRefCounts.get(resolvedUrl) ?? 0) > 0) return
+    const promise = gltfPromiseCache.get(resolvedUrl)
+    if (!promise) return
+    gltfPromiseCache.delete(resolvedUrl)
+    void promise
+      .then((gltf) => {
+        disposeGlbResources(gltf.scene)
+      })
+      .catch(() => {
+        // Failed loads are already evicted cleanly
+      })
+  }, 0)
+  gltfEvictTimers.set(resolvedUrl, timer)
+}
+
 function tuneClonedMaterial(mat: Material): void {
   if (!(mat instanceof MeshStandardMaterial)) return
   mat.userData._origNormalMap = mat.normalMap ?? null
@@ -536,6 +661,22 @@ function tuneClonedMaterial(mat: Material): void {
     installSpectralVfxShader(mat, true)
   }
   mat.envMapIntensity = mat.metalness >= 0.35 ? 1.35 : 0.6
+  mat.needsUpdate = true
+}
+
+function tuneBuildingMaterial(mat: Material): void {
+  if (!(mat instanceof MeshStandardMaterial)) return
+  mat.userData._origColor = mat.color.clone()
+  mat.userData._origEmissive = mat.emissive.clone()
+  mat.userData._origEmissiveIntensity = mat.emissiveIntensity
+  mat.userData._origNormalMap = mat.normalMap ?? null
+  // Keep doorway/lantern emissive materials gently luminous without overpowering Citadel sun
+  if (/Emissive/i.test(mat.name) && mat.emissiveIntensity < 0.85) {
+    mat.emissive.copy(mat.color)
+    mat.emissiveIntensity = 0.85
+    mat.userData._origEmissive = mat.emissive.clone()
+    mat.userData._origEmissiveIntensity = mat.emissiveIntensity
+  }
   mat.needsUpdate = true
 }
 
@@ -563,6 +704,106 @@ export function cloneGlbSceneWithMaterials(source: Object3D): Object3D {
   })
 
   return cloned
+}
+
+export function cloneBuildingGlbScene(source: Object3D): Object3D {
+  const cloned = source.clone(true)
+  const clonedMaterialMap = new Map<Material, Material>()
+
+  const cloneMat = (mat: Material): Material => {
+    const existing = clonedMaterialMap.get(mat)
+    if (existing) return existing
+    const next = mat.clone()
+    tuneBuildingMaterial(next)
+    clonedMaterialMap.set(mat, next)
+    return next
+  }
+
+  cloned.traverse((obj) => {
+    if (obj instanceof Mesh) {
+      if (Array.isArray(obj.material)) {
+        obj.material = obj.material.map((m) => cloneMat(m))
+      } else if (obj.material instanceof Material) {
+        obj.material = cloneMat(obj.material)
+      }
+    }
+  })
+
+  return cloned
+}
+
+const _tmpSeasonColor = new Color()
+const _tmpSelectTint = new Color('#5c4114')
+const _tmpHoverTint = new Color('#3f2e12')
+
+export interface BuildingGlbStateOptions {
+  quality: GraphicsQuality
+  season: Season
+  showCourtyard: boolean
+  showSnow?: boolean
+  highlighted: boolean
+  selected: boolean
+}
+
+export function applyBuildingGlbState(
+  root: Object3D,
+  options: BuildingGlbStateOptions,
+): GlbLodStats {
+  _tmpSeasonColor.set(getBuildingSeasonTint(options.season))
+  let totalMeshes = 0
+  let visibleMeshes = 0
+  let totalTriangles = 0
+  let visibleTriangles = 0
+
+  const updateMat = (mat: Material): void => {
+    if (!(mat instanceof MeshStandardMaterial)) return
+    const origColor = mat.userData._origColor as Color | undefined
+    const origEmissive = mat.userData._origEmissive as Color | undefined
+    const origIntensity = mat.userData._origEmissiveIntensity as number | undefined
+    if (origColor) {
+      mat.color.copy(origColor).multiply(_tmpSeasonColor)
+    }
+    if (origEmissive !== undefined && origIntensity !== undefined) {
+      if (options.selected) {
+        mat.emissive.copy(origEmissive).add(_tmpSelectTint)
+        mat.emissiveIntensity = Math.max(origIntensity, 0.42)
+      } else if (options.highlighted) {
+        mat.emissive.copy(origEmissive).add(_tmpHoverTint)
+        mat.emissiveIntensity = Math.max(origIntensity, 0.28)
+      } else {
+        mat.emissive.copy(origEmissive)
+        mat.emissiveIntensity = origIntensity
+      }
+    }
+  }
+
+  root.traverse((obj) => {
+    if (!(obj instanceof Mesh)) return
+    const visible = shouldShowBuildingPart(obj.name, {
+      season: options.season,
+      showCourtyard: options.showCourtyard,
+      showSnow: options.showSnow,
+    })
+    obj.visible = visible
+    obj.castShadow = visible && getBuildingGlbCastShadow(obj.name, options.quality)
+    obj.receiveShadow = true
+
+    const tris = countMeshTriangles(obj)
+    totalMeshes += 1
+    totalTriangles += tris
+    if (visible) {
+      visibleMeshes += 1
+      visibleTriangles += tris
+    }
+
+    if (Array.isArray(obj.material)) {
+      for (const m of obj.material) updateMat(m)
+    } else if (obj.material instanceof Material) {
+      updateMat(obj.material)
+    }
+  })
+
+  return { visibleMeshes, totalMeshes, visibleTriangles, totalTriangles }
 }
 
 export function disposeClonedGlbScene(root: Object3D): void {
@@ -712,6 +953,66 @@ export function installStudioEnvironment(gl: WebGLRenderer, targetScene: Scene):
   return () => {
     if (targetScene.environment === envRT.texture) {
       targetScene.environment = prevEnv
+    }
+    envRT.dispose()
+  }
+}
+
+export function installCitadelEnvironment(
+  gl: WebGLRenderer,
+  targetScene: Scene,
+  palette: { sky: string; sunColor: string; hemiSky: string; hemiGround: string },
+): () => void {
+  const envScene = new Scene()
+  envScene.background = new Color(palette.hemiSky)
+
+  const panels: Array<{
+    pos: [number, number, number]
+    rot: [number, number, number]
+    size: [number, number]
+    color: string
+  }> = [
+    { pos: [0, 7, 0], rot: [Math.PI / 2, 0, 0], size: [18, 18], color: palette.hemiSky },
+    {
+      pos: [5, 5.5, 5],
+      rot: [Math.PI / 3, -Math.PI / 4, 0],
+      size: [8, 8],
+      color: palette.sunColor,
+    },
+    { pos: [-8, 2.5, 0], rot: [0, Math.PI / 2, 0], size: [14, 10], color: palette.sky },
+    { pos: [8, 2.5, 0], rot: [0, -Math.PI / 2, 0], size: [14, 10], color: palette.sky },
+    { pos: [0, 2.5, 8], rot: [0, Math.PI, 0], size: [14, 10], color: palette.hemiSky },
+    { pos: [0, -6, 0], rot: [-Math.PI / 2, 0, 0], size: [20, 20], color: palette.hemiGround },
+  ]
+
+  const tempGeos: PlaneGeometry[] = []
+  const tempMats: MeshBasicMaterial[] = []
+  for (const panel of panels) {
+    const geo = new PlaneGeometry(panel.size[0], panel.size[1])
+    const mat = new MeshBasicMaterial({ color: panel.color })
+    const mesh = new Mesh(geo, mat)
+    mesh.position.set(...panel.pos)
+    mesh.rotation.set(...panel.rot)
+    envScene.add(mesh)
+    tempGeos.push(geo)
+    tempMats.push(mat)
+  }
+
+  const pmrem = new PMREMGenerator(gl)
+  const envRT = pmrem.fromScene(envScene, 0.04)
+  const prevEnv = targetScene.environment
+  const prevIntensity = targetScene.environmentIntensity
+  targetScene.environment = envRT.texture
+  targetScene.environmentIntensity = 0.72
+
+  for (const geo of tempGeos) geo.dispose()
+  for (const mat of tempMats) mat.dispose()
+  pmrem.dispose()
+
+  return () => {
+    if (targetScene.environment === envRT.texture) {
+      targetScene.environment = prevEnv
+      targetScene.environmentIntensity = prevIntensity
     }
     envRT.dispose()
   }
