@@ -15,15 +15,17 @@ A **5-agent engineering team** packaged in `.agents/plugins/game-studio-team/` (
 ## 2. Workflow & Human Checkpoints
 
 ```text
-User -> PO [Gate 1: Issues + ROADMAP] -> RM (Milestone Plan + Todo) -> Dev (Draft PR + phase:tester)
-  -> Tester (Plan + E2E + qa-signoff -> In review) -> Team Lead (3-Pillar Audit -> Merge -> Pages)
+User ("Let's complete milestone vX.Y.Z")
+  -> RM (Decompose into native sub-issues + blocked_by DAG + Plan PR; promote unblocked Tasks -> Todo)
+  -> Artist (deliver-asset: budget gate -> Meshy/Blender/Pack -> Drive -> GameAssets Ready PR -> In review)
+  -> Team Lead (audit-pr: merge GameAssets PR -> close Artist Task -> unblock-dependents.sh -> Dev Task Todo)
+  -> Dev (Draft PR + phase:tester) -> Tester (E2E + qa-signoff -> In review) -> Team Lead (merge + unblock)
   -> RM (release/vX.Y.Z + Full E2E + <=3 PNGs) [Gate 2: Approve] -> Tag, release-media & Publish
 ```
 
-1. **Human Checkpoint 1 (Scope & Roadmap)**: User approves issues and `docs/ROADMAP.md` with `product-owner` (not manual board drags). `product-owner` auto-merges green docs PRs; `release-manager` scopes milestones, auto-merges plan PRs, and promotes active issues `Backlog → Todo`.
-2. **Human Checkpoint 2 (Release Approval)**: Non-docs merges deploy automatically to [`https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/`](https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/) via [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml). Before merging/tagging/publishing `release/vX.Y.Z`, require one of: merged PR, `APPROVED` review, go-ahead PR comment, or chat approval.
-
-_(In `NgoaLongWeb3D-GameAssets`, the unified `artist` agent under `.agents/plugins/game-studio-assets/` keeps separate Meshy credit and live-preview gates.)_
+1. **Human Checkpoint 1 (Scope & Roadmap)**: User approves issues and `docs/ROADMAP.md` with `product-owner`. `release-manager` decomposes milestone issues into **native `Task` sub-issues** (`--type Task`, clean titles without `[Task]`/`[Artist]`/`[Developer]` prefixes; tracked via `role:artist`/`role:developer`), wires native `blocked_by` edges, and promotes **only unblocked root Tasks** `Backlog → Todo`.
+2. **Human Checkpoint 2 (Release Approval)**: Non-docs merges deploy automatically via [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml). Before merging/tagging/publishing `release/vX.Y.Z`, require one of: merged PR, `APPROVED` review, go-ahead PR comment, or chat approval.
+3. **Meshy Budget Guard**: `artist` checks live Meshy balance + optional Task `Budget: <N> cr` (defaults: `20` cr/building, `101` cr/char); over budget → `Backlog` + `status:blocked`.
 
 ## 3. Shared Guardrails
 
@@ -37,28 +39,28 @@ _(In `NgoaLongWeb3D-GameAssets`, the unified `artist` agent under `.agents/plugi
 ## 4. Labels & Board Sync
 
 - **Type**: `type:epic`, `type:feature`, `type:enhancement`, `type:bug`
-- **Role**: `role:product-owner`, `role:developer`, `role:tester`, `role:team-lead`, `role:release`
+- **Role**: `role:product-owner`, `role:artist`, `role:developer`, `role:tester`, `role:team-lead`, `role:release`
 - **Area**: `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui`
 - **Priority**: `priority:critical` → `high` → `normal` → `low` (drives pickup order before issue type)
-- **Status / Phase**: `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` · `phase:developer`, `phase:tester`
+- **Status / Phase**: `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` · `phase:artist`, `phase:developer`, `phase:tester`
 
 [`.github/workflows/issue-intake.yml`](../.github/workflows/issue-intake.yml) syncs the **Ngoa Long Web 3D** board (`https://github.com/users/thanh-ha-nguyen/projects/1`, auto-adds `is:issue -label:type:epic`):
 
 | Status          | Label                 | Meaning                                                                          |
 | :-------------- | :-------------------- | :------------------------------------------------------------------------------- |
-| **Backlog**     | `status:needs-triage` | Unscheduled, missing GLB, blocked (`status:blocked`), or paused WIP              |
-| **Todo**        | `status:ready`        | Queued (promoted by `release-manager` from active `ROADMAP.md` milestone)        |
-| **In progress** | `status:in-progress`  | Active branch / Draft PR (`phase:developer` or `phase:tester`)                   |
-| **In review**   | `status:in-review`    | Ready PR with QA sign-off awaiting `team-lead` audit & merge (`phase:*` cleared) |
-| **Done**        | — (closed)            | Merged/closed; intake strips all `status:*` and `phase:*`                        |
+| **Backlog**     | `status:needs-triage` | Unscheduled, has open `blocked_by`, `status:blocked`, or paused WIP              |
+| **Todo**        | `status:ready`        | Unblocked Task ready for pickup (`role:artist` or `role:developer`)              |
+| **In progress** | `status:in-progress`  | Active branch / Draft PR (`phase:artist`, `phase:developer`, or `phase:tester`)  |
+| **In review**   | `status:in-review`    | Ready PR awaiting `team-lead` audit & merge (`phase:*` cleared)                  |
+| **Done**        | — (closed)            | Merged/closed; intake strips `status:*`/`phase:*`; triggers `unblock-dependents` |
 
 - Always `PATCH` native status to `"In progress"` **before** adding `phase:*`. Leaving `In progress` strips `phase:*`. Users may drag cards to `Backlog` to pause or `Todo` to override.
 - Bugs auto-move to `Todo` (`role:developer`, default `priority:high`). Features/enhancements start in `Backlog`.
 
 ## 5. Running in Antigravity
 
-Invoke the 5 agents in `.agents/plugins/game-studio-team/agents/` sequentially (`Model: "inherit"`, `Workspace: "inherit"`):
+Invoke agents sequentially (`Model: "inherit"`, `Workspace: "inherit"`):
 
-1. **Plan**: `product-owner` (`triage-requirements`, Gate 1 + docs PR) → `release-manager` (`plan-milestone`, milestone + plan PR + `Todo` promotion).
-2. **Build & Merge** (zero human checkpoints; hold GLB-dependent issues in `Backlog` until merged in `GameAssets`): `developer` (`deliver-issue` + `implement-3d-feature`) → `tester` (`verify-pr`) → `team-lead` (`audit-pr` → merge to `main` + Pages).
+1. **Plan**: `product-owner` (`triage-requirements`, Gate 1 + docs PR) → `release-manager` (`plan-milestone`, sub-issues + `blocked_by` DAG + plan PR + unblocked `Todo` promotion).
+2. **Build & Merge**: `artist` (`deliver-asset` → `GameAssets` Ready PR) → `team-lead` (`audit-pr` → merge + close + `unblock-dependents.sh`) → `developer` (`deliver-issue` + `implement-3d-feature`) → `tester` (`verify-pr`) → `team-lead` (`audit-pr` → merge + close + `unblock-dependents.sh`).
 3. **Release**: `release-manager` (`plan-milestone` + `publish-release` → `release/vX.Y.Z`, full E2E, ≤ 3 PNGs) → Gate 2 → tag, `release-media`, publish, close milestone.

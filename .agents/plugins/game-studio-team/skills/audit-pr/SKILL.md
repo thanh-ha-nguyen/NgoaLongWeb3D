@@ -30,11 +30,11 @@ Must satisfy **all**:
 
 - `isDraft == false`, `baseRefName == "main"`, `headRefName` does **not** start with `release/`
 - Does **not** touch `.agents/**`, `AGENTS.md`, `docs/AGENT_TEAM.md`, or `.github/workflows/**` (unless user explicitly requested)
-- Linked issue (if any) is `In review` (`status:in-review`), not paused/blocked, with no active `phase:developer`/`phase:tester`
-- Has `<!-- qa-signoff: <headRefOid> -->` matching current `HEAD`
-- Green CI (`statusCheckRollup`) and `mergeable == "MERGEABLE"` (else bounce to `developer` via 4B)
+- Linked issue/Task is `In review` (`status:in-review`), not paused/blocked, with no active `phase:*`
+- **`NgoaLongWeb3D`**: has `<!-- qa-signoff: <headRefOid> -->` matching `HEAD`, green CI, and `MERGEABLE`
+- **`NgoaLongWeb3D-GameAssets` asset PRs**: green CI (`check`/`build`/`validate:models`), valid GLB/Meshopt/WebP metadata & Drive IDs recorded, zero `.glb`/`.blend*` tracked in Git, and verified preview
 
-Priority: (1) explicit user target → (2) `critical` > `high` > `normal` > `low` > unset → (3) `type:bug` / blocking stacked PRs → (4) earliest milestone, lowest `#<PR>`.
+Priority: (1) explicit user target → (2) `critical` > `high` > `normal` > `low` > unset → (3) `type:bug` / blocking PRs → (4) earliest milestone, lowest `#<PR>`.
 
 ## 3. 3-Pillar Audit
 
@@ -45,20 +45,22 @@ gh issue view <N> --json title,body,labels,comments
 ```
 
 - **Pillar 1 — Code & Architecture** (`AGENTS.md`, `docs/ARCHITECTURE.md`): Pure Node-22 `src/game/`, `src/scene/lod.ts`, `src/scene/skillCutscenes.ts`; TS7 (`erasableSyntaxOnly`, `verbatimModuleSyntax`, `.ts`/`.tsx` extensions); zero `oxlint --deny-warnings` workarounds or hook mutations; `high`/`medium`/`low` `LOD_PROFILES` parity (`docs/ART_LOD_SPEC.md`); HiDPI `<sprite>` labels, cloud/camera bounds, chunks `< 500 kB`; monolingual `vi`/`en` via `src/game/i18n.ts`; Modern Web Guidance (`ModalDialog`, `.ng-range`, `.ng-checkbox-row`, `prefers-reduced-motion`); docs updated when modules/patterns change.
-- **Pillar 2 — Test Rigor**: Versioned test plan under `docs/test-plans/` (for non-docs/UI/3D PRs) covering AC, LOD, locales, runtime hygiene; real assertions (no trivial/skipped/brittle tests); `<!-- qa-signoff: <HEAD_SHA> -->` matches `headRefOid` with passing commands.
+- **Pillar 2 — Test Rigor**: Versioned test plan under `docs/test-plans/` (for non-docs/UI/3D PRs) covering AC, LOD, locales, runtime hygiene; real assertions (no trivial/skipped/brittle tests); `<!-- qa-signoff: <HEAD_SHA> -->` matches `headRefOid` with passing commands. _(For `GameAssets` asset PRs: verify `build-manifest --check`, Meshopt/WebP caps, Drive IDs, zero tracked binaries, and interactive preview check.)_
 - **Pillar 3 — PO Requirement Fidelity**: Every AC in `#<N>`, referenced `docs/specs/*.md`, and [`docs/releases/`](../../../../../docs/releases/) implemented and tested; no silent drops or out-of-scope leaks (especially account/login/billing).
 
 ## 4. Outcome
 
-### 4A — All 3 Pillars Pass (Approve & Merge)
+### 4A — All 3 Pillars Pass (Approve, Merge & Unblock)
 
 Post concise 3-pillar summary ending with `<!-- lead-review: issue=<N> status=approved head=<HEAD_SHA> -->`, approve if permitted (non-author token), and merge:
 
 ```bash
-gh pr merge <PR_NUM> --merge --delete-branch
+gh pr merge <PR_NUM> --repo <OWNER/REPO> --merge --delete-branch
+gh issue close <N> --repo thanh-ha-nguyen/NgoaLongWeb3D || true
+.agents/plugins/game-studio-team/scripts/unblock-dependents.sh <N>
 ```
 
-_(Merge closes `#<N>` and triggers `.github/workflows/deploy-pages.yml`. If branch protection blocks self-merge, report reason and leave `lead-review` posted.)_
+If all sub-issues of a parent Feature/Enhancement/Bug are now closed, close the parent with a summary comment. _(If branch protection blocks self-merge, leave `lead-review` posted.)_
 
 ### 4B — Gap or Defect (Discuss & Bounce)
 
