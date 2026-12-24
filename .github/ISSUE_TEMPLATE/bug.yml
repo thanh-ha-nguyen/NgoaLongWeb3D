@@ -1,7 +1,7 @@
 name: Bug Report
 description: Defect discovered during unit testing, Playwright E2E, or live gameplay verification
-title: '[Bug] '
-labels: ['type:bug', 'role:tester', 'status:needs-triage']
+type: Bug
+labels: ['role:tester', 'status:needs-triage']
 body:
   - type: dropdown
     id: graphics-mode

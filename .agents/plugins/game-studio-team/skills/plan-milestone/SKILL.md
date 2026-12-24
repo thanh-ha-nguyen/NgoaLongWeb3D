@@ -16,7 +16,7 @@ description: Triage ROADMAP-approved Backlog issues into GitHub Milestones, auto
 - **Checkpoint 1 (Scope)**: Never add scope outside [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) / approved issues, or un-pause `status:blocked` / user-paused Draft PRs.
 - **Checkpoint 2 (Release)**: **Never** merge `release/vX.Y.Z`, tag, push `release-media`, or publish without approval via (1) merged PR, (2) `APPROVED` review, (3) positive/go-ahead PR comment, or (4) chat approval.
 - **Auto-merge docs**: Green `docs/vX.Y.Z-plan` PRs (`role:release`) merge via `gh pr merge <PR_NUM> --merge --delete-branch` (leave Ready only if branch protection blocks).
-- **Strict code boundary**: Never edit `src/**` or `tests/**`; file milestone `type:bug` issues for regressions.
+- **Strict code boundary**: Never edit `src/**` or `tests/**`; file milestone native `Bug` issues for regressions.
 
 ## 1. Sync & Read State
 
@@ -62,15 +62,15 @@ Read [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) for active, shipped, an
 2. **Full local gate**: `pnpm format && pnpm test && pnpm check && pnpm build && pnpm test:e2e`.
    - On failure: never edit `src/**`/`tests/**`. File critical bug:
      ```bash
-     gh issue create --title "[Bug] Release vX.Y.Z E2E gate failure: <summary>" \
-       --milestone "vX.Y.Z" --label "type:bug,priority:critical,role:release,area:<area>" --body-file <bug-body.md>
+     gh issue create --type Bug --title "Release vX.Y.Z E2E gate failure: <summary>" \
+       --milestone "vX.Y.Z" --label "priority:critical,role:release,area:<area>" --body-file <bug-body.md>
      ```
      Keep `release/vX.Y.Z` Draft and post `<!-- release-checkpoint: version=vX.Y.Z status=blocked head=<HEAD_SHA> blocker=#<BUG_NUM> -->`, then exit.
 3. **Bump & update metadata**: Move shipped highlights in [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md), update `docs/releases/vX.Y.Z-plan.md`, run `pnpm exec commit-and-tag-version --skip.tag --release-as X.Y.Z`, format, commit (Conventional Commits), push.
 4. **Draft PR & remote checks**: `gh pr create --draft --base main --head release/vX.Y.Z --title "chore(release): prepare vX.Y.Z" --label "role:release"`. Confirm `CI` and `Release E2E` (`e2e-release.yml`) pass (`gh pr checks <PR_NUM> --watch`).
 5. **Screenshots (≤ 3, `1280×720`, no video)**: Follow [`publish-release`](../publish-release/SKILL.md) — save outside repo, inspect every PNG via `read_file`, confirm `0` console/page errors and clean `git status --short`.
 6. **Draft release notes & wait for Gate 2**: Embed `https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/vX.Y.Z/<file>.png?raw=true` URLs, promote `gh pr ready <PR_NUM>`, verify `MERGEABLE`, post `<!-- release-checkpoint: version=vX.Y.Z status=awaiting-approval head=<HEAD_SHA> -->`, and present readiness summary (checks, screenshots, notes, PR link, `https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/`).
-7. **Human feedback**: Wording/notes/screenshot edits → update on `release/vX.Y.Z`, re-verify, re-post `awaiting-approval`. Code/gameplay/UI requests → file `type:bug`/`type:enhancement` in `vX.Y.Z`, mark `status=blocked` (`blocker=#<ISSUE_NUM>`), pause.
+7. **Human feedback**: Wording/notes/screenshot edits → update on `release/vX.Y.Z`, re-verify, re-post `awaiting-approval`. Code/gameplay/UI requests → file a native `Bug` or `type:enhancement` in `vX.Y.Z`, mark `status=blocked` (`blocker=#<ISSUE_NUM>`), pause.
 
 ## 5. Mode C — Finalize (After Gate 2)
 
