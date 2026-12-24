@@ -23,7 +23,7 @@ User ("Let's complete milestone vX.Y.Z")
   -> RM (release/vX.Y.Z + Full E2E + <=3 PNGs) [Gate 2: Approve] -> Tag, release-media & Publish
 ```
 
-1. **Human Checkpoint 1 (Scope & Roadmap)**: User approves issues and `docs/ROADMAP.md` with `product-owner`. `release-manager` decomposes milestone issues into **native sub-issues** (clean titles without `[Task]`/`[Artist]`/`[Developer]` prefixes; tracked via `role:artist`/`role:developer`), wires native `blocked_by` edges, and promotes **only unblocked root Tasks** `Backlog → Todo`.
+1. **Human Checkpoint 1 (Scope & Roadmap)**: User approves issues and `docs/ROADMAP.md` with `product-owner`. `release-manager` decomposes milestone issues into **native `Task` sub-issues** (`--type Task`, clean titles without `[Task]`/`[Artist]`/`[Developer]` prefixes; tracked via `role:artist`/`role:developer`), wires native `blocked_by` edges, and promotes **only unblocked root Tasks** `Backlog → Todo`.
 2. **Human Checkpoint 2 (Release Approval)**: Non-docs merges deploy automatically via [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml). Before merging/tagging/publishing `release/vX.Y.Z`, require one of: merged PR, `APPROVED` review, go-ahead PR comment, or chat approval.
 3. **Meshy Budget Guard**: `artist` checks live Meshy balance + optional Task `Budget: <N> cr` (defaults: `20` cr/building, `101` cr/char); over budget → `Backlog` + `status:blocked`.
 

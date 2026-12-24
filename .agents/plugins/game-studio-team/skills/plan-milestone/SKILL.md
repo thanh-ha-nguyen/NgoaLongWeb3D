@@ -45,10 +45,10 @@ Read [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) for active, shipped, an
    gh api repos/thanh-ha-nguyen/NgoaLongWeb3D/milestones -f title="vX.Y.Z" -f description="<theme from ROADMAP.md>"
    gh issue edit <N> --milestone "vX.Y.Z"
    ```
-2. **Decompose into native sub-issues & wire `blocked_by` DAG** (when a Feature/Enhancement/Bug has no children yet):
-   - Use clean titles **without** `[Task]` / `[Artist]` / `[Developer]` prefixes; track ownership via `role:artist` / `role:developer` labels and same milestone.
+2. **Decompose into native `Task` sub-issues & wire `blocked_by` DAG** (when a Feature/Enhancement/Bug has no children yet):
+   - Use `gh issue create --type Task --parent <PARENT> [--blocked-by <BLOCKER>]` with clean titles **without** `[Task]` / `[Artist]` / `[Developer]` prefixes; track ownership via `role:artist` / `role:developer` labels and same milestone.
    - Include optional `Budget: <N> cr` in Artist Tasks (defaults: `20` cr/building, `101` cr/char).
-   - Link sub-issues (`POST .../issues/<PARENT>/sub_issues -F sub_issue_id=<CHILD_ID>`) and native dependencies (`POST .../issues/<BLOCKED>/dependencies/blocked_by -F issue_id=<BLOCKER_ID>`): Developer Task `blocked_by` Artist Task and any cross-feature infra blocker.
+   - Link Developer Task `blocked_by` Artist Task and any cross-feature infra blocker (REST fallback: `POST .../issues/<PARENT>/sub_issues`, `POST .../issues/<BLOCKED>/dependencies/blocked_by`).
 3. **Sync `docs/releases/vX.Y.Z-plan.md`** on `docs/vX.Y.Z-plan` (from `origin/main`): goals, parent/child Task & dependency DAG, owners, art/LOD deliverables, E2E exit criteria, ≤ 3 PNG plan, deferred items. Run `pnpm format && pnpm format:check`, commit, push, open PR (`--label "role:release"`), watch CI, then `gh pr merge <PR_NUM> --merge --delete-branch`.
 4. **Promote ONLY unblocked root Tasks `Backlog` → `Todo`** (`blocked_by_count == 0`, not `status:blocked`, not `type:epic`, not paused):
    ```bash
