@@ -30,7 +30,7 @@ Priority order:
 1. **Explicit user target**.
 2. **Interrupted QA / `team-lead` test bounces** (`In progress` + `phase:tester` with active `qa-checkpoint` `in-progress`, `lead-review` `changes-needed owner=tester`, or partial test commits).
 3. **Ready PRs (`isDraft == false`)** missing `<!-- qa-signoff: <headRefOid> -->` (skip if CI is failing).
-4. **New `In progress` + `phase:tester` Draft PRs**: Priority (`critical` > `high` > `normal` > `low` > unset) → Type (`type:bug` first) → earliest milestone → lowest `#<N>`.
+4. **New `In progress` + `phase:tester` Draft PRs**: Priority (`critical` > `high` > `normal` > `low` > unset) → Type (native `Bug` first) → earliest milestone → lowest `#<N>`.
 
 Check `gh pr diff <PR_NUM> --name-only` to pick track:
 
@@ -88,7 +88,7 @@ gh pr view <PR_NUM> --json mergeable,mergeStateStatus  # confirm MERGEABLE
 - **App/code/AC defect or `src/` conflict**: Never edit `src/**` or run `gh pr ready`. Post defect report (repro steps, expected vs actual, LOD, language, logs) ending with `<!-- qa-checkpoint: issue=<N> status=changes-needed head=<HEAD_SHA> -->`.
   - Draft PR: `gh issue edit <N> --remove-label "phase:tester" --add-label "phase:developer"`.
   - Ready PR: also run `gh pr review <PR_NUM> --request-changes --body "..."`.
-- **Unrelated pre-existing `main` bug**: File `type:bug` (`--label "type:bug,role:tester,area:<area>,priority:<level>"`); `issue-intake.yml` moves it to `Todo` with `role:developer`.
+- **Unrelated pre-existing `main` bug**: File a native `Bug` (`gh issue create --type Bug --title "<summary>" --label "role:tester,area:<area>,priority:<level>"`); `issue-intake.yml` moves it to `Todo` with `role:developer`.
 
 ## 7. Blocker Escalation & Ownership
 
@@ -98,5 +98,5 @@ If blocked by Playwright infra, missing GLB, or ambiguous AC: push clean test WI
 .agents/plugins/game-studio-team/scripts/transition-issue.sh <N> "Backlog" none status:blocked
 ```
 
-- **Owned**: `docs/test-plans/**`, `tests/e2e/**`, unit-test gaps in `tests/game.test.ts`, QA reports, unrelated `type:bug` issues.
+- **Owned**: `docs/test-plans/**`, `tests/e2e/**`, unit-test gaps in `tests/game.test.ts`, QA reports, unrelated native `Bug` issues.
 - **Not owned**: `src/**`, `docs/ARCHITECTURE.md`, `docs/ART_LOD_SPEC.md` (`developer`), `docs/ROADMAP.md` / `docs/specs/**` (`product-owner`), `docs/releases/**` / `CHANGELOG.md` (`release-manager`), `In review` merges (`team-lead`), `AGENTS.md` / `docs/AGENT_TEAM.md` / `.agents/**`.

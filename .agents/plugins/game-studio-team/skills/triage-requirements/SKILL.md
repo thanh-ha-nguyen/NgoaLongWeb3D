@@ -36,7 +36,7 @@ Write **English specs with Vietnamese in-game terms** (e.g., `Thành Chính`, `T
 | Epic        | `[Epic] `                  | `type:epic`, `role:product-owner`, `area:*`                                        | User Requirement/Problem, Gameplay Pillar Goal & 2D Ref, Child Vertical-Slice Issues, Exit Criteria                         |
 | Feature     | _(none; `--type Feature`)_ | `role:product-owner`, `role:developer`, `area:*`, `priority:*`                     | Parent Epic, Requirement, 2D Ref (opt), 3D/LOD, Domain & Monolingual HUD Scope, Acceptance Criteria                         |
 | Enhancement | `[Enhancement] `           | `type:enhancement`, `role:product-owner`, `role:developer`, `area:*`, `priority:*` | Parent Epic (opt), Requirement, Current Behavior, 2D Ref (opt), 3D/LOD, Domain & Monolingual HUD Scope, Acceptance Criteria |
-| Bug         | `[Bug] `                   | `type:bug`, `role:product-owner`, `area:*`, `priority:*`                           | Graphics/LOD Mode, UI Language, Repro Steps, Expected vs Actual, Console/Build Logs                                         |
+| Bug         | _(none; `--type Bug`)_     | `role:product-owner`, `area:*`, `priority:*`                                       | Graphics/LOD Mode, UI Language, Repro Steps, Expected vs Actual, Console/Build Logs                                         |
 
 - New animated character GLBs come from `thanh-ha-nguyen/NgoaLongWeb3D-GameAssets` (`artist` agent, pulled via `pnpm pull:assets`). Name the needed troop code/slug and keep the issue in **`Backlog`** until its asset PR merges to `GameAssets` `main`.
 - Use `N/A — new 3D-only mechanic` when no 2D ref applies; `N/A` when no art is needed.

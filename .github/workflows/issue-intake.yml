@@ -2,7 +2,7 @@ name: Issue Status Sync & Bug Auto-Todo
 
 on:
   issues:
-    types: [opened, labeled, status_changed, closed, reopened]
+    types: [opened, labeled, typed, status_changed, closed, reopened]
 
 concurrency:
   group: issue-status-sync-${{ github.event.issue.number }}
@@ -75,6 +75,7 @@ jobs:
             let statusCategory = issue.status?.category ?? null;
 
             const isBug =
+              issue.type?.name === 'Bug' ||
               labels.has('type:bug') ||
               labels.has('bug') ||
               /^\[bug\]/i.test(issue.title || '');
@@ -97,10 +98,11 @@ jobs:
             const addedLabelName = context.payload.label?.name;
             const isBugEvent =
               action === 'opened' ||
+              (action === 'typed' && issue.type?.name === 'Bug') ||
               (action === 'labeled' &&
                 (addedLabelName === 'type:bug' || addedLabelName === 'bug'));
 
-            // Auto-Todo promotion for new or newly-labeled bugs (unless explicitly blocked).
+            // Auto-Todo promotion for new or newly-typed/labeled bugs (unless explicitly blocked).
             if (
               isBug &&
               isBugEvent &&
@@ -109,18 +111,21 @@ jobs:
                 statusId === 2 ||
                 statusCategory === 'backlog')
             ) {
+              const patchBody = {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                status: 'Todo',
+              };
+              if (issue.type?.name !== 'Bug') {
+                patchBody.type = 'Bug';
+              }
               await github.request(
                 'PATCH /repos/{owner}/{repo}/issues/{issue_number}',
-                {
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: issue.number,
-                  status: 'Todo',
-                }
+                patchBody
               );
               statusId = 3;
               statusCategory = 'planned';
-              queueAdd('type:bug');
               queueAdd('role:developer');
               if (!hasPriority) queueAdd('priority:high');
             }

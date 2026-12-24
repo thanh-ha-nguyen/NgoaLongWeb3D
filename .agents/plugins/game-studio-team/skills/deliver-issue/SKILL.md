@@ -36,11 +36,11 @@ description: Deliver NgoaLongWeb3D GitHub issues autonomously via Project board 
 Priority order:
 
 1. **Explicit user target** (skip only if paused/blocked unless told to unblock).
-2. **`In progress` Developer work**: `phase:developer`, or active Draft PR / orphan branch not handed off to `phase:tester`. Prioritize `changes-needed` bounces (`lead-review` / `qa-checkpoint`) and `type:bug`.
+2. **`In progress` Developer work**: `phase:developer`, or active Draft PR / orphan branch not handed off to `phase:tester`. Prioritize `changes-needed` bounces (`lead-review` / `qa-checkpoint`) and native `Bug` issues.
 3. **Open Ready PR fixes** (`isDraft == false`): failing/timed-out CI (`gh run list --branch <headRefName> --limit 3 --json databaseId,name,status,conclusion,headSha`), `CHANGES_REQUESTED`, `<!-- lead-review: ... status=changes-needed -->`, or unaddressed comments.
 4. **New `Todo` issue/sub-issue** (only if open PRs `< 5`, `blocked_by_count == 0`; exclude `type:epic`, `status:blocked`, already-PR'd/merged):
    - Priority: `critical` → `high` → `normal` → `low` → unset
-   - Type: `type:bug` before native `Feature` / `Task` / `type:enhancement`
+   - Type: native `Bug` before native `Feature` / `Task` / `type:enhancement`
    - Earliest/active milestone, then lowest `#<N>`.
 
 Before claiming a `Todo` issue, check body (`Parent Epic`, `Depends on`, `Blocked by`, `3D Adaptation`), milestone plan, and open PRs:

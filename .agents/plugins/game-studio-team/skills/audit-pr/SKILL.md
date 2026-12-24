@@ -34,7 +34,7 @@ Must satisfy **all**:
 - **`NgoaLongWeb3D`**: has `<!-- qa-signoff: <headRefOid> -->` matching `HEAD`, green CI, and `MERGEABLE`
 - **`NgoaLongWeb3D-GameAssets` asset PRs**: green CI (`check`/`build`/`validate:models`), valid GLB/Meshopt/WebP metadata & Drive IDs recorded, zero `.glb`/`.blend*` tracked in Git, and verified preview
 
-Priority: (1) explicit user target → (2) `critical` > `high` > `normal` > `low` > unset → (3) `type:bug` / blocking PRs → (4) earliest milestone, lowest `#<PR>`.
+Priority: (1) explicit user target → (2) `critical` > `high` > `normal` > `low` > unset → (3) native `Bug` / blocking PRs → (4) earliest milestone, lowest `#<PR>`.
 
 ## 3. 3-Pillar Audit
 
