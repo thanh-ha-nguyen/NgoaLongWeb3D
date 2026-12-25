@@ -145,10 +145,31 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/drive.readonly
 
+      - name: Resolve GameAssets HEAD SHA
+        id: assets-sha
+        if: steps.wif-config.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          SHA=$(git ls-remote https://github.com/thanh-ha-nguyen/NgoaLongWeb3D-GameAssets.git refs/heads/main | awk '{print $1}')
+          echo "sha=${SHA:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "GameAssets@main SHA: ${SHA:-unknown}"
+
+      - name: Restore cached 3D GLB assets
+        if: steps.wif-config.outputs.enabled == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            public/models
+            .cache/pull-assets.json
+          key: assets-glb-${{ runner.os }}-${{ steps.assets-sha.outputs.sha }}
+          restore-keys: |
+            assets-glb-${{ runner.os }}-
+
       - name: Pull released 3D GLB assets
         if: steps.wif-config.outputs.enabled == 'true'
         env:
           GDRIVE_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm pull:assets
 
       - name: Build production bundle
