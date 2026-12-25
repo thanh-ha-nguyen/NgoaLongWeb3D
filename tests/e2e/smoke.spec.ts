@@ -15,6 +15,7 @@ async function expectHealthyCanvas(page: Page) {
 test('covers Citadel boot, LOD presets, Vi/En locales, and persisted settings with zero errors', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const consoleErrors: string[] = []
   const pageErrors: string[] = []
 

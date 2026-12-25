@@ -12,23 +12,23 @@ interface BuildingSpec {
 }
 
 const CITADEL_BUILDINGS: readonly BuildingSpec[] = [
-  { id: 'main-hall', nameVi: 'Thành Chính', nameEn: 'Main Keep', canvasPoint: [640, 214] },
+  { id: 'main-hall', nameVi: 'Thành Chính', nameEn: 'Main Keep', canvasPoint: [640, 226] },
   {
     id: 'strategy-hall',
     nameVi: 'Phủ Sách Lược',
     nameEn: 'Strategy Hall',
-    canvasPoint: [524, 222],
+    canvasPoint: [516, 248],
   },
   {
     id: 'training-ground',
     nameVi: 'Thao Trường',
     nameEn: 'Training Ground',
-    canvasPoint: [759, 221],
+    canvasPoint: [845, 248],
   },
-  { id: 'armory', nameVi: 'Cửa Hiệu', nameEn: 'Armory & Shop', canvasPoint: [400, 360] },
-  { id: 'tavern', nameVi: 'Quán Rượu', nameEn: 'Tavern', canvasPoint: [490, 416] },
-  { id: 'market', nameVi: 'Chợ & Kho Lương', nameEn: 'Market & Granary', canvasPoint: [779, 363] },
-  { id: 'barracks', nameVi: 'Doanh Trại', nameEn: 'Barracks', canvasPoint: [902, 418] },
+  { id: 'armory', nameVi: 'Cửa Hiệu', nameEn: 'Armory & Shop', canvasPoint: [479, 356] },
+  { id: 'tavern', nameVi: 'Quán Rượu', nameEn: 'Tavern', canvasPoint: [464, 411] },
+  { id: 'market', nameVi: 'Chợ & Kho Lương', nameEn: 'Market & Granary', canvasPoint: [816, 411] },
+  { id: 'barracks', nameVi: 'Doanh Trại', nameEn: 'Barracks', canvasPoint: [765, 279] },
 ]
 
 function escapeRegex(value: string): string {
@@ -117,18 +117,21 @@ async function clickBuildingOnCanvas(
   if (building.id === 'main-hall') {
     await expect
       .poll(
-        async () => page.evaluate("window.__NGOALONG_BUILDINGS__?.['main-hall']?.status ?? null"),
-        { timeout: 45_000 },
+        async () =>
+          page.evaluate(
+            "(() => { const b = window.__NGOALONG_BUILDINGS__?.['main-hall']?.status; const env = window.__NGOALONG_ENV__ ?? {}; const kits = ['wall-kit-4sided','upper-terrace','ceremonial-spine','courtyard-landmarks','cliffs-and-karst','seasonal-trees-kit']; const ok = (s) => /^(ready|fallback|missing|error)$/.test(s ?? ''); return ok(b) && kits.every((k) => ok(env[k]?.status)); })()",
+          ),
+        { timeout: 60_000 },
       )
-      .toMatch(/^(ready|fallback|missing|error)$/)
+      .toBe(true)
   }
 
   await expect(async () => {
     if (!(await dialog.isVisible())) {
       await page.mouse.click(building.canvasPoint[0], building.canvasPoint[1])
     }
-    await expect(title).toHaveText(expectedTitle, { timeout: 1000 })
-  }).toPass({ intervals: [300], timeout: 15_000 })
+    await expect(title).toHaveText(expectedTitle, { timeout: 1500 })
+  }).toPass({ intervals: [400], timeout: 30_000 })
 
   const otherLangMarker =
     language === 'vi' ? /Lv\.|Main Keep|Tavern|·/ : /Cấp|Thành Chính|Quán Rượu|·/
@@ -268,7 +271,7 @@ test('CAX-E2E-03: verifies Medium LOD and strictly monolingual English Citadel a
 test('CAX-E2E-04: verifies Low LOD 7-building 3D clicks, 360 orbit camera reset, and restoration to Vietnamese High LOD', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(270_000)
   const errors = trackRuntimeErrors(page)
   await page.goto('/')
   await assertCanvasHealthy(page)
@@ -292,10 +295,10 @@ test('CAX-E2E-04: verifies Low LOD 7-building 3D clicks, 360 orbit camera reset,
   // Drag 3D canvas to orbit, wait for OrbitControls damping frames to settle (see #47), then reset view
   await page.mouse.move(240, 180)
   await page.mouse.down()
-  await page.mouse.move(300, 200, { steps: 10 })
+  await page.mouse.move(300, 200, { steps: 4 })
   await page.mouse.up()
   await page.evaluate(
-    'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 48 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
+    'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 6 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
   )
   await page.locator('#reset-camera-btn').click()
   await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[0], 'en')

@@ -23,7 +23,7 @@ interface BuildingGlbTelemetry {
 }
 
 const SETTINGS_KEY = 'ngoalong-web3d-settings-v1'
-const MAIN_HALL_CANVAS_POINT = [640, 214] as const
+const MAIN_HALL_CANVAS_POINT = [640, 226] as const
 
 function hasLocalMainHallGlbs(): boolean {
   const dir = path.resolve('public', 'models', 'buildings', 'main-hall')
