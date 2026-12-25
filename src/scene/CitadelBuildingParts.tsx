@@ -5,8 +5,9 @@ import { CanvasTexture, SRGBColorSpace } from 'three'
 import type { Group, Mesh } from 'three'
 import { BUILDINGS } from '../game/data.ts'
 import { pickLocalized } from '../game/i18n.ts'
-import type { Language } from '../game/settings.ts'
-import type { BuildingId } from '../game/types.ts'
+import type { GraphicsQuality, Language } from '../game/settings.ts'
+import type { BuildingId, Season } from '../game/types.ts'
+import { resolveBuildingTextures } from './textures.ts'
 
 export function BuildingBounceGroup({
   upgradeSeq = 0,
@@ -175,5 +176,118 @@ export function BuildingTag({
     <sprite position={[0, height, 0]} scale={[3.4, 0.75, 1]} renderOrder={50}>
       <spriteMaterial map={texture} transparent depthTest={false} />
     </sprite>
+  )
+}
+
+export interface InteractiveBuildingProps {
+  id: BuildingId
+  level: number
+  selected: boolean
+  canUpgrade: boolean
+  season?: Season
+  graphics?: GraphicsQuality
+  useTextures?: boolean
+  upgradeSeq?: number
+  language?: Language
+  onSelect: (id: BuildingId) => void
+}
+
+export function CobaltHipRoof({
+  width,
+  depth,
+  height,
+  y,
+  highlighted,
+  graphics = 'high',
+  useTextures = true,
+  roofTexture = 'cobalt',
+  eaveColor = '#e6d8bd',
+  roofColor = '#1f4f8c',
+  roofHighlight = '#2c6bb8',
+}: {
+  width: number
+  depth: number
+  height: number
+  y: number
+  highlighted: boolean
+  graphics?: GraphicsQuality
+  useTextures?: boolean
+  roofTexture?: 'cobalt' | 'ochre'
+  eaveColor?: string
+  roofColor?: string
+  roofHighlight?: string
+}) {
+  const color = highlighted ? roofHighlight : roofColor
+  const { lod, textures, texKey } = resolveBuildingTextures(graphics, useTextures)
+  const map = textures
+    ? roofTexture === 'ochre'
+      ? textures.ochreRoof
+      : textures.cobaltRoof
+    : undefined
+
+  return (
+    <group position={[0, y, 0]}>
+      {/* Upturned cream/stone eave skirt */}
+      {lod.showBuildingTrims && (
+        <mesh castShadow={lod.castShadowsOnProps} position={[0, 0.04, 0]}>
+          <boxGeometry args={[width + 0.14, 0.08, depth + 0.14]} />
+          <meshStandardMaterial color={eaveColor} roughness={0.75} />
+        </mesh>
+      )}
+      {/* Main sloped hip roof */}
+      <mesh castShadow position={[0, height * 0.5 + 0.06, 0]} rotation={[0, Math.PI / 4, 0]}>
+        <coneGeometry args={[Math.max(width, depth) * 0.72, height, 4]} />
+        <meshStandardMaterial key={texKey} color={color} map={map} roughness={0.58} />
+      </mesh>
+      {/* Ridge beam */}
+      {lod.showBuildingTrims && (
+        <mesh castShadow={lod.castShadowsOnProps} position={[0, height + 0.06, 0]}>
+          <boxGeometry args={[width * 0.52, 0.1, 0.16]} />
+          <meshStandardMaterial color="#e7cf98" roughness={0.55} />
+        </mesh>
+      )}
+    </group>
+  )
+}
+
+export function RedBanner({
+  position,
+  color = '#b22c24',
+  height = 1.15,
+  cylinderSegments = 12,
+  sphereSegments = 12,
+  castShadows = true,
+}: {
+  position: [number, number, number]
+  color?: string
+  height?: number
+  cylinderSegments?: number
+  sphereSegments?: number
+  castShadows?: boolean
+}) {
+  const flagRef = useRef<Mesh>(null)
+  const poleSegments = Math.max(4, Math.floor(cylinderSegments * 0.55))
+  useFrame(({ clock }) => {
+    if (flagRef.current) {
+      flagRef.current.rotation.y =
+        Math.sin(clock.elapsedTime * 2.4 + position[0] + position[2]) * 0.22
+    }
+  })
+
+  return (
+    <group position={position}>
+      <mesh castShadow={castShadows} position={[0, height * 0.5, 0]}>
+        <cylinderGeometry args={[0.025, 0.032, height, poleSegments]} />
+        <meshStandardMaterial color="#593c23" roughness={0.85} />
+      </mesh>
+      <mesh ref={flagRef} castShadow={castShadows} position={[0.18, height * 0.78, 0]}>
+        <boxGeometry args={[0.34, 0.26, 0.025]} />
+        <meshStandardMaterial color={color} roughness={0.75} />
+      </mesh>
+      <mesh position={[0, height + 0.04, 0]}>
+        <sphereGeometry args={[0.045, sphereSegments, sphereSegments]} />
+        <meshStandardMaterial color="#e4ba64" metalness={0.65} roughness={0.3} />
+      </mesh>
+    </group>
   )
 }

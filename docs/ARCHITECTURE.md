@@ -93,6 +93,7 @@ flowchart LR
   1. Append an entry to `SKILL_CUTSCENE_STYLES` in [`src/scene/skillCutscenes.ts`](../src/scene/skillCutscenes.ts).
   2. Handle its `cameraMode` in [`BattleArenaScene.tsx`](../src/scene/BattleArenaScene.tsx) and `overlayMode` in [`SkillCutsceneOverlay.tsx`](../src/components/SkillCutsceneOverlay.tsx) + [`src/index.css`](../src/index.css).
 - **Add Campaigns, Generals, Gear, or Techs**: Add templates in [`src/game/data.ts`](../src/game/data.ts) and add matching unit assertions in [`tests/game.test.ts`](../tests/game.test.ts).
+- **Add or Wire a Citadel Building**: Add a `src/scene/buildings/<slug>.tsx` module exporting `buildingRegistration: BuildingRegistration`. [`src/scene/buildings/registry.ts`](../src/scene/buildings/registry.ts) auto-discovers every `*.tsx` file via `import.meta.glob`, so parallel 3–5 building batch PRs do not collide on `CitadelScene.tsx` or a central registry list.
 - **Add a Graphics Preset Tier or Texture**: Extend `GraphicsQuality` / `GRAPHICS_PRESETS` in [`src/game/settings.ts`](../src/game/settings.ts) and surface material generators in [`src/scene/textures.ts`](../src/scene/textures.ts).
 
 ## Known Constraints
