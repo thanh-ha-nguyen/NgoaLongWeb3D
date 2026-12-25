@@ -42,7 +42,7 @@ User ("Let's complete milestone vX.Y.Z")
 
 - **Type**: native GitHub issue types `Feature`, `Task` & `Bug` (clean titles without `[Feature]` / `[Task]` / `[Bug]` prefixes); labels `type:epic`, `type:enhancement`
 - **Role**: `role:product-owner`, `role:artist`, `role:developer`, `role:tester`, `role:team-lead`, `role:release`
-- **Area**: `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui` (copied onto PRs so `ci.yml` selects matching `@<area>` Playwright E2E tags via `scripts/select-e2e.mjs`)
+- **Area**: `area:3d-lod`, `area:citadel`, `area:campaign`, `area:combat`, `area:ui` (copied onto PRs so `ci.yml` selects matching `@<area>` Playwright E2E tags via `scripts/select-e2e.mjs`; see [`docs/ARCHITECTURE.md`](./ARCHITECTURE.md#automated-tests-tests))
 - **Priority**: `priority:critical` → `high` → `normal` → `low` (drives pickup order before issue type)
 - **Status / Phase**: `status:needs-triage`, `status:ready`, `status:in-progress`, `status:in-review`, `status:blocked` · `phase:artist`, `phase:developer`, `phase:tester`
 

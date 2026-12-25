@@ -73,6 +73,10 @@ flowchart LR
 ### Automated Tests (`tests/`)
 
 - [`tests/game.test.ts`](../tests/game.test.ts) — 8 Node test cases covering troop counters, morale skills, Stage `kd-1` win vs `Lữ Bố` boss loss, reducer progression & caps, `GRAPHICS_PRESETS`, `pickNextCutsceneStyle`, and `shouldPlayCutscene`.
+- **Playwright E2E Strategy & Label-to-Tag Mapping (`tests/e2e/`)**:
+  - **PR Gate ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml) + [`scripts/select-e2e.mjs`](../scripts/select-e2e.mjs))**: Runs `@smoke` plus every Playwright `{ tag: ['@<slug>'] }` matching the PR's `area:<slug>` labels (`area:citadel` → `@citadel`, `area:3d-lod` → `@3d-lod`, `area:combat` → `@combat`, `area:ui` → `@ui`, `area:campaign` → `@campaign`) plus any modified `tests/e2e/*.spec.ts` files. Docs-only PRs skip E2E cleanly.
+  - **Release Gate ([`.github/workflows/e2e-release.yml`](../.github/workflows/e2e-release.yml))**: Runs the full 4-shard suite on `release/**`, `v*` tags, and manual dispatch.
+  - **Authoring contract**: Every new `test(...)` in `tests/e2e/*.spec.ts` must declare `{ tag: [...] }` matching its `area:*` label(s) so PR CI picks it up automatically with zero hardcoded path mappings.
 
 ## Core Invariants
 

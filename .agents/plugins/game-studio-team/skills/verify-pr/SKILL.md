@@ -53,7 +53,7 @@ Read Acceptance Criteria, PR checklist, latest `dev-checkpoint`/`qa-checkpoint`,
 ## 4. Author Test Plan & Automated Tests
 
 1. **Test plan** (`docs/test-plans/vX.Y.Z-<feature>.md`, `QA Owner: tester`, English + Vietnamese in-game terms): cover all Acceptance Criteria, `high`/`medium`/`low` LOD (`#settings-graphics-high|medium|low`), monolingual `vi`/`en` (zero mixed `Vi · En`), and runtime hygiene (`0` console/page/network errors, healthy `<canvas>`, persisted `localStorage`).
-2. **Automated tests**: Playwright specs under `tests/e2e/<spec>.spec.ts` (strict `tsconfig.node.json` + `oxlint --deny-warnings`), plus missing unit tests in [`tests/game.test.ts`](../../../../../tests/game.test.ts).
+2. **Automated tests**: Playwright specs under `tests/e2e/<spec>.spec.ts` (strict `tsconfig.node.json` + `oxlint --deny-warnings`), tagging every new `test(...)` with `{ tag: ['@<area>', ...] }` matching the issue's `area:*` labels (see [`docs/ARCHITECTURE.md`](../../../../../docs/ARCHITECTURE.md#automated-tests-tests)), plus missing unit tests in [`tests/game.test.ts`](../../../../../tests/game.test.ts).
 3. Commit/push milestones separately (`docs(test): ...`, `test(e2e): ...`, `test(game): ...`; never `--no-verify`). Update PR `Tester / QA` checkboxes and post `<!-- qa-checkpoint: issue=<N> status=in-progress head=<HEAD_SHA> -->` if pausing.
 
 ## 5. Run Verification Gate
