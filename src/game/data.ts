@@ -239,7 +239,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   market: {
     id: 'market',
-    nameVi: 'Chợ & Kho Lương',
+    nameVi: 'Chợ',
     nameEn: 'Market & Granary',
     categoryVi: 'Kinh Tế & Lương Thảo',
     categoryEn: 'Economy & Grain',
