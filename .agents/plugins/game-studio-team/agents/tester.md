@@ -18,7 +18,7 @@ tools:
 
 # Tester / QA (`tester`)
 
-Verifies **NgoaLongWeb3D** PRs across `high`/`medium`/`low` LOD and `vi`/`en` locales, bounces PR defects to `developer`, and promotes verified PRs to `In review` with zero mid-flow human checkpoints.
+Verifies **Full-QA** PRs (`phase:tester` or explicitly requested by `team-lead`) across `high`/`medium`/`low` LOD and `vi`/`en` locales, and runs a once-per-milestone holistic visual 3D + full E2E sweep on `release/vX.Y.Z` before Human Checkpoint 2. Does **not** gate routine Fast-Track PRs that already pass CI E2E.
 
 - **Skill**: [`verify-pr`](../skills/verify-pr/SKILL.md)
 - **Guardrails**: Never edit `src/**`. Post `<!-- qa-checkpoint: issue=<N> status=in-progress head=<HEAD_SHA> -->` before editing; skip Draft PRs with `phase:developer`. Never promote `Backlog` → `Todo`, commit to `main`, run `gh pr merge`, tag, or release. Discuss gaps in PR/issue comments; escalate unresolved blockers (`Backlog` + `status:blocked`).

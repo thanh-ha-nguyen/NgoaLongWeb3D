@@ -194,301 +194,311 @@ async function assertInsideViewport(locator: Locator) {
   }
 }
 
-test('toggles Battle HUD quick-mute, persists muted state, and syncs with Citadel TopResourceBar', async ({
-  page,
-}) => {
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+test(
+  'toggles Battle HUD quick-mute, persists muted state, and syncs with Citadel TopResourceBar',
+  { tag: ['@combat', '@ui'] },
+  async ({ page }) => {
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-  const citadelMuteBtn = page.locator('#toggle-mute-btn')
-  await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'false')
-  await expect(citadelMuteBtn).toHaveAttribute('title', 'Tắt âm thanh')
+    const citadelMuteBtn = page.locator('#toggle-mute-btn')
+    await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect(citadelMuteBtn).toHaveAttribute('title', 'Tắt âm thanh')
 
-  await launchStage1(page)
+    await launchStage1(page)
 
-  const battleMuteBtn = page.locator('#battle-mute-btn')
-  await expect(battleMuteBtn).toBeVisible()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
-  await expect(battleMuteBtn).toHaveAttribute('title', 'Tắt âm thanh')
-  await expect(battleMuteBtn).toContainText('Tắt tiếng')
-  await expect(battleMuteBtn).not.toContainText('Mute')
+    const battleMuteBtn = page.locator('#battle-mute-btn')
+    await expect(battleMuteBtn).toBeVisible()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect(battleMuteBtn).toHaveAttribute('title', 'Tắt âm thanh')
+    await expect(battleMuteBtn).toContainText('Tắt tiếng')
+    await expect(battleMuteBtn).not.toContainText('Mute')
 
-  // Toggle false -> true -> false inside battle
-  await battleMuteBtn.click()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
-  await expect(battleMuteBtn).toHaveAttribute('title', 'Bật lại âm thanh')
-  await expect(battleMuteBtn).toContainText('🔇')
-  await expect.poll(async () => (await readStoredSettings(page))?.muted).toBe(true)
+    // Toggle false -> true -> false inside battle
+    await battleMuteBtn.click()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(battleMuteBtn).toHaveAttribute('title', 'Bật lại âm thanh')
+    await expect(battleMuteBtn).toContainText('🔇')
+    await expect.poll(async () => (await readStoredSettings(page))?.muted).toBe(true)
 
-  await battleMuteBtn.click()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
-  await expect(battleMuteBtn).toHaveAttribute('title', 'Tắt âm thanh')
-  await expect(battleMuteBtn).toContainText('🔊')
-  await expect.poll(async () => (await readStoredSettings(page))?.muted).toBe(false)
+    await battleMuteBtn.click()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect(battleMuteBtn).toHaveAttribute('title', 'Tắt âm thanh')
+    await expect(battleMuteBtn).toContainText('🔊')
+    await expect.poll(async () => (await readStoredSettings(page))?.muted).toBe(false)
 
-  // Mute again, return to Citadel, and verify TopResourceBar + Settings + reload sync
-  await battleMuteBtn.click()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
+    // Mute again, return to Citadel, and verify TopResourceBar + Settings + reload sync
+    await battleMuteBtn.click()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
 
-  await skipBattleToReport(page)
-  await page.locator('#battle-return-citadel-btn').click()
-  await assertCanvasHealthy(page)
-
-  await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'true')
-  await expect(citadelMuteBtn).toHaveAttribute('title', 'Bật âm thanh')
-  await expect(citadelMuteBtn).toContainText('🔇')
-
-  await page.locator('#open-settings-btn').click()
-  await expect(page.locator('#settings-mute-toggle')).toBeChecked()
-  await page.locator('#settings-close-btn').click()
-
-  await page.reload()
-  await assertCanvasHealthy(page)
-  await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(async () => (await readStoredSettings(page))?.muted).toBe(true)
-
-  errors.assertZeroErrors()
-})
-
-test('renders faction cut-scene crests across rotating styles and supports Space and click interrupts', async ({
-  page,
-}) => {
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
-
-  await launchStage1(page)
-
-  const cutscene = page.locator('.cutscene-root')
-  const reportOverlay = page.locator('.battle-report-overlay')
-
-  const observedStyles = new Set<string>()
-  const observedFactions = new Set<string>()
-  let lastStyle: string | null = null
-  let interruptCount = 0
-
-  while (interruptCount < 4) {
-    const outcome = await waitForCutsceneOrReport(cutscene, reportOverlay)
-    if (outcome.kind === 'report') break
-
-    const snap = outcome.snapshot
-    assertMonolingualCutscene(snap, 'vi')
-    expect(snap.styleClass).not.toBe(lastStyle)
-
-    lastStyle = snap.styleClass
-    observedStyles.add(snap.styleClass)
-    if (snap.faction) observedFactions.add(snap.faction)
-
-    if (interruptCount % 2 === 0) {
-      await page.keyboard.press('Space')
-    } else {
-      await page.mouse.click(640, 360)
-    }
-    await expect(cutscene).not.toBeVisible()
-    interruptCount += 1
-  }
-
-  expect(interruptCount).toBeGreaterThanOrEqual(2)
-  expect(observedStyles.size).toBeGreaterThanOrEqual(2)
-  expect(observedFactions.has('shu')).toBe(true)
-
-  if (!(await reportOverlay.isVisible())) {
     await skipBattleToReport(page)
-  }
-  await expect(reportOverlay).toContainText('CHIẾN THẮNG!')
-  await page.locator('#battle-return-citadel-btn').click()
-  await assertCanvasHealthy(page)
+    await page.locator('#battle-return-citadel-btn').click()
+    await assertCanvasHealthy(page)
 
-  errors.assertZeroErrors()
-})
+    await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(citadelMuteBtn).toHaveAttribute('title', 'Bật âm thanh')
+    await expect(citadelMuteBtn).toContainText('🔇')
 
-test('renders collapsed-by-default Chiến Báo drawer in Vietnamese and keeps report actions inside 1280x720', async ({
-  page,
-}) => {
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+    await page.locator('#open-settings-btn').click()
+    await expect(page.locator('#settings-mute-toggle')).toBeChecked()
+    await page.locator('#settings-close-btn').click()
 
-  await launchStage1(page)
-  await skipBattleToReport(page)
+    await page.reload()
+    await assertCanvasHealthy(page)
+    await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(async () => (await readStoredSettings(page))?.muted).toBe(true)
 
-  const reportOverlay = page.locator('.battle-report-overlay')
-  const toggleBtn = page.locator('#battle-log-toggle-btn')
-  const drawer = page.locator('#battle-log-drawer')
-  const returnBtn = page.locator('#battle-return-citadel-btn')
-  const nextCampaignBtn = page.locator('#battle-next-campaign-btn')
+    errors.assertZeroErrors()
+  },
+)
 
-  await expect(reportOverlay).toContainText('CHIẾN THẮNG!')
-  await expect(toggleBtn).toBeVisible()
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleBtn).toHaveAttribute('aria-controls', 'battle-log-drawer')
-  await expect(toggleBtn).toContainText(/Xem chiến báo \(\d+ diễn biến\)/)
-  await expect(drawer).not.toBeVisible()
+test(
+  'renders faction cut-scene crests across rotating styles and supports Space and click interrupts',
+  { tag: ['@combat', '@ui'] },
+  async ({ page }) => {
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-  // Expand Chiến Báo drawer
-  await toggleBtn.click()
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleBtn).toContainText(/Ẩn chiến báo \(\d+ diễn biến\)/)
-  await expect(drawer).toBeVisible()
+    await launchStage1(page)
 
-  const entries = drawer.locator('.battle-log-entry')
-  const entryCount = await entries.count()
-  expect(entryCount).toBeGreaterThanOrEqual(3)
+    const cutscene = page.locator('.cutscene-root')
+    const reportOverlay = page.locator('.battle-report-overlay')
 
-  const skillEntries = drawer.locator('.battle-log-entry.is-skill')
-  expect(await skillEntries.count()).toBeGreaterThanOrEqual(1)
-  await expect(skillEntries.first().locator('.battle-log-tag.is-skill')).toHaveText('Tuyệt Kỹ')
+    const observedStyles = new Set<string>()
+    const observedFactions = new Set<string>()
+    let lastStyle: string | null = null
+    let interruptCount = 0
 
-  const drawerText = await drawer.innerText()
-  expect(drawerText).toContain('Lượt 1')
-  expect(drawerText).not.toMatch(
-    /\b(Round \d+|Show Battle Log|Hide Battle Log|casts \[|strikes )\b/,
-  )
+    while (interruptCount < 4) {
+      const outcome = await waitForCutsceneOrReport(cutscene, reportOverlay)
+      if (outcome.kind === 'report') break
 
-  await assertInsideViewport(returnBtn)
-  await assertInsideViewport(nextCampaignBtn)
+      const snap = outcome.snapshot
+      assertMonolingualCutscene(snap, 'vi')
+      expect(snap.styleClass).not.toBe(lastStyle)
 
-  // Collapse again cleanly
-  await toggleBtn.click()
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
-  await expect(drawer).not.toBeVisible()
+      lastStyle = snap.styleClass
+      observedStyles.add(snap.styleClass)
+      if (snap.faction) observedFactions.add(snap.faction)
 
-  // Enter a second battle via Campaign shortcut and verify drawer resets to collapsed
-  await nextCampaignBtn.click()
-  await expect(page.locator('#attack-stage-kd-1')).toBeVisible()
-  await page.locator('#attack-stage-kd-1').click()
-  await skipBattleToReport(page)
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
-  await expect(drawer).not.toBeVisible()
+      if (interruptCount % 2 === 0) {
+        await page.keyboard.press('Space')
+      } else {
+        await page.mouse.click(640, 360)
+      }
+      await expect(cutscene).not.toBeVisible()
+      interruptCount += 1
+    }
 
-  await returnBtn.click()
-  await assertCanvasHealthy(page)
-  errors.assertZeroErrors()
-})
+    expect(interruptCount).toBeGreaterThanOrEqual(2)
+    expect(observedStyles.size).toBeGreaterThanOrEqual(2)
+    expect(observedFactions.has('shu')).toBe(true)
 
-test('verifies English Battle HUD quick-mute, hero crests, and Detailed Battle Log under Medium LOD', async ({
-  page,
-}) => {
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+    if (!(await reportOverlay.isVisible())) {
+      await skipBattleToReport(page)
+    }
+    await expect(reportOverlay).toContainText('CHIẾN THẮNG!')
+    await page.locator('#battle-return-citadel-btn').click()
+    await assertCanvasHealthy(page)
 
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-language-en').click()
-  await page.locator('#settings-graphics-medium').click()
-  await expect(page.getByTestId('settings-lod-badge')).toHaveText('3D LOD: 128px, 1+2 squad')
-  await page.locator('#settings-close-btn').click()
+    errors.assertZeroErrors()
+  },
+)
 
-  // Mute in Citadel first, then verify Battle HUD starts synced as muted and unmutes back cleanly
-  const citadelMuteBtn = page.locator('#toggle-mute-btn')
-  await citadelMuteBtn.click()
-  await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'true')
+test(
+  'renders collapsed-by-default Chiến Báo drawer in Vietnamese and keeps report actions inside 1280x720',
+  { tag: ['@combat', '@ui'] },
+  async ({ page }) => {
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-  await launchStage1(page)
+    await launchStage1(page)
+    await skipBattleToReport(page)
 
-  const cutscene = page.locator('.cutscene-root')
-  const reportOverlay = page.locator('.battle-report-overlay')
-  const outcome = await waitForCutsceneOrReport(cutscene, reportOverlay)
-  expect(outcome.kind).toBe('cutscene')
-  if (outcome.kind === 'cutscene') {
-    assertMonolingualCutscene(outcome.snapshot, 'en')
-  }
-  await page.mouse.click(640, 360)
-  await expect(cutscene).not.toBeVisible()
+    const reportOverlay = page.locator('.battle-report-overlay')
+    const toggleBtn = page.locator('#battle-log-toggle-btn')
+    const drawer = page.locator('#battle-log-drawer')
+    const returnBtn = page.locator('#battle-return-citadel-btn')
+    const nextCampaignBtn = page.locator('#battle-next-campaign-btn')
 
-  const battleMuteBtn = page.locator('#battle-mute-btn')
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
-  await expect(battleMuteBtn).toHaveAttribute('title', 'Unmute audio')
-  await expect(battleMuteBtn).toContainText('Mute')
-  await expect(battleMuteBtn).not.toContainText('Tắt tiếng')
+    await expect(reportOverlay).toContainText('CHIẾN THẮNG!')
+    await expect(toggleBtn).toBeVisible()
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggleBtn).toHaveAttribute('aria-controls', 'battle-log-drawer')
+    await expect(toggleBtn).toContainText(/Xem chiến báo \(\d+ diễn biến\)/)
+    await expect(drawer).not.toBeVisible()
 
-  await battleMuteBtn.click()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
-  await expect(battleMuteBtn).toHaveAttribute('title', 'Mute audio')
+    // Expand Chiến Báo drawer
+    await toggleBtn.click()
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggleBtn).toContainText(/Ẩn chiến báo \(\d+ diễn biến\)/)
+    await expect(drawer).toBeVisible()
 
-  await skipBattleToReport(page)
-  await expect(page.locator('.battle-report-overlay')).toContainText('VICTORY!')
+    const entries = drawer.locator('.battle-log-entry')
+    const entryCount = await entries.count()
+    expect(entryCount).toBeGreaterThanOrEqual(3)
 
-  const toggleBtn = page.locator('#battle-log-toggle-btn')
-  const drawer = page.locator('#battle-log-drawer')
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggleBtn).toContainText(/Show Battle Log \(\d+ events?\)/)
-  await expect(drawer).not.toBeVisible()
+    const skillEntries = drawer.locator('.battle-log-entry.is-skill')
+    expect(await skillEntries.count()).toBeGreaterThanOrEqual(1)
+    await expect(skillEntries.first().locator('.battle-log-tag.is-skill')).toHaveText('Tuyệt Kỹ')
 
-  await toggleBtn.click()
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggleBtn).toContainText(/Hide Battle Log \(\d+ events?\)/)
-  await expect(drawer).toBeVisible()
+    const drawerText = await drawer.innerText()
+    expect(drawerText).toContain('Lượt 1')
+    expect(drawerText).not.toMatch(
+      /\b(Round \d+|Show Battle Log|Hide Battle Log|casts \[|strikes )\b/,
+    )
 
-  const skillEntries = drawer.locator('.battle-log-entry.is-skill')
-  expect(await skillEntries.count()).toBeGreaterThanOrEqual(1)
-  await expect(skillEntries.first().locator('.battle-log-tag.is-skill')).toHaveText('Skill')
+    await assertInsideViewport(returnBtn)
+    await assertInsideViewport(nextCampaignBtn)
 
-  const drawerText = await drawer.innerText()
-  expect(drawerText).toContain('Round 1')
-  expect(drawerText).not.toMatch(/(Lượt \d+|Tuyệt Kỹ|Bạo Kích|Choáng|Chiến Báo)/)
+    // Collapse again cleanly
+    await toggleBtn.click()
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await expect(drawer).not.toBeVisible()
 
-  await assertInsideViewport(page.locator('#battle-return-citadel-btn'))
-  await assertInsideViewport(page.locator('#battle-next-campaign-btn'))
+    // Enter a second battle via Campaign shortcut and verify drawer resets to collapsed
+    await nextCampaignBtn.click()
+    await expect(page.locator('#attack-stage-kd-1')).toBeVisible()
+    await page.locator('#attack-stage-kd-1').click()
+    await skipBattleToReport(page)
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await expect(drawer).not.toBeVisible()
 
-  await toggleBtn.click()
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
-  await expect(drawer).not.toBeVisible()
+    await returnBtn.click()
+    await assertCanvasHealthy(page)
+    errors.assertZeroErrors()
+  },
+)
 
-  await page.locator('#battle-return-citadel-btn').click()
-  await assertCanvasHealthy(page)
-  await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'false')
-  errors.assertZeroErrors()
-})
+test(
+  'verifies English Battle HUD quick-mute, hero crests, and Detailed Battle Log under Medium LOD',
+  { tag: ['@combat', '@ui'] },
+  async ({ page }) => {
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-test('verifies Battle HUD, reduced-motion cut-scenes, and Battle Log under Low LOD', async ({
-  page,
-}) => {
-  test.setTimeout(120_000)
-  const errors = trackRuntimeErrors(page)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-language-en').click()
+    await page.locator('#settings-graphics-medium').click()
+    await expect(page.getByTestId('settings-lod-badge')).toHaveText('3D LOD: 128px, 1+2 squad')
+    await page.locator('#settings-close-btn').click()
 
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-graphics-low').click()
-  await expect(page.getByTestId('settings-lod-badge')).toContainText('1+1')
-  await page.locator('#settings-close-btn').click()
+    // Mute in Citadel first, then verify Battle HUD starts synced as muted and unmutes back cleanly
+    const citadelMuteBtn = page.locator('#toggle-mute-btn')
+    await citadelMuteBtn.click()
+    await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'true')
 
-  await launchStage1(page)
+    await launchStage1(page)
 
-  const cutscene = page.locator('.cutscene-root')
-  const reportOverlay = page.locator('.battle-report-overlay')
-  const outcome = await waitForCutsceneOrReport(cutscene, reportOverlay)
-  expect(outcome.kind).toBe('cutscene')
-  if (outcome.kind === 'cutscene') {
-    assertMonolingualCutscene(outcome.snapshot, 'vi')
-  }
+    const cutscene = page.locator('.cutscene-root')
+    const reportOverlay = page.locator('.battle-report-overlay')
+    const outcome = await waitForCutsceneOrReport(cutscene, reportOverlay)
+    expect(outcome.kind).toBe('cutscene')
+    if (outcome.kind === 'cutscene') {
+      assertMonolingualCutscene(outcome.snapshot, 'en')
+    }
+    await page.mouse.click(640, 360)
+    await expect(cutscene).not.toBeVisible()
 
-  await expect(cutscene.locator('.cutscene-crest-badge')).toHaveCSS('animation-name', 'none')
+    const battleMuteBtn = page.locator('#battle-mute-btn')
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect(battleMuteBtn).toHaveAttribute('title', 'Unmute audio')
+    await expect(battleMuteBtn).toContainText('Mute')
+    await expect(battleMuteBtn).not.toContainText('Tắt tiếng')
 
-  await page.keyboard.press('Space')
-  await expect(cutscene).not.toBeVisible()
+    await battleMuteBtn.click()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect(battleMuteBtn).toHaveAttribute('title', 'Mute audio')
 
-  const battleMuteBtn = page.locator('#battle-mute-btn')
-  await battleMuteBtn.click()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
-  await battleMuteBtn.click()
-  await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
+    await skipBattleToReport(page)
+    await expect(page.locator('.battle-report-overlay')).toContainText('VICTORY!')
 
-  await skipBattleToReport(page)
-  const toggleBtn = page.locator('#battle-log-toggle-btn')
-  const drawer = page.locator('#battle-log-drawer')
-  await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
-  await toggleBtn.click()
-  await expect(drawer).toBeVisible()
-  expect(await drawer.locator('.battle-log-entry').count()).toBeGreaterThanOrEqual(3)
+    const toggleBtn = page.locator('#battle-log-toggle-btn')
+    const drawer = page.locator('#battle-log-drawer')
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggleBtn).toContainText(/Show Battle Log \(\d+ events?\)/)
+    await expect(drawer).not.toBeVisible()
 
-  await toggleBtn.click()
-  await expect(drawer).not.toBeVisible()
+    await toggleBtn.click()
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
+    await expect(toggleBtn).toContainText(/Hide Battle Log \(\d+ events?\)/)
+    await expect(drawer).toBeVisible()
 
-  await page.locator('#battle-return-citadel-btn').click()
-  await assertCanvasHealthy(page)
-  errors.assertZeroErrors()
-})
+    const skillEntries = drawer.locator('.battle-log-entry.is-skill')
+    expect(await skillEntries.count()).toBeGreaterThanOrEqual(1)
+    await expect(skillEntries.first().locator('.battle-log-tag.is-skill')).toHaveText('Skill')
+
+    const drawerText = await drawer.innerText()
+    expect(drawerText).toContain('Round 1')
+    expect(drawerText).not.toMatch(/(Lượt \d+|Tuyệt Kỹ|Bạo Kích|Choáng|Chiến Báo)/)
+
+    await assertInsideViewport(page.locator('#battle-return-citadel-btn'))
+    await assertInsideViewport(page.locator('#battle-next-campaign-btn'))
+
+    await toggleBtn.click()
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await expect(drawer).not.toBeVisible()
+
+    await page.locator('#battle-return-citadel-btn').click()
+    await assertCanvasHealthy(page)
+    await expect(citadelMuteBtn).toHaveAttribute('aria-pressed', 'false')
+    errors.assertZeroErrors()
+  },
+)
+
+test(
+  'verifies Battle HUD, reduced-motion cut-scenes, and Battle Log under Low LOD',
+  { tag: ['@combat', '@ui'] },
+  async ({ page }) => {
+    test.setTimeout(120_000)
+    const errors = trackRuntimeErrors(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await assertCanvasHealthy(page)
+
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-graphics-low').click()
+    await expect(page.getByTestId('settings-lod-badge')).toContainText('1+1')
+    await page.locator('#settings-close-btn').click()
+
+    await launchStage1(page)
+
+    const cutscene = page.locator('.cutscene-root')
+    const reportOverlay = page.locator('.battle-report-overlay')
+    const outcome = await waitForCutsceneOrReport(cutscene, reportOverlay)
+    expect(outcome.kind).toBe('cutscene')
+    if (outcome.kind === 'cutscene') {
+      assertMonolingualCutscene(outcome.snapshot, 'vi')
+    }
+
+    await expect(cutscene.locator('.cutscene-crest-badge')).toHaveCSS('animation-name', 'none')
+
+    await page.keyboard.press('Space')
+    await expect(cutscene).not.toBeVisible()
+
+    const battleMuteBtn = page.locator('#battle-mute-btn')
+    await battleMuteBtn.click()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'true')
+    await battleMuteBtn.click()
+    await expect(battleMuteBtn).toHaveAttribute('aria-pressed', 'false')
+
+    await skipBattleToReport(page)
+    const toggleBtn = page.locator('#battle-log-toggle-btn')
+    const drawer = page.locator('#battle-log-drawer')
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
+    await toggleBtn.click()
+    await expect(drawer).toBeVisible()
+    expect(await drawer.locator('.battle-log-entry').count()).toBeGreaterThanOrEqual(3)
+
+    await toggleBtn.click()
+    await expect(drawer).not.toBeVisible()
+
+    await page.locator('#battle-return-citadel-btn').click()
+    await assertCanvasHealthy(page)
+    errors.assertZeroErrors()
+  },
+)

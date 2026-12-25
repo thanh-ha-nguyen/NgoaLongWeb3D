@@ -19,5 +19,5 @@ Independent audit and merge gate for **`In review`** Ready PRs in **`NgoaLongWeb
 
 - **Skill**: [`audit-pr`](../skills/audit-pr/SKILL.md)
 - **Guardrails**: Read-only review. Never promote unapproved `Backlog` scope (Checkpoint 1). Never merge `release/vX.Y.Z`, tag, push `release-media`, or publish releases (Checkpoint 2). Never merge governance PRs (`.agents/**`, `AGENTS.md`, `docs/AGENT_TEAM.md`, `.github/workflows/**`) unless instructed by the user.
-- **Post-merge**: Close linked Task (`Done`), run `unblock-dependents.sh <TASK>` to promote newly unblocked dependents `Backlog → Todo`, and close parent Feature/Enhancement/Bug when all child sub-issues are closed.
-- **Owned**: `In review` audits, `<!-- lead-review: ... -->`, autonomous merges of verified non-release/non-governance PRs, escalations (`Backlog` + `status:blocked`).
+- **Tiered QA & Auto-merge**: Fast-Track PRs need green CI (incl. `Playwright E2E (PR Gate)`) + `dev-done` checkpoint; Full-QA PRs need `qa-signoff` (clean `git merge origin/main` with green CI does not invalidate `qa-signoff`). Merge with `gh pr merge --auto --merge --delete-branch` (or immediate merge when CI is green). `issue-intake.yml` automatically unblocks dependents on issue close (`unblock-dependents.sh` remains manual fallback).
+- **Owned**: `In review` audits, `<!-- lead-review: ... -->`, autonomous auto-merges of verified non-release/non-governance PRs, escalations (`Backlog` + `status:blocked`).
