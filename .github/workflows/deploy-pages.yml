@@ -96,9 +96,28 @@ jobs:
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/drive.readonly
 
+      - name: Resolve GameAssets HEAD SHA
+        id: assets-sha
+        run: |
+          set -euo pipefail
+          SHA=$(git ls-remote https://github.com/thanh-ha-nguyen/NgoaLongWeb3D-GameAssets.git refs/heads/main | awk '{print $1}')
+          echo "sha=${SHA:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "GameAssets@main SHA: ${SHA:-unknown}"
+
+      - name: Restore cached 3D GLB assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            public/models
+            .cache/pull-assets.json
+          key: assets-glb-${{ runner.os }}-${{ steps.assets-sha.outputs.sha }}
+          restore-keys: |
+            assets-glb-${{ runner.os }}-
+
       - name: Pull released 3D GLB assets
         env:
           GDRIVE_ACCESS_TOKEN: ${{ steps.gcp-auth.outputs.access_token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm pull:assets
 
       - name: Build production bundle
@@ -115,7 +134,7 @@ jobs:
           echo "Using VITE_BASE_PATH=${VITE_BASE_PATH}"
           VITE_BASE_PATH="$VITE_BASE_PATH" pnpm build
 
-      - name: Stage combined prd (/) and dev (/__dev__/) tree on gh-pages
+      - name: Stage combined prd (/) and dev (/__dev__/) tree on gh-pages (squashed snapshot)
         env:
           TARGET: ${{ steps.target.outputs.name }}
           REF_NAME: ${{ github.ref_name }}
@@ -154,15 +173,14 @@ jobs:
           # Disable Jekyll so GitHub Pages serves __dev__/ cleanly
           touch "$STAGE_DIR/.nojekyll"
 
+          # Keep gh-pages as a single-commit orphan snapshot so git history stays flat (~190 MB)
           git -C "$STAGE_DIR" config user.name "github-actions[bot]"
           git -C "$STAGE_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$STAGE_DIR" checkout --orphan gh-pages-snapshot
           git -C "$STAGE_DIR" add -A
-          if ! git -C "$STAGE_DIR" diff --cached --quiet; then
-            git -C "$STAGE_DIR" commit -m "chore(pages): deploy ${TARGET} (${REF_NAME})"
-            git -C "$STAGE_DIR" push origin gh-pages
-          else
-            echo "No changes to publish on gh-pages."
-          fi
+          git -C "$STAGE_DIR" commit -m "chore(pages): deploy ${TARGET} (${REF_NAME})"
+          git -C "$STAGE_DIR" branch -M gh-pages-snapshot gh-pages
+          git -C "$STAGE_DIR" push --force origin gh-pages
 
           mkdir -p pages-dist
           tar --exclude=.git -C "$STAGE_DIR" -cf - . | tar -C pages-dist -xf -
