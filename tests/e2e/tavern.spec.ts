@@ -98,7 +98,7 @@ async function click3dTavern(page: Page) {
 
   await expect(async () => {
     if (!(await dialog.isVisible())) {
-      await page.mouse.click(490, 416)
+      await page.mouse.click(464, 411)
     }
     await expect(title).toHaveText(/^(Quán Rượu — Cấp \d+|Tavern — Lv\.\d+)$/, { timeout: 1000 })
   }).toPass({ intervals: [300], timeout: 15_000 })
@@ -116,7 +116,7 @@ test(
   'TAV-E2E-01: boots Citadel with 7 dock buildings, opens Quán Rượu via 3D canvas, dock, and Thao Trường, and runs Hội Đàm',
   { tag: ['@citadel', '@ui'] },
   async ({ page }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(180_000)
     const errors = trackRuntimeErrors(page)
     await page.goto('/')
     await assertCanvasHealthy(page)

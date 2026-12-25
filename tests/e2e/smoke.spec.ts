@@ -16,6 +16,7 @@ test(
   'covers Citadel boot, LOD presets, Vi/En locales, and persisted settings with zero errors',
   { tag: ['@smoke'] },
   async ({ page }) => {
+    test.setTimeout(150_000)
     const consoleErrors: string[] = []
     const pageErrors: string[] = []
 

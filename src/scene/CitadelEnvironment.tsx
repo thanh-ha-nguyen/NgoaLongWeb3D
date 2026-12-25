@@ -11,6 +11,8 @@ import { resolveBuildingTextures } from './textures.ts'
 interface CitadelEnvironmentProps {
   season: Season
   graphics: GraphicsQuality
+  showProceduralCliffs?: boolean
+  showProceduralWillows?: boolean
 }
 
 const SCRATCH_OBJ = new Object3D()
@@ -171,13 +173,13 @@ interface RockPlacement {
   tint: number
 }
 
-function buildForestPlacements(count: number): ForestTreePlacement[] {
+function buildForestPlacements(count: number, includeCliffLedges: boolean): ForestTreePlacement[] {
   const rng = createDeterministicRng(39017)
   const items: ForestTreePlacement[] = []
 
   const pushChecked = (x: number, y: number, z: number, scale: number, variant: 0 | 1 | 2) => {
     // Keep strictly outside Citadel walls, moats, approach road, NW river water, and eastern stream
-    const inCitadelCore = x > -13.4 && x < 14.0 && z > -10.5 && z < 15.2
+    const inCitadelCore = x > -15.6 && x < 15.6 && z > -13.0 && z < 17.2
     const inApproachRoad = Math.abs(x) < 2.8 && z > 13.0
     const inNwRiver = x < -14.7 && z < 24.4
     const inEastStream = x > 12.6 && x < 15.9 && z > -9.2 && z < 14.0
@@ -202,12 +204,13 @@ function buildForestPlacements(count: number): ForestTreePlacement[] {
     } else if (zone === 1) {
       // South & SW outer fields flanking approach road
       const side = rng() < 0.5 ? -1 : 1
-      pushChecked(side * (3.3 + rng() * 18), 0.22, 16.8 + rng() * 26, scale, variant)
+      pushChecked(side * (3.3 + rng() * 18), 0.22, 17.6 + rng() * 26, scale, variant)
     } else if (zone === 2) {
       // East & SE outer meadow beyond the eastern stream & craggy ridge
       pushChecked(16.6 + rng() * 22, 0.22, -8.5 + rng() * 36, scale, variant)
     } else if (zone === 3) {
-      // Northern & NE cliffside canopy ledges
+      if (!includeCliffLedges) continue
+      // Northern & NE cliffside canopy ledges (procedural cliff fallback only)
       pushChecked(-14.5 + rng() * 35, 3.6 + rng() * 2.8, -11.4 - rng() * 5.8, scale * 1.12, variant)
     } else {
       // Distant outer meadow perimeter groves
@@ -265,7 +268,12 @@ function buildCliffRocks(count: number): RockPlacement[] {
   return rocks
 }
 
-export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps) {
+export function CitadelEnvironment({
+  season,
+  graphics,
+  showProceduralCliffs = true,
+  showProceduralWillows = true,
+}: CitadelEnvironmentProps) {
   const palette = SEASON_PALETTES[season]
   const preset = GRAPHICS_PRESETS[graphics]
   const { lod, textures, texKey } = resolveBuildingTextures(graphics, preset.useProceduralTextures)
@@ -276,8 +284,8 @@ export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps
   const rocksRef = useRef<InstancedMesh>(null)
 
   const forestTrees = useMemo(
-    () => buildForestPlacements(lod.outerForestCount),
-    [lod.outerForestCount],
+    () => buildForestPlacements(lod.outerForestCount, showProceduralCliffs),
+    [lod.outerForestCount, showProceduralCliffs],
   )
   const cliffRocks = useMemo(() => buildCliffRocks(lod.cliffRockCount), [lod.cliffRockCount])
 
@@ -453,21 +461,22 @@ export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps
         <meshStandardMaterial color={palette.grassAlt} roughness={0.94} />
       </mesh>
 
-      {/* Weeping Willows Along NW Riverbank */}
-      {[
-        [-14.1, 0.2, -3.6, 1.12] as const,
-        [-14.0, 0.2, 4.5, 1.04] as const,
-        [-14.2, 0.2, 11.4, 1.15] as const,
-      ].map(([wx, wy, wz, sc], idx) => (
-        <WeepingWillow
-          key={idx}
-          position={[wx, wy, wz]}
-          scale={sc}
-          foliageColor={season === 'winter' ? palette.treePrimary : palette.treeSecondary}
-          sway={preset.swayFoliage}
-          cylinderSegments={lod.cylinderSegments}
-        />
-      ))}
+      {/* Weeping Willows Along NW Riverbank (deferred when seasonal-trees-kit GLB is active) */}
+      {showProceduralWillows &&
+        [
+          [-14.1, 0.2, -3.6, 1.12] as const,
+          [-14.0, 0.2, 4.5, 1.04] as const,
+          [-14.2, 0.2, 11.4, 1.15] as const,
+        ].map(([wx, wy, wz, sc], idx) => (
+          <WeepingWillow
+            key={idx}
+            position={[wx, wy, wz]}
+            scale={sc}
+            foliageColor={season === 'winter' ? palette.treePrimary : palette.treeSecondary}
+            sway={preset.swayFoliage}
+            cylinderSegments={lod.cylinderSegments}
+          />
+        ))}
 
       {/* Extended Paved Approach Road Winding Out Across Outer Meadows */}
       {[
@@ -505,43 +514,48 @@ export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps
       ))}
 
       {/* Multi-Layered Sculpted Northern & NE Rocky Mountain Cliffs + Mossy/Snow Summits */}
-      {[
-        { pos: [-11.8, 2.7, -12.6] as const, s: [4.2, 3.6, 3.2] as const },
-        { pos: [-7.1, 3.5, -13.6] as const, s: [4.6, 4.8, 3.6] as const },
-        { pos: [-3.3, 4.4, -14.8] as const, s: [3.8, 5.8, 3.8] as const },
-        { pos: [3.3, 4.4, -14.8] as const, s: [3.8, 5.8, 3.8] as const },
-        { pos: [7.6, 3.8, -13.4] as const, s: [4.8, 5.0, 3.6] as const },
-        { pos: [12.4, 3.4, -12.0] as const, s: [4.4, 4.4, 3.6] as const },
-        { pos: [16.8, 3.0, -9.5] as const, s: [3.8, 3.9, 3.8] as const },
-        { pos: [-9.2, 1.8, -10.8] as const, s: [3.2, 2.1, 2.2] as const },
-        { pos: [5.4, 1.9, -10.8] as const, s: [3.4, 2.2, 2.2] as const },
-      ].map((cliff, idx) => (
-        <mesh
-          key={idx}
-          castShadow
-          receiveShadow
-          position={[cliff.pos[0], cliff.pos[1], cliff.pos[2]]}
-          scale={[cliff.s[0], cliff.s[1], cliff.s[2]]}
-        >
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cliffRockColor} roughness={0.93} />
-        </mesh>
-      ))}
+      {showProceduralCliffs &&
+        [
+          { pos: [-11.8, 2.7, -12.6] as const, s: [4.2, 3.6, 3.2] as const },
+          { pos: [-7.1, 3.5, -13.6] as const, s: [4.6, 4.8, 3.6] as const },
+          { pos: [-3.3, 4.4, -14.8] as const, s: [3.8, 5.8, 3.8] as const },
+          { pos: [3.3, 4.4, -14.8] as const, s: [3.8, 5.8, 3.8] as const },
+          { pos: [7.6, 3.8, -13.4] as const, s: [4.8, 5.0, 3.6] as const },
+          { pos: [12.4, 3.4, -12.0] as const, s: [4.4, 4.4, 3.6] as const },
+          { pos: [16.8, 3.0, -9.5] as const, s: [3.8, 3.9, 3.8] as const },
+          { pos: [-9.2, 1.8, -10.8] as const, s: [3.2, 2.1, 2.2] as const },
+          { pos: [5.4, 1.9, -10.8] as const, s: [3.4, 2.2, 2.2] as const },
+        ].map((cliff, idx) => (
+          <mesh
+            key={idx}
+            castShadow
+            receiveShadow
+            position={[cliff.pos[0], cliff.pos[1], cliff.pos[2]]}
+            scale={[cliff.s[0], cliff.s[1], cliff.s[2]]}
+          >
+            <dodecahedronGeometry args={[1, 0]} />
+            <meshStandardMaterial color={cliffRockColor} roughness={0.93} />
+          </mesh>
+        ))}
 
       {/* Tall Background Mountain Waterfall Directly Behind Thành Chính */}
       <group position={[0, 1.4, -12.6]}>
-        <mesh castShadow receiveShadow position={[-2.35, 3.8, -0.5]} scale={[1.6, 4.4, 1.6]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cliffRockColor} roughness={0.94} />
-        </mesh>
-        <mesh castShadow receiveShadow position={[2.35, 3.8, -0.5]} scale={[1.6, 4.4, 1.6]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cliffRockColor} roughness={0.94} />
-        </mesh>
-        <mesh castShadow receiveShadow position={[0, 7.6, -1.2]} scale={[3.4, 1.9, 1.8]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cliffRockColor} roughness={0.94} />
-        </mesh>
+        {showProceduralCliffs && (
+          <>
+            <mesh castShadow receiveShadow position={[-2.35, 3.8, -0.5]} scale={[1.6, 4.4, 1.6]}>
+              <dodecahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={cliffRockColor} roughness={0.94} />
+            </mesh>
+            <mesh castShadow receiveShadow position={[2.35, 3.8, -0.5]} scale={[1.6, 4.4, 1.6]}>
+              <dodecahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={cliffRockColor} roughness={0.94} />
+            </mesh>
+            <mesh castShadow receiveShadow position={[0, 7.6, -1.2]} scale={[3.4, 1.9, 1.8]}>
+              <dodecahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={cliffRockColor} roughness={0.94} />
+            </mesh>
+          </>
+        )}
         <mesh receiveShadow position={[0, 0.08, 0.4]}>
           <boxGeometry args={[3.6, 0.22, 2.2]} />
           <meshStandardMaterial
@@ -568,36 +582,40 @@ export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps
 
       {/* NE Stalactite Cave / Grotto Waterfall & Eastern Cascading Stream */}
       <group position={[14.3, 0, -7.8]}>
-        {/* Cave arch & dark rocky grotto hollow */}
-        <mesh castShadow receiveShadow position={[-0.95, 1.8, -0.2]} scale={[0.9, 1.8, 1.1]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cragColor} roughness={0.94} />
-        </mesh>
-        <mesh castShadow receiveShadow position={[0.95, 1.8, -0.2]} scale={[0.9, 1.8, 1.1]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cragColor} roughness={0.94} />
-        </mesh>
-        <mesh castShadow receiveShadow position={[0, 3.2, -0.3]} scale={[1.9, 0.9, 1.4]}>
-          <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color={cliffRockColor} roughness={0.93} />
-        </mesh>
-        <mesh position={[0, 1.5, -0.5]}>
-          <boxGeometry args={[1.5, 2.4, 0.8]} />
-          <meshStandardMaterial color="#1f2321" roughness={0.98} />
-        </mesh>
-        {/* Hanging Cave Stalactites (High & Medium) */}
-        {lod.showBuildingTrims &&
-          [-0.45, -0.15, 0.18, 0.48].map((sx, idx) => (
-            <mesh
-              key={idx}
-              castShadow={lod.castShadowsOnProps}
-              position={[sx, 2.38, 0.25]}
-              rotation={[Math.PI, 0, 0]}
-            >
-              <coneGeometry args={[0.11, 0.48 + (idx % 2) * 0.2, 5]} />
-              <meshStandardMaterial color={cragColor} roughness={0.9} />
+        {showProceduralCliffs && (
+          <>
+            {/* Cave arch & dark rocky grotto hollow */}
+            <mesh castShadow receiveShadow position={[-0.95, 1.8, -0.2]} scale={[0.9, 1.8, 1.1]}>
+              <dodecahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={cragColor} roughness={0.94} />
             </mesh>
-          ))}
+            <mesh castShadow receiveShadow position={[0.95, 1.8, -0.2]} scale={[0.9, 1.8, 1.1]}>
+              <dodecahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={cragColor} roughness={0.94} />
+            </mesh>
+            <mesh castShadow receiveShadow position={[0, 3.2, -0.3]} scale={[1.9, 0.9, 1.4]}>
+              <dodecahedronGeometry args={[1, 0]} />
+              <meshStandardMaterial color={cliffRockColor} roughness={0.93} />
+            </mesh>
+            <mesh position={[0, 1.5, -0.5]}>
+              <boxGeometry args={[1.5, 2.4, 0.8]} />
+              <meshStandardMaterial color="#1f2321" roughness={0.98} />
+            </mesh>
+            {/* Hanging Cave Stalactites (High & Medium) */}
+            {lod.showBuildingTrims &&
+              [-0.45, -0.15, 0.18, 0.48].map((sx, idx) => (
+                <mesh
+                  key={idx}
+                  castShadow={lod.castShadowsOnProps}
+                  position={[sx, 2.38, 0.25]}
+                  rotation={[Math.PI, 0, 0]}
+                >
+                  <coneGeometry args={[0.11, 0.48 + (idx % 2) * 0.2, 5]} />
+                  <meshStandardMaterial color={cragColor} roughness={0.9} />
+                </mesh>
+              ))}
+          </>
+        )}
         <EnvironmentWaterfall
           position={[0, 0.22, 0.25]}
           width={1.15}
@@ -642,12 +660,13 @@ export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps
       ))}
 
       {/* Distant Misty Layered Karst Mountain Silhouettes Along NW/N Horizon */}
-      {karstPeaks.map((peak, idx) => (
-        <mesh key={idx} position={[peak.x, peak.height * 0.42, peak.z]}>
-          <cylinderGeometry args={[peak.radius * 0.38, peak.radius, peak.height, 7]} />
-          <meshStandardMaterial color={karstColor} roughness={0.98} />
-        </mesh>
-      ))}
+      {showProceduralCliffs &&
+        karstPeaks.map((peak, idx) => (
+          <mesh key={idx} position={[peak.x, peak.height * 0.42, peak.z]}>
+            <cylinderGeometry args={[peak.radius * 0.38, peak.radius, peak.height, 7]} />
+            <meshStandardMaterial color={karstColor} roughness={0.98} />
+          </mesh>
+        ))}
 
       {/* Instanced Seasonal Outer Forests (High > Medium > Low Monotonic Budgets) */}
       <instancedMesh
@@ -680,16 +699,18 @@ export function CitadelEnvironment({ season, graphics }: CitadelEnvironmentProps
       )}
 
       {/* Instanced Cliff Boulders & Craggy SE Ridge Outcrops (High > Medium > Low) */}
-      <instancedMesh
-        key={`cliff-rocks-${cliffRocks.length}`}
-        ref={rocksRef}
-        castShadow={lod.castShadowsOnProps}
-        receiveShadow
-        args={[undefined, undefined, cliffRocks.length]}
-      >
-        <dodecahedronGeometry args={[0.75, 0]} />
-        <meshStandardMaterial color="#ffffff" roughness={0.94} />
-      </instancedMesh>
+      {showProceduralCliffs && (
+        <instancedMesh
+          key={`cliff-rocks-${cliffRocks.length}`}
+          ref={rocksRef}
+          castShadow={lod.castShadowsOnProps}
+          receiveShadow
+          args={[undefined, undefined, cliffRocks.length]}
+        >
+          <dodecahedronGeometry args={[0.75, 0]} />
+          <meshStandardMaterial color="#ffffff" roughness={0.94} />
+        </instancedMesh>
+      )}
     </group>
   )
 }

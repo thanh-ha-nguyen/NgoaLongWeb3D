@@ -20,6 +20,7 @@ public/models/**/*.glb
 public/models/manifest.json
 public/models/characters/
 public/models/buildings/
+public/models/environment/
 
 .env
 .env.*

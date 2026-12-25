@@ -12,23 +12,23 @@ interface BuildingSpec {
 }
 
 const CITADEL_BUILDINGS: readonly BuildingSpec[] = [
-  { id: 'main-hall', nameVi: 'Thành Chính', nameEn: 'Main Keep', canvasPoint: [640, 214] },
+  { id: 'main-hall', nameVi: 'Thành Chính', nameEn: 'Main Keep', canvasPoint: [640, 226] },
   {
     id: 'strategy-hall',
     nameVi: 'Phủ Sách Lược',
     nameEn: 'Strategy Hall',
-    canvasPoint: [524, 222],
+    canvasPoint: [516, 248],
   },
   {
     id: 'training-ground',
     nameVi: 'Thao Trường',
     nameEn: 'Training Ground',
-    canvasPoint: [759, 221],
+    canvasPoint: [845, 248],
   },
-  { id: 'armory', nameVi: 'Cửa Hiệu', nameEn: 'Armory & Shop', canvasPoint: [400, 360] },
-  { id: 'tavern', nameVi: 'Quán Rượu', nameEn: 'Tavern', canvasPoint: [490, 416] },
-  { id: 'market', nameVi: 'Chợ & Kho Lương', nameEn: 'Market & Granary', canvasPoint: [779, 363] },
-  { id: 'barracks', nameVi: 'Doanh Trại', nameEn: 'Barracks', canvasPoint: [902, 418] },
+  { id: 'armory', nameVi: 'Cửa Hiệu', nameEn: 'Armory & Shop', canvasPoint: [479, 356] },
+  { id: 'tavern', nameVi: 'Quán Rượu', nameEn: 'Tavern', canvasPoint: [464, 411] },
+  { id: 'market', nameVi: 'Chợ & Kho Lương', nameEn: 'Market & Granary', canvasPoint: [816, 411] },
+  { id: 'barracks', nameVi: 'Doanh Trại', nameEn: 'Barracks', canvasPoint: [765, 279] },
 ]
 
 function escapeRegex(value: string): string {

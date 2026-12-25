@@ -170,3 +170,19 @@ Released static building `.glb` assets live in `thanh-ha-nguyen/NgoaLongWeb3D-Ga
    - `*_SnowCore` / `*_SnowCourtyard`: auto-enabled in `winter` (`season === 'winter'`); `SnowCourtyard` requires both `winter` and `showCourtyard`.
    - Seasonal tinting (`getBuildingSeasonTint`), hover/selection emissive highlights, click raycasting, `SelectionRing`, `BuildingBounceGroup`, `BuildingTag`, and Tier 2/3 ornaments (`RedBanner`, spire) remain preserved.
 4. **Test-Only Procedural Fallback**: Real gameplay renders progressive GLBs exclusively. Procedural fallbacks (such as `ProceduralMainHallFallback`) are gated strictly via `shouldUseProceduralBuildingFallback` to automated headless tests (`navigator.webdriver` / `HeadlessChrome` / `Playwright` / `MODE === 'test'`) when no local building manifest entry exists, and never mask failed GLB loads.
+
+---
+
+## 9. 3-Manifest Environment Kits & 20-Building Pad Registry (`models/environment/`)
+
+Milestone `v0.5.0` (#57 / #89) extends `scripts/pull-assets.mjs` and `vite.config.ts` to a **3-manifest** asset pipeline (`characters`, `buildings`, `environment`), syncing 6 progressive Meshopt WebP PBR environment kits into git-ignored `public/models/environment/<kit>/<kit>.{low,medium,high}.glb`:
+
+1. **Priority Loading Order (`ENVIRONMENT_KIT_IDS` in `src/scene/buildingModels.ts`)**: `wall-kit-4sided` → `upper-terrace` → `ceremonial-spine` → `courtyard-landmarks` → `cliffs-and-karst` → `seasonal-trees-kit`.
+2. **Two-Phase Progressive Streaming (`src/scene/CitadelEnvironmentGlb.tsx`)**:
+   - **Phase A**: Loads `low.glb` for all 6 kits first for fast initial frame painting.
+   - **Phase B**: Halts strictly in `low` (`Thấp`) mode; asynchronously upgrades each kit to `medium.glb` or `high.glb` in priority order with ref-counted GPU disposal (`disposeClonedGlbScene` + `releaseBuildingGlbAsset`).
+   - All 6 kits support instant 4-season switching via `*_SnowCore` auto-toggling (`season === 'winter'`) and seasonal tinting without re-downloading.
+   - `seasonal-trees-kit` splits the 4 orchard archetype X-bands (`cherry`, `summer`, `maple`, `willow`) into reusable geometry groups mapped across `TREE_PLACEMENTS` and NW riverbank willow spots per active `Season`.
+3. **Retained Live R3F Systems**: Scrolling water planes (outer/inner moats aligned outside `wall-kit-4sided`, lotus canal under `ceremonial-spine`, NW river estuary), animated twin/mountain/cave waterfalls, 360° grounded outer horizon skirt, seasonal sky dome, `SeasonalParticles`, `DriftingClouds` (`z <= -22.4`), `ImperialLanterns`, `PatrollingGuards`, and `UpgradeBurstEffect` stay live alongside GLB kits.
+4. **Canonical 20-Building Pad Registry (`src/scene/citadelLayout.ts`)**: Pure Node-22 registry mapping all 7 active `BuildingId` structures + 13 expansion anchors (`6` Upper Terrace, `2` Ceremonial Spine with empty Central Circular Dais replacing procedural `Đình Bát Giác`, `4` Lower NW, `4` Lower SE, `4` Outer/Shoreline).
+5. **Release E2E WIF**: `.github/workflows/e2e-release.yml` mirrors `.github/workflows/deploy-pages.yml` keyless GCP Workload Identity Federation `pnpm pull:assets` (gated by `GCP_WIF_PROVIDER` & `GCP_SERVICE_ACCOUNT`) to validate real GLBs on releases.
