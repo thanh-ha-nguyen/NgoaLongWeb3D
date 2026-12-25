@@ -13,10 +13,11 @@ export default function FinanceOfficeBuilding({
   return (
     <ProgressiveBuildingGlb
       modelId="finance-office"
-      position={pad.localPos}
+      position={pad.worldPos}
       rotationY={pad.rotationY}
       season={season}
       graphics={graphics}
+      showCourtyard={false}
     />
   )
 }
