@@ -94,14 +94,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Select E2E tags and modified specs
+      - name: Select E2E smoke and modified specs
         id: select
         if: steps.changes.outputs.docs_only != 'true'
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -109,8 +108,7 @@ jobs:
           else
             CHANGED_FILES=""
           fi
-          CHANGED_FILES="$CHANGED_FILES" PR_LABELS_JSON="$PR_LABELS_JSON" \
-            node scripts/select-e2e.mjs --github-output "$GITHUB_OUTPUT"
+          CHANGED_FILES="$CHANGED_FILES" node scripts/select-e2e.mjs --github-output "$GITHUB_OUTPUT"
 
       - name: Validate commit messages (PR)
         if: github.event_name == 'pull_request'

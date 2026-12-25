@@ -3,23 +3,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * Pure helper to build a generic Playwright E2E execution plan from PR labels
- * and changed file paths (zero hardcoded `src/` paths).
+ * Pure helper to build a fast Playwright PR Gate plan:
+ * always runs `@smoke` plus any modified `tests/e2e/*.spec.ts` files.
+ * Full suite E2E runs in `e2e-release.yml` before Human Checkpoint 2.
  *
- * @param {{ labels?: string[], changedFiles?: string[], existingFiles?: Set<string> }} input
- * @returns {{ tags: string[], grepPattern: string, modifiedSpecs: string[] }}
+ * @param {{ changedFiles?: string[], existingFiles?: Set<string> | null }} input
+ * @returns {{ tags: string[], grepPattern: string, modifiedSpecs: string[], shards: string[] }}
  */
-export function selectE2ePlan({ labels = [], changedFiles = [], existingFiles = null } = {}) {
-  const tagSet = new Set(['@smoke'])
-
-  for (const label of labels) {
-    const trimmed = String(label).trim()
-    const match = /^area:([a-z0-9-]+)$/.exec(trimmed)
-    if (match) {
-      tagSet.add(`@${match[1]}`)
-    }
-  }
-
+export function selectE2ePlan({ changedFiles = [], existingFiles = null } = {}) {
   const modifiedSpecSet = new Set()
   for (const rawFile of changedFiles) {
     const normalized = String(rawFile).trim().replace(/\\/g, '/').replace(/^\.\//, '')
@@ -28,35 +19,12 @@ export function selectE2ePlan({ labels = [], changedFiles = [], existingFiles = 
     modifiedSpecSet.add(normalized)
   }
 
-  const tags = [...tagSet].sort((a, b) => {
-    if (a === '@smoke') return -1
-    if (b === '@smoke') return 1
-    return a.localeCompare(b)
-  })
-  const escaped = tags.map((tag) => tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const grepPattern = escaped.join('|')
+  const tags = ['@smoke']
+  const grepPattern = '@smoke'
   const modifiedSpecs = [...modifiedSpecSet].sort()
-
-  const shards =
-    tags.length === 1 && modifiedSpecs.length === 0 ? ['1/1'] : ['1/4', '2/4', '3/4', '4/4']
+  const shards = modifiedSpecs.length > 1 ? ['1/4', '2/4', '3/4', '4/4'] : ['1/1']
 
   return { tags, grepPattern, modifiedSpecs, shards }
-}
-
-function parseLabelsArg(raw) {
-  if (!raw) return []
-  const trimmed = raw.trim()
-  if (!trimmed) return []
-  if (trimmed.startsWith('[')) {
-    const parsed = JSON.parse(trimmed)
-    return Array.isArray(parsed)
-      ? parsed.map((item) => (typeof item === 'string' ? item : item?.name)).filter(Boolean)
-      : []
-  }
-  return trimmed
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
 }
 
 function parseFilesArg(raw) {
@@ -69,22 +37,18 @@ function parseFilesArg(raw) {
 
 function main() {
   const args = process.argv.slice(2)
-  let labelsRaw = process.env.PR_LABELS_JSON ?? process.env.PR_LABELS ?? ''
   let filesRaw = process.env.CHANGED_FILES ?? ''
   let githubOutputPath = ''
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]
-    if (arg === '--labels' && i + 1 < args.length) {
-      labelsRaw = args[++i]
-    } else if (arg === '--changed-files' && i + 1 < args.length) {
+    if (arg === '--changed-files' && i + 1 < args.length) {
       filesRaw = args[++i]
     } else if (arg === '--github-output' && i + 1 < args.length) {
       githubOutputPath = args[++i]
     }
   }
 
-  const labels = parseLabelsArg(labelsRaw)
   const changedFiles = parseFilesArg(filesRaw)
   const rootDir = process.cwd()
   const existingFiles = new Set(
@@ -93,7 +57,7 @@ function main() {
       .filter((f) => fs.existsSync(path.join(rootDir, f))),
   )
 
-  const plan = selectE2ePlan({ labels, changedFiles, existingFiles })
+  const plan = selectE2ePlan({ changedFiles, existingFiles })
 
   if (githubOutputPath) {
     const lines = [
