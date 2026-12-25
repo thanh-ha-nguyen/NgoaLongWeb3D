@@ -176,20 +176,22 @@ test(
     await clickMainHallOnCanvas(page, 'vi')
 
     // Spring -> Summer -> Autumn (snow stays off)
-    const advanceBtn = page.locator('#advance-season-btn')
+    const advanceSeason = async () => {
+      await page.locator('#advance-season-btn').click()
+    }
     const seasonChip = page.locator('.season-chip')
-    await advanceBtn.click()
+    await advanceSeason()
     await expect(seasonChip).toContainText('Hạ')
     await expect.poll(async () => (await readMainHallTelemetry(page))?.season).toBe('summer')
     expect((await readMainHallTelemetry(page))?.showSnow).toBe(false)
 
-    await advanceBtn.click()
+    await advanceSeason()
     await expect(seasonChip).toContainText('Thu')
     await expect.poll(async () => (await readMainHallTelemetry(page))?.season).toBe('autumn')
     expect((await readMainHallTelemetry(page))?.showSnow).toBe(false)
 
     // Autumn -> Winter (SnowCore auto-enables)
-    await advanceBtn.click()
+    await advanceSeason()
     await expect(seasonChip).toContainText('Đông')
     await expect
       .poll(async () => {
@@ -204,7 +206,7 @@ test(
     expect(winter?.showCourtyard).toBe(false)
 
     // Winter -> Spring Year 185 (snow turns back off)
-    await advanceBtn.click()
+    await advanceSeason()
     await expect(seasonChip).toContainText('Năm 185')
     await expect(seasonChip).toContainText('Xuân')
     await expect.poll(async () => (await readMainHallTelemetry(page))?.showSnow).toBe(false)
@@ -304,10 +306,12 @@ test(
     await clickMainHallOnCanvas(page, 'en')
 
     // Advance to Winter and verify snow sub-mesh increases visible triangles in Medium LOD
-    const advanceBtn = page.locator('#advance-season-btn')
-    await advanceBtn.click()
-    await advanceBtn.click()
-    await advanceBtn.click()
+    const advanceSeason = async () => {
+      await page.locator('#advance-season-btn').click()
+    }
+    await advanceSeason()
+    await advanceSeason()
+    await advanceSeason()
     await expect(page.locator('.season-chip')).toContainText('Winter')
     await expect.poll(async () => (await readMainHallTelemetry(page))?.showSnow).toBe(true)
     const medWinterTris = (await readMainHallTelemetry(page))?.visibleTriangles ?? 0
