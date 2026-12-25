@@ -2,19 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SPEC_TAG_MAP = {
-  'smoke.spec.ts': ['@smoke'],
-  'citadel-building-glb.spec.ts': ['@citadel', '@3d-lod'],
-  'citadel-axial-layout.spec.ts': ['@citadel'],
-  'citadel-ceremonial-landmarks.spec.ts': ['@citadel'],
-  'citadel-grounded-world.spec.ts': ['@citadel', '@3d-lod'],
-  'lod-and-settings.spec.ts': ['@3d-lod', '@ui'],
-  'battle-hud.spec.ts': ['@combat', '@ui'],
-  'tavern.spec.ts': ['@citadel', '@ui'],
-  'character-showcase.spec.ts': ['@3d-lod', '@combat'],
-  'bundle-splitting.spec.ts': ['@ui', '@3d-lod'],
-}
-
 /**
  * Pure helper to build a generic Playwright E2E execution plan from PR labels
  * and changed file paths (zero hardcoded `src/` paths).
@@ -116,8 +103,6 @@ function main() {
 
   process.stdout.write(`${JSON.stringify(plan)}\n`)
 }
-
-export { SPEC_TAG_MAP }
 
 const currentFile = fileURLToPath(import.meta.url)
 if (process.argv[1] && path.resolve(process.argv[1]) === currentFile) {
