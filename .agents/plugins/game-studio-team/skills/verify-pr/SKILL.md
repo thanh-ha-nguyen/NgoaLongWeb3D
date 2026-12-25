@@ -12,6 +12,7 @@ description: Verify NgoaLongWeb3D PRs: triage interrupted QA, Ready PRs, and pha
 
 ## Rules
 
+- **Scope (Tiered QA)**: Verify **Full-QA** PRs (`phase:tester` or explicitly requested by `team-lead`) plus a once-per-milestone holistic visual 3D + full E2E sweep on `release/vX.Y.Z` before Human Checkpoint 2 (filing native `Bug` issues for regressions). Do **not** gate routine **Fast-Track** PRs that already pass `ci.yml` tag-based E2E.
 - **Autonomous**: Announce selected PR/issue and QA plan, then execute end-to-end unless blocked.
 - **Parallel safety**: 1 PR/run. Post `<!-- qa-checkpoint: issue=<N> status=in-progress head=<HEAD_SHA> -->` **before** editing; never touch Draft PRs still carrying `phase:developer`.
 - **Strict `src/` boundary**: Edit only `docs/test-plans/**`, `tests/e2e/**`, and unit-test gaps in `tests/game.test.ts` — **never** `src/**`.
@@ -52,7 +53,7 @@ Read Acceptance Criteria, PR checklist, latest `dev-checkpoint`/`qa-checkpoint`,
 ## 4. Author Test Plan & Automated Tests
 
 1. **Test plan** (`docs/test-plans/vX.Y.Z-<feature>.md`, `QA Owner: tester`, English + Vietnamese in-game terms): cover all Acceptance Criteria, `high`/`medium`/`low` LOD (`#settings-graphics-high|medium|low`), monolingual `vi`/`en` (zero mixed `Vi · En`), and runtime hygiene (`0` console/page/network errors, healthy `<canvas>`, persisted `localStorage`).
-2. **Automated tests**: Playwright specs under `tests/e2e/<spec>.spec.ts` (strict `tsconfig.node.json` + `oxlint --deny-warnings`), plus missing unit tests in [`tests/game.test.ts`](../../../../../tests/game.test.ts).
+2. **Automated tests**: Playwright specs under `tests/e2e/<spec>.spec.ts` (strict `tsconfig.node.json` + `oxlint --deny-warnings`), tagging every new `test(...)` with `{ tag: ['@<area>', ...] }` matching the issue's `area:*` labels (see [`docs/ARCHITECTURE.md`](../../../../../docs/ARCHITECTURE.md#automated-tests-tests)), plus missing unit tests in [`tests/game.test.ts`](../../../../../tests/game.test.ts).
 3. Commit/push milestones separately (`docs(test): ...`, `test(e2e): ...`, `test(game): ...`; never `--no-verify`). Update PR `Tester / QA` checkboxes and post `<!-- qa-checkpoint: issue=<N> status=in-progress head=<HEAD_SHA> -->` if pausing.
 
 ## 5. Run Verification Gate

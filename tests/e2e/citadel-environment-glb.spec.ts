@@ -131,272 +131,280 @@ async function seedSettings(
   await page.addInitScript(`window.localStorage.setItem(${keyLiteral}, ${valLiteral});`)
 }
 
-test('ENV-E2E-01: high LOD streams low->high across all 6 environment kits, toggles winter snow, handles 360 orbit reset, and renders monolingual vi', async ({
-  page,
-}) => {
-  test.skip(
-    !hasAllLocalEnvGlbs(),
-    'public/models/environment/**/*.glb files are git-ignored and pulled via pnpm pull:assets',
-  )
-  test.setTimeout(240_000)
-
-  const errors = trackRuntimeErrors(page)
-  const net = trackEnvRequests(page)
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(
-      async () => {
-        const map = await readEnvTelemetry(page)
-        return ENV_KIT_IDS.every((id) => map[id]?.activeTier === 'high')
-      },
-      { timeout: 90_000 },
+test(
+  'ENV-E2E-01: high LOD streams low->high across all 6 environment kits, toggles winter snow, handles 360 orbit reset, and renders monolingual vi',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.skip(
+      !hasAllLocalEnvGlbs(),
+      'public/models/environment/**/*.glb files are git-ignored and pulled via pnpm pull:assets',
     )
-    .toBe(true)
+    test.setTimeout(240_000)
 
-  expect(net.statuses.get('/models/environment/manifest.json')).toBe(200)
-  const springMap = await readEnvTelemetry(page)
-  for (const kitId of ENV_KIT_IDS) {
-    expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.low.glb`)).toBe(200)
-    expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.high.glb`)).toBe(200)
-    expect(net.requestedByKit.get(kitId)).toEqual(['low', 'high'])
-    expect(springMap[kitId]?.status).toBe('ready')
-    expect(springMap[kitId]?.fallback).toBe(false)
-    expect(springMap[kitId]?.loadedTiers).toEqual(['low', 'high'])
-    expect(springMap[kitId]?.disposedCount).toBeGreaterThanOrEqual(1)
-    expect(springMap[kitId]?.showSnow).toBe(false)
-    expect(springMap[kitId]?.visibleTriangles).toBeGreaterThan(0)
-  }
+    const errors = trackRuntimeErrors(page)
+    const net = trackEnvRequests(page)
 
-  // Strictly monolingual Vietnamese HUD
-  const dockMain = page.locator('#dock-main-hall')
-  await expect(dockMain).toContainText('Thành Chính')
-  await expect(dockMain).not.toContainText(/Main Keep|Lv\.|·/)
+    await page.goto('/')
+    await expectHealthyCanvas(page)
 
-  // Spring -> Summer -> Autumn (snow stays off)
-  const advanceBtn = page.locator('#advance-season-btn')
-  const seasonChip = page.locator('.season-chip')
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Hạ')
-  await expect
-    .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.season)
-    .toBe('summer')
-  expect((await readEnvTelemetry(page))['wall-kit-4sided']?.showSnow).toBe(false)
+    await expect
+      .poll(
+        async () => {
+          const map = await readEnvTelemetry(page)
+          return ENV_KIT_IDS.every((id) => map[id]?.activeTier === 'high')
+        },
+        { timeout: 90_000 },
+      )
+      .toBe(true)
 
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Thu')
-  await expect
-    .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.season)
-    .toBe('autumn')
-  expect((await readEnvTelemetry(page))['wall-kit-4sided']?.showSnow).toBe(false)
+    expect(net.statuses.get('/models/environment/manifest.json')).toBe(200)
+    const springMap = await readEnvTelemetry(page)
+    for (const kitId of ENV_KIT_IDS) {
+      expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.low.glb`)).toBe(200)
+      expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.high.glb`)).toBe(200)
+      expect(net.requestedByKit.get(kitId)).toEqual(['low', 'high'])
+      expect(springMap[kitId]?.status).toBe('ready')
+      expect(springMap[kitId]?.fallback).toBe(false)
+      expect(springMap[kitId]?.loadedTiers).toEqual(['low', 'high'])
+      expect(springMap[kitId]?.disposedCount).toBeGreaterThanOrEqual(1)
+      expect(springMap[kitId]?.showSnow).toBe(false)
+      expect(springMap[kitId]?.visibleTriangles).toBeGreaterThan(0)
+    }
 
-  // Autumn -> Winter (snow sub-meshes enable cleanly)
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Đông')
-  await expect
-    .poll(async () => {
-      const map = await readEnvTelemetry(page)
-      return ENV_KIT_IDS.every((id) => map[id]?.season === 'winter' && map[id]?.showSnow === true)
-    })
-    .toBe(true)
+    // Strictly monolingual Vietnamese HUD
+    const dockMain = page.locator('#dock-main-hall')
+    await expect(dockMain).toContainText('Thành Chính')
+    await expect(dockMain).not.toContainText(/Main Keep|Lv\.|·/)
 
-  const winterMap = await readEnvTelemetry(page)
-  const snowIncreasedCount = ENV_KIT_IDS.filter(
-    (id) => (winterMap[id]?.visibleTriangles ?? 0) > (springMap[id]?.visibleTriangles ?? 0),
-  ).length
-  expect(snowIncreasedCount).toBeGreaterThanOrEqual(4)
+    // Spring -> Summer -> Autumn (snow stays off)
+    const advanceBtn = page.locator('#advance-season-btn')
+    const seasonChip = page.locator('.season-chip')
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Hạ')
+    await expect
+      .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.season)
+      .toBe('summer')
+    expect((await readEnvTelemetry(page))['wall-kit-4sided']?.showSnow).toBe(false)
 
-  // Winter -> Spring Year 185 (snow turns off cleanly)
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Năm 185')
-  await expect(seasonChip).toContainText('Xuân')
-  await expect
-    .poll(async () => {
-      const map = await readEnvTelemetry(page)
-      return ENV_KIT_IDS.every((id) => map[id]?.showSnow === false)
-    })
-    .toBe(true)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Thu')
+    await expect
+      .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.season)
+      .toBe('autumn')
+    expect((await readEnvTelemetry(page))['wall-kit-4sided']?.showSnow).toBe(false)
 
-  // 360 orbit drag + reset camera stays healthy
-  await page.mouse.move(240, 220)
-  await page.mouse.down()
-  await page.mouse.move(320, 250, { steps: 10 })
-  await page.mouse.up()
-  await page.evaluate(
-    'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 4 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
-  )
-  await page.locator('#reset-camera-btn').click()
-  await expectHealthyCanvas(page)
-
-  errors.assertZeroErrors()
-})
-
-test('ENV-E2E-02: low LOD cold boot halts cleanly at low.glb for all 6 environment kits without requesting medium or high', async ({
-  page,
-}) => {
-  test.skip(
-    !hasAllLocalEnvGlbs(),
-    'public/models/environment/**/*.glb files are git-ignored and pulled via pnpm pull:assets',
-  )
-  test.setTimeout(120_000)
-
-  const errors = trackRuntimeErrors(page)
-  const net = trackEnvRequests(page)
-  await seedSettings(page, { language: 'vi', graphics: 'low' })
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(
-      async () => {
+    // Autumn -> Winter (snow sub-meshes enable cleanly)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Đông')
+    await expect
+      .poll(async () => {
         const map = await readEnvTelemetry(page)
-        return ENV_KIT_IDS.every((id) => map[id]?.status === 'ready')
-      },
-      { timeout: 60_000 },
-    )
-    .toBe(true)
+        return ENV_KIT_IDS.every((id) => map[id]?.season === 'winter' && map[id]?.showSnow === true)
+      })
+      .toBe(true)
 
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 1200)
-      }),
-  )
+    const winterMap = await readEnvTelemetry(page)
+    const snowIncreasedCount = ENV_KIT_IDS.filter(
+      (id) => (winterMap[id]?.visibleTriangles ?? 0) > (springMap[id]?.visibleTriangles ?? 0),
+    ).length
+    expect(snowIncreasedCount).toBeGreaterThanOrEqual(4)
 
-  const lowMap = await readEnvTelemetry(page)
-  for (const kitId of ENV_KIT_IDS) {
-    expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.low.glb`)).toBe(200)
-    expect(net.requestedByKit.get(kitId)).toEqual(['low'])
-    expect(lowMap[kitId]?.activeTier).toBe('low')
-    expect(lowMap[kitId]?.loadedTiers).toEqual(['low'])
-    expect(lowMap[kitId]?.fallback).toBe(false)
-    expect(lowMap[kitId]?.visibleTriangles).toBeGreaterThan(0)
-  }
-
-  errors.assertZeroErrors()
-})
-
-test('ENV-E2E-03: medium LOD streams low->medium in English, toggles winter snow, and hot-swaps high->low with disposal', async ({
-  page,
-}) => {
-  test.skip(
-    !hasAllLocalEnvGlbs(),
-    'public/models/environment/**/*.glb files are git-ignored and pulled via pnpm pull:assets',
-  )
-  test.setTimeout(180_000)
-
-  const errors = trackRuntimeErrors(page)
-  const net = trackEnvRequests(page)
-  await seedSettings(page, { language: 'en', graphics: 'medium' })
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(
-      async () => {
+    // Winter -> Spring Year 185 (snow turns off cleanly)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Năm 185')
+    await expect(seasonChip).toContainText('Xuân')
+    await expect
+      .poll(async () => {
         const map = await readEnvTelemetry(page)
-        return ENV_KIT_IDS.every((id) => map[id]?.activeTier === 'medium')
-      },
-      { timeout: 90_000 },
+        return ENV_KIT_IDS.every((id) => map[id]?.showSnow === false)
+      })
+      .toBe(true)
+
+    // 360 orbit drag + reset camera stays healthy
+    await page.mouse.move(240, 220)
+    await page.mouse.down()
+    await page.mouse.move(320, 250, { steps: 10 })
+    await page.mouse.up()
+    await page.evaluate(
+      'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 4 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
     )
-    .toBe(true)
+    await page.locator('#reset-camera-btn').click()
+    await expectHealthyCanvas(page)
 
-  for (const kitId of ENV_KIT_IDS) {
-    expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.low.glb`)).toBe(200)
-    expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.medium.glb`)).toBe(200)
-    expect(net.requestedByKit.get(kitId)).toEqual(['low', 'medium'])
-  }
+    errors.assertZeroErrors()
+  },
+)
 
-  // Strictly monolingual English HUD
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.locator('.season-chip')).toContainText('Spring')
-  await expect(page.locator('.season-chip')).not.toContainText('Xuân')
-  await expect(page.locator('#dock-main-hall')).toContainText('Main Keep')
-  await expect(page.locator('#dock-main-hall')).not.toContainText(/Thành Chính|Cấp|·/)
-
-  const medSpringWall = (await readEnvTelemetry(page))['wall-kit-4sided']
-  const medSpringTris = medSpringWall?.visibleTriangles ?? 0
-  const initialDisposed = medSpringWall?.disposedCount ?? 0
-  expect(initialDisposed).toBeGreaterThanOrEqual(1)
-
-  // Advance to Winter
-  const advanceBtn = page.locator('#advance-season-btn')
-  await advanceBtn.click()
-  await advanceBtn.click()
-  await advanceBtn.click()
-  await expect(page.locator('.season-chip')).toContainText('Winter')
-  await expect
-    .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.showSnow)
-    .toBe(true)
-  const medWinterTris = (await readEnvTelemetry(page))['wall-kit-4sided']?.visibleTriangles ?? 0
-  expect(medWinterTris).toBeGreaterThan(medSpringTris)
-
-  // Dynamic hot-swap Medium -> High -> Low
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-graphics-high').click()
-  await expect
-    .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.activeTier, {
-      timeout: 60_000,
-    })
-    .toBe('high')
-  const highWinterWall = (await readEnvTelemetry(page))['wall-kit-4sided']
-  expect(highWinterWall?.visibleTriangles ?? 0).toBeGreaterThan(medWinterTris)
-  expect(highWinterWall?.disposedCount ?? 0).toBeGreaterThan(initialDisposed)
-  const highDisposed = highWinterWall?.disposedCount ?? 0
-
-  await page.locator('#settings-graphics-low').click()
-  await expect
-    .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.activeTier, {
-      timeout: 45_000,
-    })
-    .toBe('low')
-  const lowWinterWall = (await readEnvTelemetry(page))['wall-kit-4sided']
-  expect(lowWinterWall?.visibleTriangles ?? 0).toBeGreaterThan(0)
-  expect(lowWinterWall?.visibleTriangles ?? 0).toBeLessThan(medWinterTris)
-  expect(lowWinterWall?.disposedCount ?? 0).toBeGreaterThan(highDisposed)
-
-  await page.locator('#settings-close-btn').click()
-  await expect(page.locator('#settings-close-btn')).not.toBeVisible()
-  errors.assertZeroErrors()
-})
-
-test('ENV-E2E-04: headless-test-only procedural fallback activates cleanly when environment manifest is empty', async ({
-  page,
-}) => {
-  test.setTimeout(90_000)
-
-  const errors = trackRuntimeErrors(page)
-  await page.route('**/models/environment/manifest.json', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json; charset=utf-8',
-      body: '[]',
-    })
-  })
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(
-      async () => {
-        const map = await readEnvTelemetry(page)
-        return ENV_KIT_IDS.every((id) => map[id]?.status === 'fallback')
-      },
-      { timeout: 30_000 },
+test(
+  'ENV-E2E-02: low LOD cold boot halts cleanly at low.glb for all 6 environment kits without requesting medium or high',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.skip(
+      !hasAllLocalEnvGlbs(),
+      'public/models/environment/**/*.glb files are git-ignored and pulled via pnpm pull:assets',
     )
-    .toBe(true)
+    test.setTimeout(120_000)
 
-  const fallbackMap = await readEnvTelemetry(page)
-  for (const kitId of ENV_KIT_IDS) {
-    expect(fallbackMap[kitId]?.fallback).toBe(true)
-    expect(fallbackMap[kitId]?.activeTier).toBeNull()
-    expect(fallbackMap[kitId]?.loadedTiers).toEqual([])
-  }
+    const errors = trackRuntimeErrors(page)
+    const net = trackEnvRequests(page)
+    await seedSettings(page, { language: 'vi', graphics: 'low' })
 
-  errors.assertZeroErrors()
-})
+    await page.goto('/')
+    await expectHealthyCanvas(page)
+
+    await expect
+      .poll(
+        async () => {
+          const map = await readEnvTelemetry(page)
+          return ENV_KIT_IDS.every((id) => map[id]?.status === 'ready')
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(true)
+
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 1200)
+        }),
+    )
+
+    const lowMap = await readEnvTelemetry(page)
+    for (const kitId of ENV_KIT_IDS) {
+      expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.low.glb`)).toBe(200)
+      expect(net.requestedByKit.get(kitId)).toEqual(['low'])
+      expect(lowMap[kitId]?.activeTier).toBe('low')
+      expect(lowMap[kitId]?.loadedTiers).toEqual(['low'])
+      expect(lowMap[kitId]?.fallback).toBe(false)
+      expect(lowMap[kitId]?.visibleTriangles).toBeGreaterThan(0)
+    }
+
+    errors.assertZeroErrors()
+  },
+)
+
+test(
+  'ENV-E2E-03: medium LOD streams low->medium in English, toggles winter snow, and hot-swaps high->low with disposal',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.skip(
+      !hasAllLocalEnvGlbs(),
+      'public/models/environment/**/*.glb files are git-ignored and pulled via pnpm pull:assets',
+    )
+    test.setTimeout(180_000)
+
+    const errors = trackRuntimeErrors(page)
+    const net = trackEnvRequests(page)
+    await seedSettings(page, { language: 'en', graphics: 'medium' })
+
+    await page.goto('/')
+    await expectHealthyCanvas(page)
+
+    await expect
+      .poll(
+        async () => {
+          const map = await readEnvTelemetry(page)
+          return ENV_KIT_IDS.every((id) => map[id]?.activeTier === 'medium')
+        },
+        { timeout: 90_000 },
+      )
+      .toBe(true)
+
+    for (const kitId of ENV_KIT_IDS) {
+      expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.low.glb`)).toBe(200)
+      expect(net.statuses.get(`/models/environment/${kitId}/${kitId}.medium.glb`)).toBe(200)
+      expect(net.requestedByKit.get(kitId)).toEqual(['low', 'medium'])
+    }
+
+    // Strictly monolingual English HUD
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.locator('.season-chip')).toContainText('Spring')
+    await expect(page.locator('.season-chip')).not.toContainText('Xuân')
+    await expect(page.locator('#dock-main-hall')).toContainText('Main Keep')
+    await expect(page.locator('#dock-main-hall')).not.toContainText(/Thành Chính|Cấp|·/)
+
+    const medSpringWall = (await readEnvTelemetry(page))['wall-kit-4sided']
+    const medSpringTris = medSpringWall?.visibleTriangles ?? 0
+    const initialDisposed = medSpringWall?.disposedCount ?? 0
+    expect(initialDisposed).toBeGreaterThanOrEqual(1)
+
+    // Advance to Winter
+    const advanceBtn = page.locator('#advance-season-btn')
+    await advanceBtn.click()
+    await advanceBtn.click()
+    await advanceBtn.click()
+    await expect(page.locator('.season-chip')).toContainText('Winter')
+    await expect
+      .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.showSnow)
+      .toBe(true)
+    const medWinterTris = (await readEnvTelemetry(page))['wall-kit-4sided']?.visibleTriangles ?? 0
+    expect(medWinterTris).toBeGreaterThan(medSpringTris)
+
+    // Dynamic hot-swap Medium -> High -> Low
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-graphics-high').click()
+    await expect
+      .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.activeTier, {
+        timeout: 60_000,
+      })
+      .toBe('high')
+    const highWinterWall = (await readEnvTelemetry(page))['wall-kit-4sided']
+    expect(highWinterWall?.visibleTriangles ?? 0).toBeGreaterThan(medWinterTris)
+    expect(highWinterWall?.disposedCount ?? 0).toBeGreaterThan(initialDisposed)
+    const highDisposed = highWinterWall?.disposedCount ?? 0
+
+    await page.locator('#settings-graphics-low').click()
+    await expect
+      .poll(async () => (await readEnvTelemetry(page))['wall-kit-4sided']?.activeTier, {
+        timeout: 45_000,
+      })
+      .toBe('low')
+    const lowWinterWall = (await readEnvTelemetry(page))['wall-kit-4sided']
+    expect(lowWinterWall?.visibleTriangles ?? 0).toBeGreaterThan(0)
+    expect(lowWinterWall?.visibleTriangles ?? 0).toBeLessThan(medWinterTris)
+    expect(lowWinterWall?.disposedCount ?? 0).toBeGreaterThan(highDisposed)
+
+    await page.locator('#settings-close-btn').click()
+    await expect(page.locator('#settings-close-btn')).not.toBeVisible()
+    errors.assertZeroErrors()
+  },
+)
+
+test(
+  'ENV-E2E-04: headless-test-only procedural fallback activates cleanly when environment manifest is empty',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.setTimeout(90_000)
+
+    const errors = trackRuntimeErrors(page)
+    await page.route('**/models/environment/manifest.json', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: '[]',
+      })
+    })
+
+    await page.goto('/')
+    await expectHealthyCanvas(page)
+
+    await expect
+      .poll(
+        async () => {
+          const map = await readEnvTelemetry(page)
+          return ENV_KIT_IDS.every((id) => map[id]?.status === 'fallback')
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true)
+
+    const fallbackMap = await readEnvTelemetry(page)
+    for (const kitId of ENV_KIT_IDS) {
+      expect(fallbackMap[kitId]?.fallback).toBe(true)
+      expect(fallbackMap[kitId]?.activeTier).toBeNull()
+      expect(fallbackMap[kitId]?.loadedTiers).toEqual([])
+    }
+
+    errors.assertZeroErrors()
+  },
+)
