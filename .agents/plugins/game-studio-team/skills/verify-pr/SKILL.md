@@ -12,6 +12,7 @@ description: Verify NgoaLongWeb3D PRs: triage interrupted QA, Ready PRs, and pha
 
 ## Rules
 
+- **Scope (Tiered QA)**: Verify **Full-QA** PRs (`phase:tester` or explicitly requested by `team-lead`) plus a once-per-milestone holistic visual 3D + full E2E sweep on `release/vX.Y.Z` before Human Checkpoint 2 (filing native `Bug` issues for regressions). Do **not** gate routine **Fast-Track** PRs that already pass `ci.yml` tag-based E2E.
 - **Autonomous**: Announce selected PR/issue and QA plan, then execute end-to-end unless blocked.
 - **Parallel safety**: 1 PR/run. Post `<!-- qa-checkpoint: issue=<N> status=in-progress head=<HEAD_SHA> -->` **before** editing; never touch Draft PRs still carrying `phase:developer`.
 - **Strict `src/` boundary**: Edit only `docs/test-plans/**`, `tests/e2e/**`, and unit-test gaps in `tests/game.test.ts` — **never** `src/**`.
