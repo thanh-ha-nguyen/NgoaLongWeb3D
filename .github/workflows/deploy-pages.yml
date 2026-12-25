@@ -7,10 +7,20 @@ on:
       - '*.md'
       - 'docs/**'
       - '.github/ISSUE_TEMPLATE/**'
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment environment (dev -> /__dev__/, prd -> /)
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prd
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -28,6 +38,24 @@ jobs:
         uses: actions/checkout@v4
         env:
           GIT_DEFAULT_HASH: sha256
+
+      - name: Resolve deployment target
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TARGET: ${{ inputs.target }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TARGET" ]; then
+            TARGET="$INPUT_TARGET"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            TARGET="prd"
+          else
+            TARGET="dev"
+          fi
+          echo "name=${TARGET}" >> "$GITHUB_OUTPUT"
+          echo "Deploying target: ${TARGET}"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -75,13 +103,75 @@ jobs:
 
       - name: Build production bundle
         env:
-          VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-        run: pnpm build
+          TARGET: ${{ steps.target.outputs.name }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "prd" ]; then
+            VITE_BASE_PATH="${BASE_PATH}/"
+          else
+            VITE_BASE_PATH="${BASE_PATH}/__dev__/"
+          fi
+          echo "Using VITE_BASE_PATH=${VITE_BASE_PATH}"
+          VITE_BASE_PATH="$VITE_BASE_PATH" pnpm build
+
+      - name: Stage combined prd (/) and dev (/__dev__/) tree on gh-pages
+        env:
+          TARGET: ${{ steps.target.outputs.name }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          STAGE_DIR=/tmp/gh-pages-stage
+          DEV_BACKUP=/tmp/gh-pages-dev-backup
+          rm -rf "$STAGE_DIR" "$DEV_BACKUP" pages-dist
+
+          REMOTE_URL="https://x-access-token:${GITHUB_TOKEN}@github.com/${REPO}.git"
+          if git ls-remote --heads "$REMOTE_URL" gh-pages | grep -q 'refs/heads/gh-pages'; then
+            git clone --branch gh-pages --single-branch --depth 1 "$REMOTE_URL" "$STAGE_DIR"
+          else
+            git init --object-format=sha256 "$STAGE_DIR"
+            git -C "$STAGE_DIR" checkout -b gh-pages
+            git -C "$STAGE_DIR" remote add origin "$REMOTE_URL"
+          fi
+
+          if [ "$TARGET" = "dev" ]; then
+            rm -rf "$STAGE_DIR/__dev__"
+            mkdir -p "$STAGE_DIR/__dev__"
+            cp -a dist/. "$STAGE_DIR/__dev__/"
+          else
+            if [ -d "$STAGE_DIR/__dev__" ]; then
+              cp -a "$STAGE_DIR/__dev__" "$DEV_BACKUP"
+            fi
+            find "$STAGE_DIR" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+            cp -a dist/. "$STAGE_DIR/"
+            if [ -d "$DEV_BACKUP" ]; then
+              mv "$DEV_BACKUP" "$STAGE_DIR/__dev__"
+            fi
+          fi
+
+          # Disable Jekyll so GitHub Pages serves __dev__/ cleanly
+          touch "$STAGE_DIR/.nojekyll"
+
+          git -C "$STAGE_DIR" config user.name "github-actions[bot]"
+          git -C "$STAGE_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$STAGE_DIR" add -A
+          if ! git -C "$STAGE_DIR" diff --cached --quiet; then
+            git -C "$STAGE_DIR" commit -m "chore(pages): deploy ${TARGET} (${REF_NAME})"
+            git -C "$STAGE_DIR" push origin gh-pages
+          else
+            echo "No changes to publish on gh-pages."
+          fi
+
+          mkdir -p pages-dist
+          tar --exclude=.git -C "$STAGE_DIR" -cf - . | tar -C pages-dist -xf -
+          rm -rf "$STAGE_DIR" "$DEV_BACKUP"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: ./pages-dist
 
   deploy:
     name: Deploy to GitHub Pages

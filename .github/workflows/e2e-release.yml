@@ -4,6 +4,8 @@ on:
   push:
     branches: ['release/**']
     tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       spec:
@@ -13,23 +15,92 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
+  actions: read
 
 concurrency:
-  group: e2e-release-${{ github.ref }}
+  group: e2e-release-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/release/') }}
 
 jobs:
+  plan:
+    name: Plan Balanced E2E Shards
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.balance.outputs.matrix }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch historical E2E timings (Release Asset -> Artifact fallback)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          E2E_SPEC: ${{ inputs.spec }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/e2e-timings.json /tmp/e2e-timings-art
+          if [ -n "$E2E_SPEC" ]; then
+            echo "Single spec override; skipping historical timing lookup."
+            exit 0
+          fi
+
+          # 1. Prefer permanent GitHub Release Asset from latest published release
+          if gh release download --repo "$REPO" --pattern "e2e-timings.json" --output /tmp/e2e-timings.json 2>/dev/null; then
+            echo "Loaded e2e-timings.json from latest GitHub Release Asset."
+            exit 0
+          fi
+
+          # 2. Fallback to latest successful e2e-release.yml Actions artifact
+          RUN_ID=$(gh run list --repo "$REPO" --workflow e2e-release.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$RUN_ID" ] && gh run download "$RUN_ID" --repo "$REPO" --name e2e-timings --dir /tmp/e2e-timings-art 2>/dev/null; then
+            if [ -f /tmp/e2e-timings-art/e2e-timings.json ]; then
+              cp /tmp/e2e-timings-art/e2e-timings.json /tmp/e2e-timings.json
+              echo "Loaded e2e-timings.json from workflow run ${RUN_ID} artifact."
+              exit 0
+            fi
+          fi
+
+          echo "No historical e2e-timings.json found; falling back to even LPT distribution."
+
+      - name: Compute duration-balanced shard matrix
+        id: balance
+        env:
+          E2E_SPEC: ${{ inputs.spec }}
+        run: |
+          set -euo pipefail
+          if [ -n "$E2E_SPEC" ]; then
+            if [[ "$E2E_SPEC" == -* ]]; then
+              echo "Invalid spec input: cannot start with '-'" >&2
+              exit 1
+            fi
+            node scripts/balance-e2e-shards.mjs --plan --spec "$E2E_SPEC" --github-output "$GITHUB_OUTPUT"
+          else
+            node scripts/balance-e2e-shards.mjs --plan --shards 4 --timings /tmp/e2e-timings.json --github-output "$GITHUB_OUTPUT"
+          fi
+
   e2e:
     name: Playwright E2E Suite (${{ matrix.shard }})
+    needs: [plan]
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: >-
-          ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.spec != '') && '["1/1"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
+        include: ${{ fromJson(needs.plan.outputs.matrix) }}
 
     steps:
       - name: Checkout repository
@@ -89,20 +160,30 @@ jobs:
             pnpm exec playwright install --with-deps chromium
           fi
 
-      - name: Run Playwright E2E tests
+      - name: Run Playwright E2E tests (--workers=1 for SwiftShader)
         env:
-          E2E_SPEC: ${{ inputs.spec }}
-          PLAYWRIGHT_SHARD: ${{ matrix.shard }}
+          SHARD_SPECS: ${{ matrix.specs }}
         run: |
-          if [ -n "$E2E_SPEC" ]; then
-            if [[ "$E2E_SPEC" == -* ]]; then
-              echo "Invalid spec input: cannot start with '-'" >&2
-              exit 1
-            fi
-            pnpm exec playwright test --workers=1 "$E2E_SPEC"
-          else
-            pnpm exec playwright test --workers=1 --shard="$PLAYWRIGHT_SHARD"
+          set -euo pipefail
+          # shellcheck disable=SC2086
+          PLAYWRIGHT_JSON_OUTPUT_NAME=playwright-results.json \
+            pnpm exec playwright test --workers=1 --reporter=list,json $SHARD_SPECS
+
+      - name: Extract shard timing metrics
+        if: always()
+        run: |
+          if [ -f playwright-results.json ]; then
+            node scripts/balance-e2e-shards.mjs --extract --input playwright-results.json --output shard-timings.json
           fi
+
+      - name: Upload shard timing artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shard-timings-${{ strategy.job-index }}
+          path: shard-timings.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Playwright report on failure
         if: failure()
@@ -113,3 +194,85 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  publish-timings:
+    name: Merge & Publish E2E Timings
+    needs: [e2e]
+    if: github.event_name != 'release' && needs.e2e.result == 'success'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download shard timing artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-shard-timings-*
+          path: /tmp/shard-timings
+          merge-multiple: false
+
+      - name: Merge shard timing maps
+        run: |
+          set -euo pipefail
+          FILES=$(find /tmp/shard-timings -name 'shard-timings.json' | sort)
+          if [ -z "$FILES" ]; then
+            echo "No shard timing files found; skipping merge."
+            exit 0
+          fi
+          # shellcheck disable=SC2086
+          node scripts/balance-e2e-shards.mjs --merge --output e2e-timings.json $FILES
+
+      - name: Upload merged e2e-timings artifact (90d fallback)
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-timings
+          path: e2e-timings.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Upload e2e-timings.json to GitHub Release (if release already exists)
+        if: github.ref_type == 'tag' && hashFiles('e2e-timings.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" e2e-timings.json --repo "$REPO" --clobber || true
+
+  attach-release-timings:
+    name: Attach E2E Timings to Published Release
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download latest e2e-timings artifact and attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          RUN_ID=$(gh run list --repo "$REPO" --workflow e2e-release.yml --branch "$TAG" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --repo "$REPO" --workflow e2e-release.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "No successful e2e-release.yml run found; skipping Release Asset upload."
+            exit 0
+          fi
+          rm -rf /tmp/release-timings
+          if gh run download "$RUN_ID" --repo "$REPO" --name e2e-timings --dir /tmp/release-timings; then
+            if [ -f /tmp/release-timings/e2e-timings.json ]; then
+              gh release upload "$TAG" /tmp/release-timings/e2e-timings.json --repo "$REPO" --clobber
+              echo "Attached e2e-timings.json from run ${RUN_ID} to release ${TAG}."
+            fi
+          fi
