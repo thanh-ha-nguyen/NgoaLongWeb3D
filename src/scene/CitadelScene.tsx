@@ -10,17 +10,8 @@ import type { GraphicsQuality, Language } from '../game/settings.ts'
 import type { BuildingId, Season } from '../game/types.ts'
 import { CitadelAmbience } from './CitadelAmbience.tsx'
 import type { UpgradePulse } from './CitadelAmbience.tsx'
-import {
-  ArmoryBuilding,
-  BarracksBuilding,
-  CentralOctagonalPavilion,
-  CityGateWall,
-  MainHallBuilding,
-  MarketBuilding,
-  StrategyHallBuilding,
-  TavernBuilding,
-  TrainingGroundBuilding,
-} from './CitadelBuildings.tsx'
+import { BUILDING_REGISTRATIONS } from './buildings/registry.ts'
+import { CentralOctagonalPavilion, CityGateWall } from './CitadelBuildings.tsx'
 import { CitadelEnvironmentGlb } from './CitadelEnvironmentGlb.tsx'
 import type { EnvironmentKitLoadReport } from './CitadelEnvironmentGlb.tsx'
 import {
@@ -1059,85 +1050,22 @@ export function CitadelScene({
         />
       )}
 
-      {/* 7 Interactive Core Ngọa Long Buildings */}
-      <MainHallBuilding
-        id="main-hall"
-        level={buildings['main-hall']}
-        selected={selectedBuilding === 'main-hall'}
-        canUpgrade={canUpgradeBuilding('main-hall')}
-        season={season}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('main-hall')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
-      <StrategyHallBuilding
-        id="strategy-hall"
-        level={buildings['strategy-hall']}
-        selected={selectedBuilding === 'strategy-hall'}
-        canUpgrade={canUpgradeBuilding('strategy-hall')}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('strategy-hall')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
-      <TrainingGroundBuilding
-        id="training-ground"
-        level={buildings['training-ground']}
-        selected={selectedBuilding === 'training-ground'}
-        canUpgrade={canUpgradeBuilding('training-ground')}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('training-ground')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
-      <BarracksBuilding
-        id="barracks"
-        level={buildings.barracks}
-        selected={selectedBuilding === 'barracks'}
-        canUpgrade={canUpgradeBuilding('barracks')}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('barracks')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
-      <ArmoryBuilding
-        id="armory"
-        level={buildings.armory}
-        selected={selectedBuilding === 'armory'}
-        canUpgrade={canUpgradeBuilding('armory')}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('armory')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
-      <MarketBuilding
-        id="market"
-        level={buildings.market}
-        selected={selectedBuilding === 'market'}
-        canUpgrade={canUpgradeBuilding('market')}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('market')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
-      <TavernBuilding
-        id="tavern"
-        level={buildings.tavern}
-        selected={selectedBuilding === 'tavern'}
-        canUpgrade={canUpgradeBuilding('tavern')}
-        graphics={graphics}
-        useTextures={preset.useProceduralTextures}
-        upgradeSeq={getUpgradeSeq('tavern')}
-        language={language}
-        onSelect={onSelectBuilding}
-      />
+      {/* Interactive Core Ngọa Long Buildings (auto-discovered from src/scene/buildings/*.tsx) */}
+      {BUILDING_REGISTRATIONS.map(({ id, Component }) => (
+        <Component
+          key={id}
+          id={id}
+          level={buildings[id]}
+          selected={selectedBuilding === id}
+          canUpgrade={canUpgradeBuilding(id)}
+          season={season}
+          graphics={graphics}
+          useTextures={preset.useProceduralTextures}
+          upgradeSeq={getUpgradeSeq(id)}
+          language={language}
+          onSelect={onSelectBuilding}
+        />
+      ))}
 
       <OrbitControls
         ref={controlsRef}
