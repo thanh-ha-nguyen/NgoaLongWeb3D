@@ -74,11 +74,13 @@ flowchart LR
 
 ### Automated Tests (`tests/`)
 
-- [`tests/game.test.ts`](../tests/game.test.ts) — 8 Node test cases covering troop counters, morale skills, Stage `kd-1` win vs `Lữ Bố` boss loss, reducer progression & caps, `GRAPHICS_PRESETS`, `pickNextCutsceneStyle`, and `shouldPlayCutscene`.
-- **Playwright E2E Strategy & Label-to-Tag Mapping (`tests/e2e/`)**:
-  - **PR Gate ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml) + [`scripts/select-e2e.mjs`](../scripts/select-e2e.mjs))**: Runs `@smoke` plus every Playwright `{ tag: ['@<slug>'] }` matching the PR's `area:<slug>` labels (`area:citadel` → `@citadel`, `area:3d-lod` → `@3d-lod`, `area:combat` → `@combat`, `area:ui` → `@ui`, `area:campaign` → `@campaign`) plus any modified `tests/e2e/*.spec.ts` files. Docs-only PRs skip E2E cleanly.
-  - **Release Gate ([`.github/workflows/e2e-release.yml`](../.github/workflows/e2e-release.yml))**: Runs the full 4-shard suite on `release/**`, `v*` tags, and manual dispatch.
-  - **Authoring contract**: Every new `test(...)` in `tests/e2e/*.spec.ts` must declare `{ tag: [...] }` matching its `area:*` label(s) so PR CI picks it up automatically with zero hardcoded path mappings.
+- [`tests/game.test.ts`](../tests/game.test.ts) — Unit test suite covering troop counters, morale skills, combat determinism, reducer progression & caps, `GRAPHICS_PRESETS`, `pickNextCutsceneStyle`, `shouldPlayCutscene`, and 20-pad / 3-manifest normalizers.
+- [`tests/ci-scripts.test.mjs`](../tests/ci-scripts.test.mjs) — Unit tests for `select-e2e.mjs` and `balance-e2e-shards.mjs`.
+- **Playwright E2E Strategy (`tests/e2e/`)**:
+  - **PR Gate ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml) + [`scripts/select-e2e.mjs`](../scripts/select-e2e.mjs))**: Runs `@smoke` (`~1m`, 1 shard) plus any modified `tests/e2e/*.spec.ts` files (auto-sharding 4 ways when `> 1` spec file changes, deduplicated with `--grep-invert "@smoke"`). Docs-only PRs skip E2E cleanly.
+  - **Release Gate ([`.github/workflows/e2e-release.yml`](../.github/workflows/e2e-release.yml) + [`scripts/balance-e2e-shards.mjs`](../scripts/balance-e2e-shards.mjs))**: Runs the full suite across 4 **duration-balanced** VMs (`--workers=1` per VM for SwiftShader stability) using LPT bin-packing fed by `e2e-timings.json` (preferring the permanent GitHub Release Asset, falling back to the latest successful Actions artifact, then even distribution). Attached to published releases automatically on `release: [published]`.
+  - **Authoring contract**: Every new `test(...)` in `tests/e2e/*.spec.ts` declares `{ tag: ['@<area>', ...] }` for local targeted runs (never hardcode spec/path maps in CI YAML or scripts). Under SwiftShader CI, use `timeout: 30_000` on cold `<canvas>` checks.
+  - **Pages deployment ([`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml))**: Non-docs merges to `main` deploy to `/NgoaLongWeb3D/__dev__/`; `v*` release tags deploy `prd` to `/NgoaLongWeb3D/`. Both trees persist on orphan `gh-pages` (with `.nojekyll`).
 
 ## Core Invariants
 
@@ -93,7 +95,7 @@ flowchart LR
   1. Append an entry to `SKILL_CUTSCENE_STYLES` in [`src/scene/skillCutscenes.ts`](../src/scene/skillCutscenes.ts).
   2. Handle its `cameraMode` in [`BattleArenaScene.tsx`](../src/scene/BattleArenaScene.tsx) and `overlayMode` in [`SkillCutsceneOverlay.tsx`](../src/components/SkillCutsceneOverlay.tsx) + [`src/index.css`](../src/index.css).
 - **Add Campaigns, Generals, Gear, or Techs**: Add templates in [`src/game/data.ts`](../src/game/data.ts) and add matching unit assertions in [`tests/game.test.ts`](../tests/game.test.ts).
-- **Add or Wire a Citadel Building**: Add a `src/scene/buildings/<slug>.tsx` module exporting `buildingRegistration: BuildingRegistration`. [`src/scene/buildings/registry.ts`](../src/scene/buildings/registry.ts) auto-discovers every `*.tsx` file via `import.meta.glob`, so parallel 3–5 building batch PRs do not collide on `CitadelScene.tsx` or a central registry list.
+- **Add or Wire a Citadel Building**: Add a self-contained `src/scene/buildings/<slug>.tsx` module whose **only** export is `export default function <Name>Building(...)`. [`src/scene/buildings/registry.ts`](../src/scene/buildings/registry.ts) auto-discovers every `*.tsx` file by filename slug via `import.meta.glob`, satisfying `oxlint` `react(only-export-components)` with zero suppressions and keeping parallel PRs conflict-free.
 - **Add a Graphics Preset Tier or Texture**: Extend `GraphicsQuality` / `GRAPHICS_PRESETS` in [`src/game/settings.ts`](../src/game/settings.ts) and surface material generators in [`src/scene/textures.ts`](../src/scene/textures.ts).
 
 ## Known Constraints

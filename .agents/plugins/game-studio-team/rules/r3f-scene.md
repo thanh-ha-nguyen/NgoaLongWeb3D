@@ -9,3 +9,4 @@ description: React Three Fiber, LOD, and Oxlint immutability guardrails for 3D s
 - Use HiDPI `CanvasTexture` `<sprite>` pills (`BuildingTag`) for Citadel labels under `<StrictMode>`.
 - Keep `CitadelAmbience` clouds behind the mountain backdrop (`z <= -9.8`).
 - Use explicit `.ts`/`.tsx` relative import extensions.
+- Place each Citadel building in its own self-contained `src/scene/buildings/<slug>.tsx` file whose **only** export is `export default function <Name>Building(...)` (filename slug auto-registers in `registry.ts` via `import.meta.glob`, satisfying `oxlint` `react(only-export-components)` with zero suppressions). Put shared building primitives in `CitadelBuildingParts.tsx`.

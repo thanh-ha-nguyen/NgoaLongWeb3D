@@ -48,7 +48,7 @@ Read [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) for active, shipped, an
 2. **Decompose into native `Task` sub-issues & wire `blocked_by` DAG** (when a Feature/Enhancement/Bug has no children yet):
    - Use `gh issue create --type Task --parent <PARENT> [--blocked-by <BLOCKER>]` with clean titles **without** `[Task]` / `[Artist]` / `[Developer]` prefixes; track ownership via `role:artist` / `role:developer` labels and same milestone.
    - Include optional `Budget: <N> cr` in Artist Tasks (defaults: `20` cr/building, `101` cr/char).
-   - Link Developer Task `blocked_by` Artist Task and any cross-feature infra blocker (REST fallback: `POST .../issues/<PARENT>/sub_issues`, `POST .../issues/<BLOCKED>/dependencies/blocked_by`). Keep sibling Tasks atomic for DAG tracking; `developer` may batch-claim **3–5 unblocked sibling Tasks** per PR.
+   - Link Developer Task `blocked_by` Artist Task and any cross-feature infra blocker (REST fallback: `POST .../issues/<PARENT>/sub_issues`, `POST .../issues/<BLOCKED>/dependencies/blocked_by`). Keep sibling Tasks atomic (**strict `1 issue = 1 PR`**).
 3. **Sync `docs/releases/vX.Y.Z-plan.md`** on `docs/vX.Y.Z-plan` (from `origin/main`): goals, parent/child Task & dependency DAG, owners, art/LOD deliverables, E2E exit criteria, ≤ 3 PNG plan, deferred items. Run `pnpm format && pnpm format:check`, commit, push, open PR (`--label "role:release"`), watch CI, then `gh pr merge <PR_NUM> --merge --delete-branch`.
 4. **Promote ONLY unblocked root Tasks `Backlog` → `Todo`** (`blocked_by_count == 0`, not `status:blocked`, not `type:epic`, not paused):
    ```bash
@@ -67,7 +67,7 @@ Read [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) for active, shipped, an
      ```
      Keep `release/vX.Y.Z` Draft and post `<!-- release-checkpoint: version=vX.Y.Z status=blocked head=<HEAD_SHA> blocker=#<BUG_NUM> -->`, then exit.
 3. **Bump & update metadata**: Move shipped highlights in [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md), update `docs/releases/vX.Y.Z-plan.md`, run `pnpm exec commit-and-tag-version --skip.tag --release-as X.Y.Z`, format, commit (Conventional Commits), push.
-4. **Draft PR & remote checks**: `gh pr create --draft --base main --head release/vX.Y.Z --title "chore(release): prepare vX.Y.Z" --label "role:release"`. Confirm `CI` and `Release E2E` (`e2e-release.yml`) pass (`gh pr checks <PR_NUM> --watch`).
+4. **Draft PR & remote checks**: `gh pr create --draft --base main --head release/vX.Y.Z --title "chore(release): prepare vX.Y.Z" --label "role:release"`. Confirm `CI` and `Release E2E` (`e2e-release.yml`, duration-balanced across 4 shards) pass (`gh pr checks <PR_NUM> --watch`).
 5. **Screenshots (≤ 3, `1280×720`, no video)**: Follow [`publish-release`](../publish-release/SKILL.md) — save outside repo, inspect every PNG via `read_file`, confirm `0` console/page errors and clean `git status --short`.
 6. **Holistic QA sweep & Gate 2**: Ensure `tester` runs the once-per-milestone holistic visual 3D + full E2E sweep on `release/vX.Y.Z` (filing native `Bug` issues for regressions). Embed `https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/blob/release-media/vX.Y.Z/<file>.png?raw=true` URLs, promote `gh pr ready <PR_NUM>`, verify `MERGEABLE`, post `<!-- release-checkpoint: version=vX.Y.Z status=awaiting-approval head=<HEAD_SHA> -->`, and present readiness summary (checks, screenshots, notes, PR link, `https://thanh-ha-nguyen.github.io/NgoaLongWeb3D/`).
 7. **Human feedback**: Wording/notes/screenshot edits → update on `release/vX.Y.Z`, re-verify, re-post `awaiting-approval`. Code/gameplay/UI requests → file a native `Bug` or `type:enhancement` in `vX.Y.Z`, mark `status=blocked` (`blocker=#<ISSUE_NUM>`), pause.
@@ -75,12 +75,12 @@ Read [`docs/ROADMAP.md`](../../../../../docs/ROADMAP.md) for active, shipped, an
 ## 5. Mode C — Finalize (After Gate 2)
 
 1. Merge if open (with green `CI` + `Release E2E`): `gh pr merge <PR_NUM> --merge --delete-branch`.
-2. Tag merged `main` and confirm `Release E2E` passes on the tag:
+2. Tag merged `main` (deploys `prd` to `/NgoaLongWeb3D/`; `main` pushes deploy to `/__dev__/`) and confirm `Release E2E` passes on the tag:
    ```bash
    git switch main && git pull --ff-only origin main
    git tag -a vX.Y.Z -m "chore(release): vX.Y.Z" && git push origin vX.Y.Z
    ```
-3. Push ≤ 3 PNGs to `release-media` and run `gh release create "vX.Y.Z" --prerelease` (while `0.x.y`) per [`publish-release`](../publish-release/SKILL.md) §5.
+3. Push ≤ 3 PNGs to `release-media` and run `gh release create "vX.Y.Z" --prerelease` (while `0.x.y`) per [`publish-release`](../publish-release/SKILL.md) §5 (`e2e-release.yml` automatically attaches `e2e-timings.json` as a permanent Release Asset on `release: [published]`).
 4. Close milestone and record final checkpoint:
    ```bash
    MILESTONE_NUM=$(gh api "repos/thanh-ha-nguyen/NgoaLongWeb3D/milestones?state=open" --jq '.[] | select(.title=="vX.Y.Z") | .number')
