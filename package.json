@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check",
-    "test": "node --test tests/game.test.ts",
+    "test": "node --test tests/game.test.ts tests/ci-scripts.test.mjs",
     "test:e2e": "playwright test",
     "pull:assets": "node scripts/pull-assets.mjs",
     "validate:plugins": "node scripts/validate-plugins.mjs",
