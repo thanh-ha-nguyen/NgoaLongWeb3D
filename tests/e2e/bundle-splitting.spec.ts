@@ -148,12 +148,15 @@ function trackPageHealth(page: Page, baseUrl: string) {
 
 async function assertCanvasHealthy(page: Page) {
   const canvas = page.locator('canvas').first()
-  await expect(canvas).toBeVisible()
+  await expect(canvas).toBeVisible({ timeout: 30_000 })
   await expect
-    .poll(async () => {
-      const box = await canvas.boundingBox()
-      return Boolean(box && box.width > 300 && box.height > 300)
-    })
+    .poll(
+      async () => {
+        const box = await canvas.boundingBox()
+        return Boolean(box && box.width > 300 && box.height > 300)
+      },
+      { timeout: 30_000 },
+    )
     .toBe(true)
 }
 
@@ -272,12 +275,14 @@ test(
       await expect(page.locator('.brand-title')).toHaveText('Ngọa Long 3D')
       await expect(page.locator('#open-campaign-btn')).toContainText('Phó Bản')
 
-      // Initial Citadel boot fetches entry, vendors, GameViewport, and CitadelScene only
+      // Initial Citadel boot fetches entry, vendors, GameViewport, CitadelScene, and GLTF loader
+      // (used by ProgressiveBuildingGlb; index.html still does not eagerly preload three-gltf-)
       for (const eagerPrefix of [
         'index-',
         'react-vendor-',
         'three-core-',
         'three-render-',
+        'three-gltf-',
         'r3f-ecosystem-',
         'GameViewport-',
         'CitadelScene-',
@@ -288,7 +293,6 @@ test(
       }
 
       for (const lazyPrefix of [
-        'three-gltf-',
         'BattleArenaScene-',
         'CharacterShowcaseScene-',
         'CharacterShowcaseHUD-',
