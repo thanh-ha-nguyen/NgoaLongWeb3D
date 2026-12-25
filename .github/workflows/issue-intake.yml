@@ -64,6 +64,65 @@ jobs:
                   if (err.status !== 404) throw err;
                 }
               }
+              if (context.payload.action === 'closed') {
+                try {
+                  const { data: dependents } = await github.request(
+                    'GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocking',
+                    {
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      issue_number: issue.number,
+                    }
+                  );
+                  for (const dep of Array.isArray(dependents) ? dependents : []) {
+                    if (!dep || dep.state !== 'open') continue;
+                    const { data: depIssue } = await github.rest.issues.get({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      issue_number: dep.number,
+                    });
+                    const depLabels = new Set((depIssue.labels || []).map((l) => l.name));
+                    if (depLabels.has('status:blocked')) {
+                      console.log(`Skipping #${dep.number}: carries status:blocked.`);
+                      continue;
+                    }
+                    const { data: blockers } = await github.request(
+                      'GET /repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by',
+                      {
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: dep.number,
+                      }
+                    );
+                    const openBlockers = (Array.isArray(blockers) ? blockers : []).filter(
+                      (b) => b && b.state === 'open'
+                    ).length;
+                    if (openBlockers > 0) {
+                      console.log(`Skipping #${dep.number}: ${openBlockers} open blocker(s).`);
+                      continue;
+                    }
+                    const depStatusId = depIssue.status?.id ?? null;
+                    const depStatusCategory = depIssue.status?.category ?? null;
+                    if (depStatusId === null || depStatusId === 2 || depStatusCategory === 'backlog') {
+                      await github.request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: dep.number,
+                        status: 'Todo',
+                      });
+                      await github.rest.issues.createComment({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: dep.number,
+                        body: `Unblocked after #${issue.number} closed. Promoted to **Todo** (\`status:ready\`).`,
+                      });
+                      console.log(`Promoted #${dep.number} to Todo.`);
+                    }
+                  }
+                } catch (err) {
+                  console.log(`Auto-unblock skipped for #${issue.number}: ${err.message}`);
+                }
+              }
               return;
             }
 

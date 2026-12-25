@@ -129,171 +129,179 @@ async function clickBuildingOnCanvas(
   await expect(dialog).toHaveCount(0)
 }
 
-test('CLM-E2E-01: renders rebuilt ceremonial landmarks without occluding any of the 7 buildings and triggers UpgradeBurstEffect cleanly (High LOD, vi)', async ({
-  page,
-}) => {
-  test.setTimeout(180_000)
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
-  await assertZeroHorizontalOverflow(page)
+test(
+  'CLM-E2E-01: renders rebuilt ceremonial landmarks without occluding any of the 7 buildings and triggers UpgradeBurstEffect cleanly (High LOD, vi)',
+  { tag: ['@citadel'] },
+  async ({ page }) => {
+    test.setTimeout(180_000)
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
+    await assertZeroHorizontalOverflow(page)
 
-  // Verify strictly monolingual Vietnamese dock labels
-  for (const building of CITADEL_BUILDINGS) {
-    const dockBtn = page.locator(`#dock-${building.id}`)
-    await expect(dockBtn).toContainText(building.nameVi)
-    await expect(dockBtn).toContainText(/Cấp \d+/)
-    await expect(dockBtn).not.toContainText(building.nameEn)
-    await expect(dockBtn).not.toContainText(/Lv\.|·/)
-  }
+    // Verify strictly monolingual Vietnamese dock labels
+    for (const building of CITADEL_BUILDINGS) {
+      const dockBtn = page.locator(`#dock-${building.id}`)
+      await expect(dockBtn).toContainText(building.nameVi)
+      await expect(dockBtn).toContainText(/Cấp \d+/)
+      await expect(dockBtn).not.toContainText(building.nameEn)
+      await expect(dockBtn).not.toContainText(/Lv\.|·/)
+    }
 
-  // Click all 7 buildings directly on 3D <canvas> alongside new spine, Đỉnh Đồng, Nhật Quỹ & SE pavilion landmarks
-  for (const building of CITADEL_BUILDINGS) {
-    await clickBuildingOnCanvas(page, building, 'vi')
-  }
+    // Click all 7 buildings directly on 3D <canvas> alongside new spine, Đỉnh Đồng, Nhật Quỹ & SE pavilion landmarks
+    for (const building of CITADEL_BUILDINGS) {
+      await clickBuildingOnCanvas(page, building, 'vi')
+    }
 
-  // Open Quán Rượu via dock and upgrade Cấp 3 -> Cấp 4 to exercise UpgradeBurstEffect & toast cleanly
-  await page.locator('#dock-tavern').click()
-  const dialog = page.locator('dialog[open]')
-  await expect(dialog.locator('h2.dialog-title')).toHaveText('Quán Rượu — Cấp 3')
-  const upgradeBtn = dialog.locator('button', { hasText: /Nâng lên Cấp 4/ })
-  await expect(upgradeBtn).toBeEnabled()
-  await upgradeBtn.click()
-  await expect(dialog.locator('h2.dialog-title')).toHaveText('Quán Rượu — Cấp 4')
-  await expect(page.locator('#dock-tavern')).toContainText('Cấp 4')
+    // Open Quán Rượu via dock and upgrade Cấp 3 -> Cấp 4 to exercise UpgradeBurstEffect & toast cleanly
+    await page.locator('#dock-tavern').click()
+    const dialog = page.locator('dialog[open]')
+    await expect(dialog.locator('h2.dialog-title')).toHaveText('Quán Rượu — Cấp 3')
+    const upgradeBtn = dialog.locator('button', { hasText: /Nâng lên Cấp 4/ })
+    await expect(upgradeBtn).toBeEnabled()
+    await upgradeBtn.click()
+    await expect(dialog.locator('h2.dialog-title')).toHaveText('Quán Rượu — Cấp 4')
+    await expect(page.locator('#dock-tavern')).toContainText('Cấp 4')
 
-  await dialog.locator('[data-dialog-close="true"]').click()
-  await expect(dialog).toHaveCount(0)
-  await page.locator('#reset-camera-btn').click()
-  await assertCanvasHealthy(page)
-  errors.assertZeroErrors()
-})
+    await dialog.locator('[data-dialog-close="true"]').click()
+    await expect(dialog).toHaveCount(0)
+    await page.locator('#reset-camera-btn').click()
+    await assertCanvasHealthy(page)
+    errors.assertZeroErrors()
+  },
+)
 
-test('CLM-E2E-02: recolors all ceremonial and courtyard landmarks across 4 seasons while preserving 3D building clicks', async ({
-  page,
-}) => {
-  test.setTimeout(120_000)
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+test(
+  'CLM-E2E-02: recolors all ceremonial and courtyard landmarks across 4 seasons while preserving 3D building clicks',
+  { tag: ['@citadel'] },
+  async ({ page }) => {
+    test.setTimeout(120_000)
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-  const seasonChip = page.locator('.season-chip')
-  const advanceBtn = page.locator('#advance-season-btn')
+    const seasonChip = page.locator('.season-chip')
+    const advanceBtn = page.locator('#advance-season-btn')
 
-  await expect(seasonChip).toContainText('Năm 184')
-  await expect(seasonChip).toContainText('Xuân')
+    await expect(seasonChip).toContainText('Năm 184')
+    await expect(seasonChip).toContainText('Xuân')
 
-  // Spring -> Summer
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Hạ')
-  await assertCanvasHealthy(page)
+    // Spring -> Summer
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Hạ')
+    await assertCanvasHealthy(page)
 
-  // Summer -> Autumn: click buildings bordering Ngự Đạo, Đỉnh Đồng, and Nhật Quỹ sundial
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Thu')
-  await assertCanvasHealthy(page)
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[0], 'vi') // main-hall
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[1], 'vi') // strategy-hall
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[6], 'vi') // barracks
+    // Summer -> Autumn: click buildings bordering Ngự Đạo, Đỉnh Đồng, and Nhật Quỹ sundial
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Thu')
+    await assertCanvasHealthy(page)
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[0], 'vi') // main-hall
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[1], 'vi') // strategy-hall
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[6], 'vi') // barracks
 
-  // Autumn -> Winter: click buildings bordering SE Lakeside Pavilion, East Rockery, and Lower NW Courtyard
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Đông')
-  await assertCanvasHealthy(page)
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[2], 'vi') // training-ground
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[4], 'vi') // tavern
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[5], 'vi') // market
+    // Autumn -> Winter: click buildings bordering SE Lakeside Pavilion, East Rockery, and Lower NW Courtyard
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Đông')
+    await assertCanvasHealthy(page)
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[2], 'vi') // training-ground
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[4], 'vi') // tavern
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[5], 'vi') // market
 
-  // Winter -> Spring (Year 185 wraparound)
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Năm 185')
-  await expect(seasonChip).toContainText('Xuân')
-  await assertCanvasHealthy(page)
+    // Winter -> Spring (Year 185 wraparound)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Năm 185')
+    await expect(seasonChip).toContainText('Xuân')
+    await assertCanvasHealthy(page)
 
-  errors.assertZeroErrors()
-})
+    errors.assertZeroErrors()
+  },
+)
 
-test('CLM-E2E-03: verifies Medium LOD (128px) landmarks and strictly monolingual English (en) 7-building clickability', async ({
-  page,
-}) => {
-  test.setTimeout(180_000)
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+test(
+  'CLM-E2E-03: verifies Medium LOD (128px) landmarks and strictly monolingual English (en) 7-building clickability',
+  { tag: ['@citadel'] },
+  async ({ page }) => {
+    test.setTimeout(180_000)
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-language-en').click()
-  await page.locator('#settings-graphics-medium').click()
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  await expect(page.getByTestId('settings-lod-badge')).toContainText('128px')
-  await page.locator('#settings-close-btn').click()
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-language-en').click()
+    await page.locator('#settings-graphics-medium').click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByTestId('settings-lod-badge')).toContainText('128px')
+    await page.locator('#settings-close-btn').click()
 
-  await assertCanvasHealthy(page)
-  await assertZeroHorizontalOverflow(page)
-  await expect(page.locator('.season-chip')).toContainText('Spring')
-  await expect(page.locator('.season-chip')).not.toContainText('Xuân')
+    await assertCanvasHealthy(page)
+    await assertZeroHorizontalOverflow(page)
+    await expect(page.locator('.season-chip')).toContainText('Spring')
+    await expect(page.locator('.season-chip')).not.toContainText('Xuân')
 
-  for (const building of CITADEL_BUILDINGS) {
-    const dockBtn = page.locator(`#dock-${building.id}`)
-    await expect(dockBtn).toContainText(building.nameEn)
-    await expect(dockBtn).toContainText(/Lv\.\d+/)
-    await expect(dockBtn).not.toContainText(building.nameVi)
-    await expect(dockBtn).not.toContainText(/Cấp|·/)
-  }
+    for (const building of CITADEL_BUILDINGS) {
+      const dockBtn = page.locator(`#dock-${building.id}`)
+      await expect(dockBtn).toContainText(building.nameEn)
+      await expect(dockBtn).toContainText(/Lv\.\d+/)
+      await expect(dockBtn).not.toContainText(building.nameVi)
+      await expect(dockBtn).not.toContainText(/Cấp|·/)
+    }
 
-  for (const building of CITADEL_BUILDINGS) {
-    await clickBuildingOnCanvas(page, building, 'en')
-  }
+    for (const building of CITADEL_BUILDINGS) {
+      await clickBuildingOnCanvas(page, building, 'en')
+    }
 
-  await assertCanvasHealthy(page)
-  errors.assertZeroErrors()
-})
+    await assertCanvasHealthy(page)
+    errors.assertZeroErrors()
+  },
+)
 
-test('CLM-E2E-04: verifies Low LOD (Low-poly) landmarks, 360 orbit camera reset, and restoration to Vietnamese High LOD', async ({
-  page,
-}) => {
-  test.setTimeout(180_000)
-  const errors = trackRuntimeErrors(page)
-  await page.goto('/')
-  await assertCanvasHealthy(page)
+test(
+  'CLM-E2E-04: verifies Low LOD (Low-poly) landmarks, 360 orbit camera reset, and restoration to Vietnamese High LOD',
+  { tag: ['@citadel'] },
+  async ({ page }) => {
+    test.setTimeout(180_000)
+    const errors = trackRuntimeErrors(page)
+    await page.goto('/')
+    await assertCanvasHealthy(page)
 
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-language-en').click()
-  await page.locator('#settings-graphics-low').click()
-  await expect(page.getByTestId('settings-lod-badge')).toContainText('Low-poly')
-  await page.locator('#settings-close-btn').click()
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-language-en').click()
+    await page.locator('#settings-graphics-low').click()
+    await expect(page.getByTestId('settings-lod-badge')).toContainText('Low-poly')
+    await page.locator('#settings-close-btn').click()
 
-  await page.locator('#advance-season-btn').click()
-  await expect(page.locator('.season-chip')).toContainText('Summer')
-  await assertCanvasHealthy(page)
+    await page.locator('#advance-season-btn').click()
+    await expect(page.locator('.season-chip')).toContainText('Summer')
+    await assertCanvasHealthy(page)
 
-  for (const building of CITADEL_BUILDINGS) {
-    await clickBuildingOnCanvas(page, building, 'en')
-  }
+    for (const building of CITADEL_BUILDINGS) {
+      await clickBuildingOnCanvas(page, building, 'en')
+    }
 
-  // Orbit drag across open sky, wait for OrbitControls damping frames to settle (see #47), then reset framing
-  await page.mouse.move(240, 180)
-  await page.mouse.down()
-  await page.mouse.move(300, 200, { steps: 10 })
-  await page.mouse.up()
-  await page.evaluate(
-    'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 48 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
-  )
-  await page.locator('#reset-camera-btn').click()
-  await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[0], 'en')
+    // Orbit drag across open sky, wait for OrbitControls damping frames to settle (see #47), then reset framing
+    await page.mouse.move(240, 180)
+    await page.mouse.down()
+    await page.mouse.move(300, 200, { steps: 10 })
+    await page.mouse.up()
+    await page.evaluate(
+      'new Promise((resolve) => { let frames = 0; const tick = () => (++frames >= 48 ? resolve() : requestAnimationFrame(tick)); requestAnimationFrame(tick); })',
+    )
+    await page.locator('#reset-camera-btn').click()
+    await clickBuildingOnCanvas(page, CITADEL_BUILDINGS[0], 'en')
 
-  // Restore Vietnamese + High LOD
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-language-vi').click()
-  await page.locator('#settings-graphics-high').click()
-  await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
-  await expect(page.getByTestId('settings-lod-badge')).toContainText('256px')
-  await page.locator('#settings-close-btn').click()
+    // Restore Vietnamese + High LOD
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-language-vi').click()
+    await page.locator('#settings-graphics-high').click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+    await expect(page.getByTestId('settings-lod-badge')).toContainText('256px')
+    await page.locator('#settings-close-btn').click()
 
-  await assertCanvasHealthy(page)
-  await expect(page.locator('.season-chip')).toContainText('Hạ')
-  await expect(page.locator('#dock-main-hall')).toContainText('Thành Chính')
-  await expect(page.locator('#dock-main-hall')).not.toContainText('Main Keep')
+    await assertCanvasHealthy(page)
+    await expect(page.locator('.season-chip')).toContainText('Hạ')
+    await expect(page.locator('#dock-main-hall')).toContainText('Thành Chính')
+    await expect(page.locator('#dock-main-hall')).not.toContainText('Main Keep')
 
-  errors.assertZeroErrors()
-})
+    errors.assertZeroErrors()
+  },
+)

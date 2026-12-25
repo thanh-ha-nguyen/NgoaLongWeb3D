@@ -131,234 +131,242 @@ async function seedSettings(
   await page.addInitScript(`window.localStorage.setItem(${keyLiteral}, ${valLiteral});`)
 }
 
-test('CBG-E2E-01: high LOD progressively streams low->high, toggles winter snow, hides courtyard, and renders monolingual vi', async ({
-  page,
-}) => {
-  test.skip(
-    !hasLocalMainHallGlbs(),
-    'public/models/buildings/main-hall/*.glb files are git-ignored and pulled via pnpm pull:assets',
-  )
-  test.setTimeout(120_000)
+test(
+  'CBG-E2E-01: high LOD progressively streams low->high, toggles winter snow, hides courtyard, and renders monolingual vi',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.skip(
+      !hasLocalMainHallGlbs(),
+      'public/models/buildings/main-hall/*.glb files are git-ignored and pulled via pnpm pull:assets',
+    )
+    test.setTimeout(120_000)
 
-  const errors = trackRuntimeErrors(page)
-  const net = trackMainHallRequests(page)
+    const errors = trackRuntimeErrors(page)
+    const net = trackMainHallRequests(page)
 
-  await page.goto('/')
-  await expectHealthyCanvas(page)
+    await page.goto('/')
+    await expectHealthyCanvas(page)
 
-  await expect
-    .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 45_000 })
-    .toBe('high')
+    await expect
+      .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 45_000 })
+      .toBe('high')
 
-  expect(net.statuses.get('/models/buildings/manifest.json')).toBe(200)
-  expect(net.statuses.get('/models/buildings/main-hall/main-hall.low.glb')).toBe(200)
-  expect(net.statuses.get('/models/buildings/main-hall/main-hall.high.glb')).toBe(200)
-  expect(net.requestedTiers).toEqual(['low', 'high'])
-  expect(net.requestedTiers).not.toContain('medium')
+    expect(net.statuses.get('/models/buildings/manifest.json')).toBe(200)
+    expect(net.statuses.get('/models/buildings/main-hall/main-hall.low.glb')).toBe(200)
+    expect(net.statuses.get('/models/buildings/main-hall/main-hall.high.glb')).toBe(200)
+    expect(net.requestedTiers).toEqual(['low', 'high'])
+    expect(net.requestedTiers).not.toContain('medium')
 
-  const spring = await readMainHallTelemetry(page)
-  expect(spring).not.toBeNull()
-  expect(spring?.status).toBe('ready')
-  expect(spring?.fallback).toBe(false)
-  expect(spring?.loadedTiers).toEqual(['low', 'high'])
-  expect(spring?.disposedCount).toBeGreaterThanOrEqual(1)
-  expect(spring?.showCourtyard).toBe(false)
-  expect(spring?.showSnow).toBe(false)
-  expect(spring?.season).toBe('spring')
-  expect(spring?.visibleTriangles).toBeGreaterThan(0)
+    const spring = await readMainHallTelemetry(page)
+    expect(spring).not.toBeNull()
+    expect(spring?.status).toBe('ready')
+    expect(spring?.fallback).toBe(false)
+    expect(spring?.loadedTiers).toEqual(['low', 'high'])
+    expect(spring?.disposedCount).toBeGreaterThanOrEqual(1)
+    expect(spring?.showCourtyard).toBe(false)
+    expect(spring?.showSnow).toBe(false)
+    expect(spring?.season).toBe('spring')
+    expect(spring?.visibleTriangles).toBeGreaterThan(0)
 
-  // Monolingual Vietnamese dock & direct 3D click
-  const dockBtn = page.locator('#dock-main-hall')
-  await expect(dockBtn).toContainText('Thành Chính')
-  await expect(dockBtn).toContainText(/Cấp \d+/)
-  await expect(dockBtn).not.toContainText(/Main Keep|Lv\.|·/)
-  await clickMainHallOnCanvas(page, 'vi')
+    // Monolingual Vietnamese dock & direct 3D click
+    const dockBtn = page.locator('#dock-main-hall')
+    await expect(dockBtn).toContainText('Thành Chính')
+    await expect(dockBtn).toContainText(/Cấp \d+/)
+    await expect(dockBtn).not.toContainText(/Main Keep|Lv\.|·/)
+    await clickMainHallOnCanvas(page, 'vi')
 
-  // Spring -> Summer -> Autumn (snow stays off)
-  const advanceBtn = page.locator('#advance-season-btn')
-  const seasonChip = page.locator('.season-chip')
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Hạ')
-  await expect.poll(async () => (await readMainHallTelemetry(page))?.season).toBe('summer')
-  expect((await readMainHallTelemetry(page))?.showSnow).toBe(false)
+    // Spring -> Summer -> Autumn (snow stays off)
+    const advanceBtn = page.locator('#advance-season-btn')
+    const seasonChip = page.locator('.season-chip')
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Hạ')
+    await expect.poll(async () => (await readMainHallTelemetry(page))?.season).toBe('summer')
+    expect((await readMainHallTelemetry(page))?.showSnow).toBe(false)
 
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Thu')
-  await expect.poll(async () => (await readMainHallTelemetry(page))?.season).toBe('autumn')
-  expect((await readMainHallTelemetry(page))?.showSnow).toBe(false)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Thu')
+    await expect.poll(async () => (await readMainHallTelemetry(page))?.season).toBe('autumn')
+    expect((await readMainHallTelemetry(page))?.showSnow).toBe(false)
 
-  // Autumn -> Winter (SnowCore auto-enables)
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Đông')
-  await expect
-    .poll(async () => {
-      const t = await readMainHallTelemetry(page)
-      return t?.season === 'winter' && t.showSnow === true
+    // Autumn -> Winter (SnowCore auto-enables)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Đông')
+    await expect
+      .poll(async () => {
+        const t = await readMainHallTelemetry(page)
+        return t?.season === 'winter' && t.showSnow === true
+      })
+      .toBe(true)
+
+    const winter = await readMainHallTelemetry(page)
+    expect(winter?.visibleMeshes).toBeGreaterThan(spring?.visibleMeshes ?? 0)
+    expect(winter?.visibleTriangles).toBeGreaterThan(spring?.visibleTriangles ?? 0)
+    expect(winter?.showCourtyard).toBe(false)
+
+    // Winter -> Spring Year 185 (snow turns back off)
+    await advanceBtn.click()
+    await expect(seasonChip).toContainText('Năm 185')
+    await expect(seasonChip).toContainText('Xuân')
+    await expect.poll(async () => (await readMainHallTelemetry(page))?.showSnow).toBe(false)
+    expect((await readMainHallTelemetry(page))?.visibleTriangles).toBe(spring?.visibleTriangles)
+
+    errors.assertZeroErrors()
+  },
+)
+
+test(
+  'CBG-E2E-02: low LOD cold boot halts cleanly at main-hall.low.glb without requesting medium or high',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.skip(
+      !hasLocalMainHallGlbs(),
+      'public/models/buildings/main-hall/*.glb files are git-ignored and pulled via pnpm pull:assets',
+    )
+    test.setTimeout(90_000)
+
+    const errors = trackRuntimeErrors(page)
+    const net = trackMainHallRequests(page)
+    await seedSettings(page, { language: 'vi', graphics: 'low' })
+
+    await page.goto('/')
+    await expectHealthyCanvas(page)
+
+    await expect
+      .poll(async () => (await readMainHallTelemetry(page))?.status, { timeout: 45_000 })
+      .toBe('ready')
+
+    // Allow any accidental background streaming attempts to fire before asserting halt
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(resolve, 1200)
+        }),
+    )
+
+    expect(net.statuses.get('/models/buildings/main-hall/main-hall.low.glb')).toBe(200)
+    expect(net.requestedTiers).toEqual(['low'])
+
+    const low = await readMainHallTelemetry(page)
+    expect(low?.activeTier).toBe('low')
+    expect(low?.loadedTiers).toEqual(['low'])
+    expect(low?.fallback).toBe(false)
+    expect(low?.showCourtyard).toBe(false)
+    expect(low?.visibleTriangles).toBeGreaterThan(0)
+    expect(low?.visibleTriangles).toBeLessThan(10_000)
+
+    await clickMainHallOnCanvas(page, 'vi')
+    errors.assertZeroErrors()
+  },
+)
+
+test(
+  'CBG-E2E-03: medium LOD streams low->medium in English, toggles winter snow, and hot-swaps high->low with disposal',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.skip(
+      !hasLocalMainHallGlbs(),
+      'public/models/buildings/main-hall/*.glb files are git-ignored and pulled via pnpm pull:assets',
+    )
+    test.setTimeout(120_000)
+
+    const errors = trackRuntimeErrors(page)
+    const net = trackMainHallRequests(page)
+    await seedSettings(page, { language: 'en', graphics: 'medium' })
+
+    await page.goto('/')
+    await expectHealthyCanvas(page)
+
+    await expect
+      .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 45_000 })
+      .toBe('medium')
+
+    expect(net.statuses.get('/models/buildings/main-hall/main-hall.low.glb')).toBe(200)
+    expect(net.statuses.get('/models/buildings/main-hall/main-hall.medium.glb')).toBe(200)
+    expect(net.requestedTiers).toEqual(['low', 'medium'])
+    expect(net.requestedTiers).not.toContain('high')
+
+    const medSpring = await readMainHallTelemetry(page)
+    expect(medSpring?.status).toBe('ready')
+    expect(medSpring?.fallback).toBe(false)
+    expect(medSpring?.loadedTiers).toEqual(['low', 'medium'])
+    expect(medSpring?.disposedCount).toBeGreaterThanOrEqual(1)
+    expect(medSpring?.showCourtyard).toBe(false)
+    expect(medSpring?.showSnow).toBe(false)
+    const medSpringTris = medSpring?.visibleTriangles ?? 0
+    const initialDisposed = medSpring?.disposedCount ?? 0
+
+    // Strictly monolingual English dock & 3D click
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    const dockBtn = page.locator('#dock-main-hall')
+    await expect(dockBtn).toContainText('Main Keep')
+    await expect(dockBtn).toContainText(/Lv\.\d+/)
+    await expect(dockBtn).not.toContainText(/Thành Chính|Cấp|·/)
+    await clickMainHallOnCanvas(page, 'en')
+
+    // Advance to Winter and verify snow sub-mesh increases visible triangles in Medium LOD
+    const advanceBtn = page.locator('#advance-season-btn')
+    await advanceBtn.click()
+    await advanceBtn.click()
+    await advanceBtn.click()
+    await expect(page.locator('.season-chip')).toContainText('Winter')
+    await expect.poll(async () => (await readMainHallTelemetry(page))?.showSnow).toBe(true)
+    const medWinterTris = (await readMainHallTelemetry(page))?.visibleTriangles ?? 0
+    expect(medWinterTris).toBeGreaterThan(medSpringTris)
+
+    // Hot-swap Medium -> High -> Low in Settings and confirm triangle scaling & GPU disposal count growth
+    await page.locator('#open-settings-btn').click()
+    await page.locator('#settings-graphics-high').click()
+    await expect
+      .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 45_000 })
+      .toBe('high')
+    const highWinter = await readMainHallTelemetry(page)
+    expect(highWinter?.visibleTriangles ?? 0).toBeGreaterThan(medWinterTris)
+    expect(highWinter?.disposedCount ?? 0).toBeGreaterThan(initialDisposed)
+    const highDisposed = highWinter?.disposedCount ?? 0
+
+    await page.locator('#settings-graphics-low').click()
+    await expect
+      .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 30_000 })
+      .toBe('low')
+    const lowWinter = await readMainHallTelemetry(page)
+    expect(lowWinter?.visibleTriangles ?? 0).toBeGreaterThan(0)
+    expect(lowWinter?.visibleTriangles ?? 0).toBeLessThan(medWinterTris)
+    expect(lowWinter?.disposedCount ?? 0).toBeGreaterThan(highDisposed)
+
+    await page.locator('#settings-close-btn').click()
+    await expect(page.locator('#settings-close-btn')).not.toBeVisible()
+    errors.assertZeroErrors()
+  },
+)
+
+test(
+  'CBG-E2E-04: headless-test-only procedural fallback activates cleanly when building GLB manifest is empty',
+  { tag: ['@citadel', '@3d-lod'] },
+  async ({ page }) => {
+    test.setTimeout(90_000)
+
+    const errors = trackRuntimeErrors(page)
+    await page.route('**/models/buildings/manifest.json', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: '[]',
+      })
     })
-    .toBe(true)
 
-  const winter = await readMainHallTelemetry(page)
-  expect(winter?.visibleMeshes).toBeGreaterThan(spring?.visibleMeshes ?? 0)
-  expect(winter?.visibleTriangles).toBeGreaterThan(spring?.visibleTriangles ?? 0)
-  expect(winter?.showCourtyard).toBe(false)
+    await page.goto('/')
+    await expectHealthyCanvas(page)
 
-  // Winter -> Spring Year 185 (snow turns back off)
-  await advanceBtn.click()
-  await expect(seasonChip).toContainText('Năm 185')
-  await expect(seasonChip).toContainText('Xuân')
-  await expect.poll(async () => (await readMainHallTelemetry(page))?.showSnow).toBe(false)
-  expect((await readMainHallTelemetry(page))?.visibleTriangles).toBe(spring?.visibleTriangles)
+    await expect
+      .poll(async () => (await readMainHallTelemetry(page))?.status, { timeout: 30_000 })
+      .toBe('fallback')
 
-  errors.assertZeroErrors()
-})
+    const fallbackTelemetry = await readMainHallTelemetry(page)
+    expect(fallbackTelemetry?.fallback).toBe(true)
+    expect(fallbackTelemetry?.activeTier).toBeNull()
+    expect(fallbackTelemetry?.loadedTiers).toEqual([])
 
-test('CBG-E2E-02: low LOD cold boot halts cleanly at main-hall.low.glb without requesting medium or high', async ({
-  page,
-}) => {
-  test.skip(
-    !hasLocalMainHallGlbs(),
-    'public/models/buildings/main-hall/*.glb files are git-ignored and pulled via pnpm pull:assets',
-  )
-  test.setTimeout(90_000)
-
-  const errors = trackRuntimeErrors(page)
-  const net = trackMainHallRequests(page)
-  await seedSettings(page, { language: 'vi', graphics: 'low' })
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(async () => (await readMainHallTelemetry(page))?.status, { timeout: 45_000 })
-    .toBe('ready')
-
-  // Allow any accidental background streaming attempts to fire before asserting halt
-  await page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, 1200)
-      }),
-  )
-
-  expect(net.statuses.get('/models/buildings/main-hall/main-hall.low.glb')).toBe(200)
-  expect(net.requestedTiers).toEqual(['low'])
-
-  const low = await readMainHallTelemetry(page)
-  expect(low?.activeTier).toBe('low')
-  expect(low?.loadedTiers).toEqual(['low'])
-  expect(low?.fallback).toBe(false)
-  expect(low?.showCourtyard).toBe(false)
-  expect(low?.visibleTriangles).toBeGreaterThan(0)
-  expect(low?.visibleTriangles).toBeLessThan(10_000)
-
-  await clickMainHallOnCanvas(page, 'vi')
-  errors.assertZeroErrors()
-})
-
-test('CBG-E2E-03: medium LOD streams low->medium in English, toggles winter snow, and hot-swaps high->low with disposal', async ({
-  page,
-}) => {
-  test.skip(
-    !hasLocalMainHallGlbs(),
-    'public/models/buildings/main-hall/*.glb files are git-ignored and pulled via pnpm pull:assets',
-  )
-  test.setTimeout(120_000)
-
-  const errors = trackRuntimeErrors(page)
-  const net = trackMainHallRequests(page)
-  await seedSettings(page, { language: 'en', graphics: 'medium' })
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 45_000 })
-    .toBe('medium')
-
-  expect(net.statuses.get('/models/buildings/main-hall/main-hall.low.glb')).toBe(200)
-  expect(net.statuses.get('/models/buildings/main-hall/main-hall.medium.glb')).toBe(200)
-  expect(net.requestedTiers).toEqual(['low', 'medium'])
-  expect(net.requestedTiers).not.toContain('high')
-
-  const medSpring = await readMainHallTelemetry(page)
-  expect(medSpring?.status).toBe('ready')
-  expect(medSpring?.fallback).toBe(false)
-  expect(medSpring?.loadedTiers).toEqual(['low', 'medium'])
-  expect(medSpring?.disposedCount).toBeGreaterThanOrEqual(1)
-  expect(medSpring?.showCourtyard).toBe(false)
-  expect(medSpring?.showSnow).toBe(false)
-  const medSpringTris = medSpring?.visibleTriangles ?? 0
-  const initialDisposed = medSpring?.disposedCount ?? 0
-
-  // Strictly monolingual English dock & 3D click
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-  const dockBtn = page.locator('#dock-main-hall')
-  await expect(dockBtn).toContainText('Main Keep')
-  await expect(dockBtn).toContainText(/Lv\.\d+/)
-  await expect(dockBtn).not.toContainText(/Thành Chính|Cấp|·/)
-  await clickMainHallOnCanvas(page, 'en')
-
-  // Advance to Winter and verify snow sub-mesh increases visible triangles in Medium LOD
-  const advanceBtn = page.locator('#advance-season-btn')
-  await advanceBtn.click()
-  await advanceBtn.click()
-  await advanceBtn.click()
-  await expect(page.locator('.season-chip')).toContainText('Winter')
-  await expect.poll(async () => (await readMainHallTelemetry(page))?.showSnow).toBe(true)
-  const medWinterTris = (await readMainHallTelemetry(page))?.visibleTriangles ?? 0
-  expect(medWinterTris).toBeGreaterThan(medSpringTris)
-
-  // Hot-swap Medium -> High -> Low in Settings and confirm triangle scaling & GPU disposal count growth
-  await page.locator('#open-settings-btn').click()
-  await page.locator('#settings-graphics-high').click()
-  await expect
-    .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 45_000 })
-    .toBe('high')
-  const highWinter = await readMainHallTelemetry(page)
-  expect(highWinter?.visibleTriangles ?? 0).toBeGreaterThan(medWinterTris)
-  expect(highWinter?.disposedCount ?? 0).toBeGreaterThan(initialDisposed)
-  const highDisposed = highWinter?.disposedCount ?? 0
-
-  await page.locator('#settings-graphics-low').click()
-  await expect
-    .poll(async () => (await readMainHallTelemetry(page))?.activeTier, { timeout: 30_000 })
-    .toBe('low')
-  const lowWinter = await readMainHallTelemetry(page)
-  expect(lowWinter?.visibleTriangles ?? 0).toBeGreaterThan(0)
-  expect(lowWinter?.visibleTriangles ?? 0).toBeLessThan(medWinterTris)
-  expect(lowWinter?.disposedCount ?? 0).toBeGreaterThan(highDisposed)
-
-  await page.locator('#settings-close-btn').click()
-  await expect(page.locator('#settings-close-btn')).not.toBeVisible()
-  errors.assertZeroErrors()
-})
-
-test('CBG-E2E-04: headless-test-only procedural fallback activates cleanly when building GLB manifest is empty', async ({
-  page,
-}) => {
-  test.setTimeout(90_000)
-
-  const errors = trackRuntimeErrors(page)
-  await page.route('**/models/buildings/manifest.json', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json; charset=utf-8',
-      body: '[]',
-    })
-  })
-
-  await page.goto('/')
-  await expectHealthyCanvas(page)
-
-  await expect
-    .poll(async () => (await readMainHallTelemetry(page))?.status, { timeout: 30_000 })
-    .toBe('fallback')
-
-  const fallbackTelemetry = await readMainHallTelemetry(page)
-  expect(fallbackTelemetry?.fallback).toBe(true)
-  expect(fallbackTelemetry?.activeTier).toBeNull()
-  expect(fallbackTelemetry?.loadedTiers).toEqual([])
-
-  await clickMainHallOnCanvas(page, 'vi')
-  errors.assertZeroErrors()
-})
+    await clickMainHallOnCanvas(page, 'vi')
+    errors.assertZeroErrors()
+  },
+)
