@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
+      grep_pattern: ${{ steps.select.outputs.grep_pattern }}
+      modified_specs: ${{ steps.select.outputs.modified_specs }}
+      shards: ${{ steps.select.outputs.shards }}
 
     steps:
       - name: Checkout repository
@@ -91,6 +94,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Select E2E tags and modified specs
+        id: select
+        if: steps.changes.outputs.docs_only != 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            CHANGED_FILES=$(git -c core.quotePath=false diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}")
+          else
+            CHANGED_FILES=""
+          fi
+          CHANGED_FILES="$CHANGED_FILES" PR_LABELS_JSON="$PR_LABELS_JSON" \
+            node scripts/select-e2e.mjs --github-output "$GITHUB_OUTPUT"
+
       - name: Validate commit messages (PR)
         if: github.event_name == 'pull_request'
         env:
@@ -114,85 +135,87 @@ jobs:
         if: steps.changes.outputs.docs_only != 'true'
         run: pnpm build
 
-  e2e:
-    name: Playwright E2E (PR Gate)
+  e2e-shard:
+    name: Playwright E2E Shard (${{ matrix.shard }})
     needs: [verify]
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    if: needs.verify.outputs.docs_only != 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.verify.outputs.shards || '["1/1"]') }}
 
     steps:
-      - name: Skip E2E for docs-only changes
-        if: needs.verify.outputs.docs_only == 'true'
-        run: echo "Docs-only change detected; skipping Playwright E2E."
-
       - name: Checkout repository
-        if: needs.verify.outputs.docs_only != 'true'
         uses: actions/checkout@v4
         env:
           GIT_DEFAULT_HASH: sha256
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Setup pnpm
-        if: needs.verify.outputs.docs_only != 'true'
         uses: pnpm/action-setup@v4
 
       - name: Setup Node.js
-        if: needs.verify.outputs.docs_only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
 
       - name: Install dependencies
-        if: needs.verify.outputs.docs_only != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Ensure Chromium / Chrome for Playwright
-        if: needs.verify.outputs.docs_only != 'true'
         run: |
           if [ ! -x /usr/bin/google-chrome ]; then
             pnpm exec playwright install --with-deps chromium
           fi
 
-      - name: Select E2E tags and modified specs
-        id: select
-        if: needs.verify.outputs.docs_only != 'true'
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_LABELS_JSON: ${{ toJson(github.event.pull_request.labels) }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            CHANGED_FILES=$(git -c core.quotePath=false diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}")
-          else
-            CHANGED_FILES=""
-          fi
-          CHANGED_FILES="$CHANGED_FILES" PR_LABELS_JSON="$PR_LABELS_JSON" \
-            node scripts/select-e2e.mjs --github-output "$GITHUB_OUTPUT"
-
       - name: Run selected Playwright E2E tests
-        if: needs.verify.outputs.docs_only != 'true'
         env:
-          GREP_PATTERN: ${{ steps.select.outputs.grep_pattern }}
-          MODIFIED_SPECS: ${{ steps.select.outputs.modified_specs }}
+          GREP_PATTERN: ${{ needs.verify.outputs.grep_pattern }}
+          MODIFIED_SPECS: ${{ needs.verify.outputs.modified_specs }}
+          PLAYWRIGHT_SHARD: ${{ matrix.shard }}
         run: |
           set -euo pipefail
-          pnpm exec playwright test --workers=1 --grep "$GREP_PATTERN"
+          pnpm exec playwright test --workers=1 --pass-with-no-tests --shard="$PLAYWRIGHT_SHARD" --grep "$GREP_PATTERN"
           if [ -n "$MODIFIED_SPECS" ]; then
             # shellcheck disable=SC2086
-            pnpm exec playwright test --workers=1 $MODIFIED_SPECS
+            pnpm exec playwright test --workers=1 --pass-with-no-tests --shard="$PLAYWRIGHT_SHARD" --grep-invert "$GREP_PATTERN" $MODIFIED_SPECS
           fi
 
       - name: Upload Playwright report on failure
-        if: failure() && needs.verify.outputs.docs_only != 'true'
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-pr-${{ github.run_id }}
+          name: playwright-report-pr-${{ github.run_id }}-${{ strategy.job-index }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  e2e:
+    name: Playwright E2E (PR Gate)
+    needs: [verify, e2e-shard]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Aggregate E2E gate result
+        run: |
+          set -euo pipefail
+          echo "verify=${{ needs.verify.result }}, docs_only=${{ needs.verify.outputs.docs_only }}, e2e-shard=${{ needs.e2e-shard.result }}"
+          if [ "${{ needs.verify.result }}" != "success" ]; then
+            echo "verify job did not succeed." >&2
+            exit 1
+          fi
+          if [ "${{ needs.verify.outputs.docs_only }}" = "true" ]; then
+            echo "Docs-only change detected; E2E gate passed."
+            exit 0
+          fi
+          if [ "${{ needs.e2e-shard.result }}" != "success" ]; then
+            echo "One or more E2E shards failed or were cancelled." >&2
+            exit 1
+          fi
+          echo "All E2E shards passed."

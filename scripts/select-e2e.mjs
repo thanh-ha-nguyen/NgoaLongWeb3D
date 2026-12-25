@@ -37,7 +37,10 @@ export function selectE2ePlan({ labels = [], changedFiles = [], existingFiles = 
   const grepPattern = escaped.join('|')
   const modifiedSpecs = [...modifiedSpecSet].sort()
 
-  return { tags, grepPattern, modifiedSpecs }
+  const shards =
+    tags.length === 1 && modifiedSpecs.length === 0 ? ['1/1'] : ['1/4', '2/4', '3/4', '4/4']
+
+  return { tags, grepPattern, modifiedSpecs, shards }
 }
 
 function parseLabelsArg(raw) {
@@ -97,6 +100,7 @@ function main() {
       `tags=${plan.tags.join(',')}`,
       `grep_pattern=${plan.grepPattern}`,
       `modified_specs=${plan.modifiedSpecs.join(' ')}`,
+      `shards=${JSON.stringify(plan.shards)}`,
     ]
     fs.appendFileSync(githubOutputPath, `${lines.join('\n')}\n`, 'utf8')
   }
