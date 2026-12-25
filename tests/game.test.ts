@@ -47,15 +47,19 @@ import type {
   FactionId,
 } from '../src/game/types.ts'
 import {
+  ENVIRONMENT_KIT_IDS,
+  ENVIRONMENT_KIT_TRANSFORMS,
   classifyBuildingPart,
   getBuildingGlbCastShadow,
   getBuildingSeasonTint,
   isHeadlessTestRuntime,
   normalizeBuildingManifest,
   normalizeCharacterManifest,
+  normalizeEnvironmentManifest,
   resolveAvailableLodPlan,
   resolveBuildingTierUrl,
   resolveProgressiveLodPlan,
+  resolveTreeArchetypeForSeason,
   shouldShowBuildingPart,
   shouldUseProceduralBuildingFallback,
 } from '../src/scene/buildingModels.ts'
@@ -85,9 +89,10 @@ import {
   CITADEL_GUARD_ROUTES,
   CITADEL_LANDMARK_ANCHORS,
   CITADEL_LANTERN_POSITIONS,
+  CITADEL_PADS_BY_SLUG,
   DEFAULT_CITADEL_CAMERA,
   DEFAULT_CITADEL_TARGET,
-  RESERVED_BUILDING_PADS,
+  EXPANSION_BUILDING_PADS,
   SEASON_PALETTES,
   TREE_PLACEMENTS,
   citadelLocalToWorld,
@@ -1093,6 +1098,7 @@ test('generated public/models/**/*.glb assets have valid glTF2 binary headers, P
 
   const charDir = path.join(modelsDir, 'characters')
   const buildingDir = path.join(modelsDir, 'buildings')
+  const envDir = path.join(modelsDir, 'environment')
   const legacyCharGlbs = existsSync(modelsDir)
     ? readdirSync(modelsDir, { withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith('.glb'))
@@ -1100,8 +1106,9 @@ test('generated public/models/**/*.glb assets have valid glTF2 binary headers, P
     : []
   const charGlbs = [...legacyCharGlbs, ...collectGlbs(charDir)]
   const buildingGlbs = collectGlbs(buildingDir)
+  const envGlbs = collectGlbs(envDir)
 
-  if (charGlbs.length === 0 && buildingGlbs.length === 0) {
+  if (charGlbs.length === 0 && buildingGlbs.length === 0 && envGlbs.length === 0) {
     t.skip('public/models/**/*.glb files are git-ignored and generated in deploy-pages.yml')
     return
   }
@@ -1162,7 +1169,7 @@ test('generated public/models/**/*.glb assets have valid glTF2 binary headers, P
     )
   }
 
-  for (const glbPath of buildingGlbs) {
+  for (const glbPath of [...buildingGlbs, ...envGlbs]) {
     const fileName = path.relative(modelsDir, glbPath)
     const buf = readFileSync(glbPath)
 
@@ -1534,20 +1541,18 @@ test('citadelLocalToWorld transforms SW->NE axial coordinates faithfully with di
   assert.ok(DEFAULT_CITADEL_CAMERA[2] > DEFAULT_CITADEL_TARGET[2])
 })
 
-test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly with zero overlap and synced BUILDING_POSITIONS', () => {
+test('CITADEL_BUILDING_PADS maps canonical 20 buildings (7 active + 13 expansion: 6/2/4/4/4) with zero overlap and synced BUILDING_POSITIONS', () => {
   const activePads = CITADEL_BUILDING_PADS.filter((p) => p.status === 'active')
   assert.equal(activePads.length, BUILDING_ORDER.length)
   assert.equal(activePads.length, 7)
+  assert.equal(EXPANSION_BUILDING_PADS.length, 13)
+  assert.equal(CITADEL_BUILDING_PADS.length, 20)
 
-  assert.ok(
-    RESERVED_BUILDING_PADS.length >= 4 && RESERVED_BUILDING_PADS.length <= 5,
-    `Expected 4-5 reserved pads, got ${RESERVED_BUILDING_PADS.length}`,
-  )
-  assert.equal(CITADEL_BUILDING_PADS.length, activePads.length + RESERVED_BUILDING_PADS.length)
-
-  // Unique slot IDs and exact BUILDING_ORDER coverage
+  // Unique slot IDs and slugs, exact BUILDING_ORDER coverage
   const slotIds = new Set(CITADEL_BUILDING_PADS.map((p) => p.slotId))
-  assert.equal(slotIds.size, CITADEL_BUILDING_PADS.length)
+  assert.equal(slotIds.size, 20)
+  const slugs = new Set(CITADEL_BUILDING_PADS.map((p) => p.slug))
+  assert.equal(slugs.size, 20)
 
   for (const buildingId of BUILDING_ORDER) {
     const pad = ACTIVE_BUILDING_PADS[buildingId]
@@ -1559,7 +1564,31 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
     assert.deepEqual(BUILDING_POSITIONS[buildingId], expectedWorld)
   }
 
-  // Canonical zone placements
+  // Exact canonical zone breakdown: 6 Upper Terrace, 2 Ceremonial Spine, 4 Lower NW, 4 Lower SE, 4 Outer
+  const countZone = (pred: (zone: string) => boolean) =>
+    CITADEL_BUILDING_PADS.filter((p) => pred(p.zone)).length
+  assert.equal(
+    countZone((z) => z.startsWith('upper-')),
+    6,
+  )
+  assert.equal(
+    countZone((z) => z === 'ceremonial-spine'),
+    2,
+  )
+  assert.equal(
+    countZone((z) => z === 'lower-nw'),
+    4,
+  )
+  assert.equal(
+    countZone((z) => z === 'lower-se'),
+    4,
+  )
+  assert.equal(
+    countZone((z) => z === 'outer'),
+    4,
+  )
+
+  // Canonical active & special expansion placements
   assert.equal(ACTIVE_BUILDING_PADS['main-hall'].zone, 'upper-center')
   assert.equal(ACTIVE_BUILDING_PADS['main-hall'].localPos[0], 0)
   assert.ok(ACTIVE_BUILDING_PADS['main-hall'].localPos[2] < 0)
@@ -1567,12 +1596,17 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   assert.ok(ACTIVE_BUILDING_PADS['strategy-hall'].localPos[0] < 0)
   assert.equal(ACTIVE_BUILDING_PADS['training-ground'].zone, 'upper-se')
   assert.ok(ACTIVE_BUILDING_PADS['training-ground'].localPos[0] > 0)
+  assert.equal(ACTIVE_BUILDING_PADS.barracks.zone, 'upper-se')
   assert.equal(ACTIVE_BUILDING_PADS.armory.zone, 'lower-nw')
   assert.equal(ACTIVE_BUILDING_PADS.tavern.zone, 'lower-nw')
   assert.equal(ACTIVE_BUILDING_PADS.market.zone, 'lower-se')
-  assert.equal(ACTIVE_BUILDING_PADS.barracks.zone, 'lower-se')
+  assert.deepEqual(
+    CITADEL_PADS_BY_SLUG['trial-tower'].localPos,
+    CITADEL_LANDMARK_ANCHORS['central-dais'].localPos,
+  )
+  assert.equal(CITADEL_PADS_BY_SLUG['general-statue'].zone, 'ceremonial-spine')
 
-  // Verify zero footprint overlap and >= 2.8m center spacing across all pads + iconic #38 landmarks
+  // Verify zero footprint overlap and >= 2.8m center spacing across all 20 pads + non-host landmarks
   const occupancyBoxes = [
     ...CITADEL_BUILDING_PADS.map((p) => ({
       id: p.slotId,
@@ -1581,13 +1615,15 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
       halfW: p.footprint[0] * 0.5,
       halfD: p.footprint[1] * 0.5,
     })),
-    ...Object.values(CITADEL_LANDMARK_ANCHORS).map((lm) => ({
-      id: lm.id,
-      lx: lm.localPos[0],
-      lz: lm.localPos[2],
-      halfW: lm.footprint[0] * 0.5,
-      halfD: lm.footprint[1] * 0.5,
-    })),
+    ...Object.values(CITADEL_LANDMARK_ANCHORS)
+      .filter((lm) => lm.id !== 'central-dais')
+      .map((lm) => ({
+        id: lm.id,
+        lx: lm.localPos[0],
+        lz: lm.localPos[2],
+        halfW: lm.footprint[0] * 0.5,
+        halfD: lm.footprint[1] * 0.5,
+      })),
   ]
 
   for (let i = 0; i < occupancyBoxes.length; i++) {
@@ -1609,9 +1645,9 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
     }
   }
 
-  // Derived landmark/ambience anchors stay finite and synced
+  // Derived landmark/ambience anchors stay finite and synced (central-dais replaces dinh-bat-giac)
   const expectedLandmarkIds = [
-    'dinh-bat-giac',
+    'central-dais',
     'dinh-dong',
     'east-rockery-pond',
     'nhat-quy',
@@ -1627,7 +1663,7 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
     )
     assert.ok(lm.worldPos.every(Number.isFinite))
   }
-  assert.equal(CITADEL_LANDMARK_ANCHORS['dinh-bat-giac'].localPos[0], 0)
+  assert.equal(CITADEL_LANDMARK_ANCHORS['central-dais'].localPos[0], 0)
   assert.equal(
     CITADEL_LANDMARK_ANCHORS['qilin-nw'].localPos[0],
     -CITADEL_LANDMARK_ANCHORS['qilin-se'].localPos[0],
@@ -1648,14 +1684,68 @@ test('CITADEL_BUILDING_PADS maps 7 active buildings + 4-5 reserved slots cleanly
   assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[1] > 0)
   assert.ok(CITADEL_FOCUS_CAMERA_OFFSET[2] > 0)
 
-  // Zone <-> surfaceKind consistency and reserved pad null buildingId
+  // Zone <-> surfaceKind consistency and expansion pad null buildingId
   for (const pad of CITADEL_BUILDING_PADS) {
-    const expectedSurface = pad.zone.startsWith('upper-') ? 'marble' : 'turf'
+    const expectedSurface = pad.zone.startsWith('upper-')
+      ? 'marble'
+      : pad.zone === 'ceremonial-spine'
+        ? 'stone'
+        : pad.zone === 'outer'
+          ? 'shore'
+          : 'turf'
     assert.equal(pad.surfaceKind, expectedSurface, `Pad ${pad.slotId} surfaceKind mismatch`)
-    if (pad.status === 'reserved') {
+    if (pad.status === 'expansion') {
       assert.equal(pad.buildingId, null)
     }
   }
+})
+
+test('3-manifest environment normalizer, kit transforms, and seasonal tree archetypes resolve deterministically', () => {
+  assert.deepEqual(ENVIRONMENT_KIT_IDS, [
+    'wall-kit-4sided',
+    'upper-terrace',
+    'ceremonial-spine',
+    'courtyard-landmarks',
+    'cliffs-and-karst',
+    'seasonal-trees-kit',
+  ])
+  for (const kitId of ENVIRONMENT_KIT_IDS) {
+    const t = ENVIRONMENT_KIT_TRANSFORMS[kitId]
+    assert.ok(t, `Missing transform for ${kitId}`)
+    assert.equal(t.position.length, 3)
+    assert.ok(t.position.every(Number.isFinite))
+  }
+
+  const normalized = normalizeEnvironmentManifest([
+    {
+      id: 'wall-kit-4sided',
+      nameVi: 'Tường Thành 4 Mặt',
+      nameEn: '4-Sided Curtain Wall Kit',
+      hasSnow: true,
+      lods: {
+        low: { glbPath: '/models/environment/wall-kit-4sided/wall-kit-4sided.low.glb' },
+        high: { glbDriveId: 'drive-high' },
+      },
+    },
+    null,
+    { id: '' },
+  ])
+  assert.equal(normalized.length, 1)
+  assert.equal(normalized[0].kitId, 'wall-kit-4sided')
+  assert.equal(normalized[0].hasSnow, true)
+  assert.equal(
+    normalized[0].lods.high?.glbPath,
+    '/models/environment/wall-kit-4sided/wall-kit-4sided.high.glb',
+  )
+  assert.deepEqual(normalizeEnvironmentManifest({ invalid: true }), [])
+
+  assert.equal(resolveTreeArchetypeForSeason('spring', 'blossom'), 'cherry')
+  assert.equal(resolveTreeArchetypeForSeason('spring', 'primary'), 'summer')
+  assert.equal(resolveTreeArchetypeForSeason('summer', 'blossom'), 'summer')
+  assert.equal(resolveTreeArchetypeForSeason('autumn', 'primary'), 'maple')
+  assert.equal(resolveTreeArchetypeForSeason('autumn', 'secondary'), 'summer')
+  assert.equal(resolveTreeArchetypeForSeason('winter', 'blossom'), 'cherry')
+  assert.equal(resolveTreeArchetypeForSeason('winter', 'primary'), 'summer')
 })
 
 test('TREE_PLACEMENTS stay finite and clear of all Citadel building pads and landmarks, and SEASON_PALETTES cover all 4 seasons', () => {

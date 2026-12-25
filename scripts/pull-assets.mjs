@@ -19,11 +19,13 @@ const CHAR_OUT_DIR = path.join(OUT_DIR, 'characters')
 const CHAR_MANIFEST_OUT = path.join(CHAR_OUT_DIR, 'manifest.json')
 const BUILDING_OUT_DIR = path.join(OUT_DIR, 'buildings')
 const BUILDING_MANIFEST_OUT = path.join(BUILDING_OUT_DIR, 'manifest.json')
+const ENV_OUT_DIR = path.join(OUT_DIR, 'environment')
+const ENV_MANIFEST_OUT = path.join(ENV_OUT_DIR, 'manifest.json')
 
 const DEFAULT_REPO = 'thanh-ha-nguyen/NgoaLongWeb3D-GameAssets'
 const DEFAULT_REF = 'main'
 const GLB_MAGIC = 0x46546c67
-const BUILDING_TIERS = ['low', 'medium', 'high']
+const TIERED_LODS = ['low', 'medium', 'high']
 
 function parseArgs(argv) {
   let localDir = process.env.ASSETS_LOCAL_DIR || ''
@@ -90,6 +92,7 @@ function cleanStalePublicModels(dir) {
       entry.name === 'manifest.json' ||
       entry.name === 'characters' ||
       entry.name === 'buildings' ||
+      entry.name === 'environment' ||
       entry.name.toLowerCase().endsWith('.glb')
     ) {
       rmSync(path.join(dir, entry.name), { recursive: true, force: true })
@@ -182,22 +185,22 @@ function normalizeCharacterEntry(raw) {
   return entry
 }
 
-function normalizeBuildingEntry(raw) {
+function normalizeTieredEntry(raw, category, secondaryKey) {
   const id = String(raw.id || '').trim()
   if (!id) {
-    throw new Error(`Building manifest entry missing "id": ${JSON.stringify(raw)}`)
+    throw new Error(`${category} manifest entry missing "id": ${JSON.stringify(raw)}`)
   }
   const lods = {}
   const rawLods = raw.lods && typeof raw.lods === 'object' ? raw.lods : {}
-  for (const tier of BUILDING_TIERS) {
+  for (const tier of TIERED_LODS) {
     const rawTier = rawLods[tier]
     if (!rawTier || typeof rawTier !== 'object') continue
     const relGlb =
       typeof rawTier.relativeGlbPath === 'string' && rawTier.relativeGlbPath.trim()
         ? rawTier.relativeGlbPath.replace(/^\/+/, '')
-        : `models/buildings/${id}/${id}.${tier}.glb`
+        : `models/${category}/${id}/${id}.${tier}.glb`
     lods[tier] = {
-      glbPath: `/models/buildings/${id}/${id}.${tier}.glb`,
+      glbPath: `/models/${category}/${id}/${id}.${tier}.glb`,
       relativeGlbPath: relGlb,
       ...(typeof rawTier.glbDriveId === 'string' && rawTier.glbDriveId.trim()
         ? { glbDriveId: rawTier.glbDriveId.trim() }
@@ -221,8 +224,10 @@ function normalizeBuildingEntry(raw) {
       : undefined
   return {
     id,
-    buildingId:
-      typeof raw.buildingId === 'string' && raw.buildingId.trim() ? raw.buildingId.trim() : id,
+    [secondaryKey]:
+      typeof raw[secondaryKey] === 'string' && raw[secondaryKey].trim()
+        ? raw[secondaryKey].trim()
+        : id,
     nameVi: typeof raw.nameVi === 'string' && raw.nameVi.trim() ? raw.nameVi.trim() : id,
     nameEn: typeof raw.nameEn === 'string' && raw.nameEn.trim() ? raw.nameEn.trim() : id,
     titleVi: typeof raw.titleVi === 'string' && raw.titleVi.trim() ? raw.titleVi.trim() : 'GLB',
@@ -243,6 +248,7 @@ async function loadLocalManifests(localDir) {
   const splitCharPath = path.join(resolvedLocal, 'models', 'characters', 'manifest.json')
   const legacyCharPath = path.join(resolvedLocal, 'models', 'manifest.json')
   const buildingPath = path.join(resolvedLocal, 'models', 'buildings', 'manifest.json')
+  const envPath = path.join(resolvedLocal, 'models', 'environment', 'manifest.json')
 
   let charEntries = null
   let isLegacyCharacters = false
@@ -258,8 +264,9 @@ async function loadLocalManifests(localDir) {
   const buildingEntries = existsSync(buildingPath)
     ? JSON.parse(readFileSync(buildingPath, 'utf8'))
     : []
+  const envEntries = existsSync(envPath) ? JSON.parse(readFileSync(envPath, 'utf8')) : []
 
-  return { charEntries, buildingEntries, isLegacyCharacters }
+  return { charEntries, buildingEntries, envEntries, isLegacyCharacters }
 }
 
 async function loadRemoteManifests(repo, ref) {
@@ -277,7 +284,30 @@ async function loadRemoteManifests(repo, ref) {
   }
 
   const buildingEntries = (await fetchJsonOptional(`${baseRaw}/buildings/manifest.json`)) ?? []
-  return { charEntries, buildingEntries, isLegacyCharacters }
+  const envEntries = (await fetchJsonOptional(`${baseRaw}/environment/manifest.json`)) ?? []
+  return { charEntries, buildingEntries, envEntries, isLegacyCharacters }
+}
+
+async function syncTieredCategory(rawEntries, category, secondaryKey, outDir, ctx) {
+  const normalized = []
+  for (const raw of rawEntries) {
+    const entry = normalizeTieredEntry(raw, category, secondaryKey)
+    for (const tier of TIERED_LODS) {
+      const lodEntry = entry.lods[tier]
+      if (!lodEntry) continue
+      const outGlbPath = path.join(outDir, entry.id, `${entry.id}.${tier}.glb`)
+      const byteLength = await downloadGlbFile({
+        ...ctx,
+        label: `${category}/${entry.id}/${entry.id}.${tier}.glb`,
+        relGlb: lodEntry.relativeGlbPath,
+        glbDriveId: lodEntry.glbDriveId ?? '',
+        outGlbPath,
+      })
+      lodEntry.fileSizeBytes = byteLength
+    }
+    normalized.push(entry)
+  }
+  return normalized
 }
 
 async function main() {
@@ -286,13 +316,14 @@ async function main() {
   cleanStalePublicModels(OUT_DIR)
   mkdirSync(CHAR_OUT_DIR, { recursive: true })
   mkdirSync(BUILDING_OUT_DIR, { recursive: true })
+  mkdirSync(ENV_OUT_DIR, { recursive: true })
 
   let manifests
   if (localDir) {
-    console.log(`Pulling dual-manifest assets from local directory: ${path.resolve(localDir)}`)
+    console.log(`Pulling 3-manifest assets from local directory: ${path.resolve(localDir)}`)
     manifests = await loadLocalManifests(localDir)
   } else {
-    console.log(`Pulling dual-manifest assets from ${repo}@${ref}...`)
+    console.log(`Pulling 3-manifest assets from ${repo}@${ref}...`)
     manifests = await loadRemoteManifests(repo, ref)
   }
 
@@ -301,6 +332,9 @@ async function main() {
   }
   if (!Array.isArray(manifests.buildingEntries)) {
     throw new Error('Building asset manifest must be a JSON array.')
+  }
+  if (!Array.isArray(manifests.envEntries)) {
+    throw new Error('Environment asset manifest must be a JSON array.')
   }
 
   const accessToken = (process.env.GDRIVE_ACCESS_TOKEN || '').trim()
@@ -331,32 +365,29 @@ async function main() {
     normalizedCharacters.push(entry)
   }
 
-  const normalizedBuildings = []
-  for (const raw of manifests.buildingEntries) {
-    const entry = normalizeBuildingEntry(raw)
-    for (const tier of BUILDING_TIERS) {
-      const lodEntry = entry.lods[tier]
-      if (!lodEntry) continue
-      const outGlbPath = path.join(BUILDING_OUT_DIR, entry.id, `${entry.id}.${tier}.glb`)
-      const byteLength = await downloadGlbFile({
-        ...ctx,
-        label: `buildings/${entry.id}/${entry.id}.${tier}.glb`,
-        relGlb: lodEntry.relativeGlbPath,
-        glbDriveId: lodEntry.glbDriveId ?? '',
-        outGlbPath,
-      })
-      lodEntry.fileSizeBytes = byteLength
-    }
-    normalizedBuildings.push(entry)
-  }
+  const normalizedBuildings = await syncTieredCategory(
+    manifests.buildingEntries,
+    'buildings',
+    'buildingId',
+    BUILDING_OUT_DIR,
+    ctx,
+  )
+  const normalizedEnvironment = await syncTieredCategory(
+    manifests.envEntries,
+    'environment',
+    'kitId',
+    ENV_OUT_DIR,
+    ctx,
+  )
 
   writeFileSync(CHAR_MANIFEST_OUT, `${JSON.stringify(normalizedCharacters, null, 2)}\n`, 'utf8')
   // Preserve backward-compatible character manifest path consumed by Showcase & E2E
   writeFileSync(LEGACY_MANIFEST_OUT, `${JSON.stringify(normalizedCharacters, null, 2)}\n`, 'utf8')
   writeFileSync(BUILDING_MANIFEST_OUT, `${JSON.stringify(normalizedBuildings, null, 2)}\n`, 'utf8')
+  writeFileSync(ENV_MANIFEST_OUT, `${JSON.stringify(normalizedEnvironment, null, 2)}\n`, 'utf8')
 
   console.log(
-    `Synced ${normalizedCharacters.length} character model(s) and ${normalizedBuildings.length} building model(s) into ${path.relative(ROOT_DIR, OUT_DIR)}.`,
+    `Synced ${normalizedCharacters.length} character model(s), ${normalizedBuildings.length} building model(s), and ${normalizedEnvironment.length} environment kit(s) into ${path.relative(ROOT_DIR, OUT_DIR)}.`,
   )
 }
 

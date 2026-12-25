@@ -13,7 +13,7 @@ interface PublicGlbEntry {
   titleEn?: string
 }
 
-interface BuildingLodEntry {
+interface TieredLodEntry {
   glbPath: string
   relativeGlbPath?: string
   glbDriveId?: string
@@ -22,9 +22,10 @@ interface BuildingLodEntry {
   triangles?: number
 }
 
-interface BuildingManifestEntry {
+interface TieredManifestEntry {
   id: string
   buildingId?: string
+  kitId?: string
   nameVi?: string
   nameEn?: string
   titleVi?: string
@@ -34,10 +35,10 @@ interface BuildingManifestEntry {
   hasCourtyard?: boolean
   parts?: string[]
   blendDriveId?: string
-  lods?: Partial<Record<'low' | 'medium' | 'high', BuildingLodEntry>>
+  lods?: Partial<Record<'low' | 'medium' | 'high', TieredLodEntry>>
 }
 
-const BUILDING_TIERS = ['low', 'medium', 'high'] as const
+const TIERED_LODS = ['low', 'medium', 'high'] as const
 
 function readJsonArray<T>(filePath: string): T[] {
   if (!existsSync(filePath)) return []
@@ -142,42 +143,44 @@ function scanCharacterModels(publicModelsDir: string): PublicGlbEntry[] {
   return entries
 }
 
-function scanBuildingModels(publicModelsDir: string): BuildingManifestEntry[] {
-  const buildingsDir = path.join(publicModelsDir, 'buildings')
-  if (!existsSync(buildingsDir)) return []
+function scanTieredModels(
+  publicModelsDir: string,
+  category: 'buildings' | 'environment',
+  secondaryKey: 'buildingId' | 'kitId',
+): TieredManifestEntry[] {
+  const catDir = path.join(publicModelsDir, category)
+  if (!existsSync(catDir)) return []
 
-  const manifestEntries = readJsonArray<BuildingManifestEntry>(
-    path.join(buildingsDir, 'manifest.json'),
-  )
-  const manifestMap = new Map<string, BuildingManifestEntry>()
+  const manifestEntries = readJsonArray<TieredManifestEntry>(path.join(catDir, 'manifest.json'))
+  const manifestMap = new Map<string, TieredManifestEntry>()
   for (const item of manifestEntries) {
     if (item && typeof item === 'object' && typeof item.id === 'string' && item.id.trim()) {
       manifestMap.set(item.id.trim(), item)
     }
   }
 
-  const result: BuildingManifestEntry[] = []
-  for (const item of readdirSync(buildingsDir, { withFileTypes: true }).sort((a, b) =>
+  const result: TieredManifestEntry[] = []
+  for (const item of readdirSync(catDir, { withFileTypes: true }).sort((a, b) =>
     a.name.localeCompare(b.name),
   )) {
     if (!item.isDirectory()) continue
     const slug = item.name
-    const lods: Partial<Record<'low' | 'medium' | 'high', BuildingLodEntry>> = {}
+    const lods: Partial<Record<'low' | 'medium' | 'high', TieredLodEntry>> = {}
     const fromManifest = manifestMap.get(slug)
-    for (const tier of BUILDING_TIERS) {
-      const glbFile = path.join(buildingsDir, slug, `${slug}.${tier}.glb`)
+    for (const tier of TIERED_LODS) {
+      const glbFile = path.join(catDir, slug, `${slug}.${tier}.glb`)
       if (!existsSync(glbFile)) continue
       const tierMeta = fromManifest?.lods?.[tier]
       lods[tier] = {
         ...tierMeta,
-        glbPath: `/models/buildings/${slug}/${slug}.${tier}.glb`,
+        glbPath: `/models/${category}/${slug}/${slug}.${tier}.glb`,
       }
     }
     if (Object.keys(lods).length === 0) continue
     result.push({
       ...fromManifest,
       id: slug,
-      buildingId: fromManifest?.buildingId ?? slug,
+      [secondaryKey]: fromManifest?.[secondaryKey] ?? slug,
       lods,
     })
   }
@@ -212,7 +215,17 @@ function publicModelsManifestPlugin(): Plugin {
           return
         }
         if (pathname.endsWith('/models/buildings/manifest.json')) {
-          const payload = JSON.stringify(scanBuildingModels(publicModelsDir))
+          const payload = JSON.stringify(
+            scanTieredModels(publicModelsDir, 'buildings', 'buildingId'),
+          )
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json; charset=utf-8')
+          res.setHeader('Cache-Control', 'no-store')
+          res.end(payload)
+          return
+        }
+        if (pathname.endsWith('/models/environment/manifest.json')) {
+          const payload = JSON.stringify(scanTieredModels(publicModelsDir, 'environment', 'kitId'))
           res.statusCode = 200
           res.setHeader('Content-Type', 'application/json; charset=utf-8')
           res.setHeader('Cache-Control', 'no-store')
@@ -224,7 +237,16 @@ function publicModelsManifestPlugin(): Plugin {
     },
     generateBundle() {
       const characters = JSON.stringify(scanCharacterModels(publicModelsDir), null, 2)
-      const buildings = JSON.stringify(scanBuildingModels(publicModelsDir), null, 2)
+      const buildings = JSON.stringify(
+        scanTieredModels(publicModelsDir, 'buildings', 'buildingId'),
+        null,
+        2,
+      )
+      const environment = JSON.stringify(
+        scanTieredModels(publicModelsDir, 'environment', 'kitId'),
+        null,
+        2,
+      )
       this.emitFile({
         type: 'asset',
         fileName: 'models/manifest.json',
@@ -239,6 +261,11 @@ function publicModelsManifestPlugin(): Plugin {
         type: 'asset',
         fileName: 'models/buildings/manifest.json',
         source: buildings,
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'models/environment/manifest.json',
+        source: environment,
       })
     },
   }

@@ -10,7 +10,7 @@ import {
   shouldUseProceduralBuildingFallback,
 } from './buildingModels.ts'
 import type { BuildingLodTier, NormalizedBuildingModelMeta } from './buildingModels.ts'
-import { BuildingBounceGroup, BuildingTag, SelectionRing } from './CitadelBuildings.tsx'
+import { BuildingBounceGroup, BuildingTag, SelectionRing } from './CitadelBuildingParts.tsx'
 import { CITADEL_AXIS_ROTATION_Y } from './citadelLayout.ts'
 import {
   acquireBuildingGlbAsset,

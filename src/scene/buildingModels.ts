@@ -49,6 +49,124 @@ export interface NormalizedBuildingModelMeta {
 
 const BUILDING_LOD_TIERS: ReadonlyArray<BuildingLodTier> = ['low', 'medium', 'high']
 
+export type EnvironmentKitId =
+  | 'wall-kit-4sided'
+  | 'ceremonial-spine'
+  | 'upper-terrace'
+  | 'courtyard-landmarks'
+  | 'cliffs-and-karst'
+  | 'seasonal-trees-kit'
+
+/**
+ * Priority loading order: foreground structural perimeter and active terrace load first
+ * so the Citadel silhouette paints cleanly before background horizon cliffs and orchard kits.
+ */
+export const ENVIRONMENT_KIT_IDS: ReadonlyArray<EnvironmentKitId> = [
+  'wall-kit-4sided',
+  'upper-terrace',
+  'ceremonial-spine',
+  'courtyard-landmarks',
+  'cliffs-and-karst',
+  'seasonal-trees-kit',
+]
+
+export interface EnvironmentKitTransform {
+  position: readonly [number, number, number]
+  rotationY?: number
+  scale?: number
+}
+
+/**
+ * Exact local axial placement offsets aligning each GameAssets environment kit
+ * inside the SW -> NE CITADEL_AXIS_ROTATION_Y coordinate frame.
+ */
+export const ENVIRONMENT_KIT_TRANSFORMS: Record<EnvironmentKitId, EnvironmentKitTransform> = {
+  'wall-kit-4sided': { position: [0, 0.2, 0] },
+  'upper-terrace': { position: [0, 0, -4.55] },
+  'ceremonial-spine': { position: [0, 0, 2.0] },
+  'courtyard-landmarks': { position: [0, 0.2, 2.8] },
+  'cliffs-and-karst': { position: [0, 0, -1.5] },
+  'seasonal-trees-kit': { position: [0, 0.2, 0] },
+}
+
+export type SeasonalTreeArchetype = 'cherry' | 'summer' | 'maple' | 'willow'
+
+export interface SeasonalTreeBand {
+  archetype: SeasonalTreeArchetype
+  minX: number
+  maxX: number
+  centerX: number
+}
+
+export const SEASONAL_TREE_ARCHETYPE_BANDS: ReadonlyArray<SeasonalTreeBand> = [
+  { archetype: 'cherry', minX: -Infinity, maxX: -3.5, centerX: -5.5 },
+  { archetype: 'summer', minX: -3.5, maxX: 0.1, centerX: -1.7 },
+  { archetype: 'maple', minX: 0.1, maxX: 3.7, centerX: 1.9 },
+  { archetype: 'willow', minX: 3.7, maxX: Infinity, centerX: 5.5 },
+]
+
+export function resolveTreeArchetypeForSeason(
+  season: Season,
+  variant: 'primary' | 'secondary' | 'blossom',
+): SeasonalTreeArchetype {
+  if (season === 'spring') return variant === 'blossom' ? 'cherry' : 'summer'
+  if (season === 'summer') return 'summer'
+  if (season === 'autumn') return variant === 'secondary' ? 'summer' : 'maple'
+  return variant === 'blossom' ? 'cherry' : 'summer'
+}
+
+export interface EnvironmentManifestEntry extends Omit<BuildingManifestEntry, 'buildingId'> {
+  kitId?: string
+}
+
+export interface NormalizedEnvironmentKitMeta extends Omit<
+  NormalizedBuildingModelMeta,
+  'buildingId'
+> {
+  kitId: string
+}
+
+export function normalizeEnvironmentManifest(raw: unknown): NormalizedEnvironmentKitMeta[] {
+  if (!Array.isArray(raw)) return []
+  const result: NormalizedEnvironmentKitMeta[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as EnvironmentManifestEntry
+    const normalized = normalizeBuildingManifestEntry({
+      ...rec,
+      buildingId: rec.kitId ?? rec.id,
+    })
+    if (!normalized) continue
+    const lods: Partial<Record<BuildingLodTier, BuildingLodEntry>> = {}
+    for (const tier of BUILDING_LOD_TIERS) {
+      const lod = normalized.lods[tier]
+      if (!lod) continue
+      lods[tier] = {
+        ...lod,
+        glbPath:
+          typeof rec.lods?.[tier]?.glbPath === 'string' && rec.lods[tier].glbPath.trim()
+            ? rec.lods[tier].glbPath.trim()
+            : `/models/environment/${normalized.id}/${normalized.id}.${tier}.glb`,
+      }
+    }
+    result.push({
+      id: normalized.id,
+      kitId: typeof rec.kitId === 'string' && rec.kitId.trim() ? rec.kitId.trim() : normalized.id,
+      nameVi: normalized.nameVi,
+      nameEn: normalized.nameEn,
+      titleVi: normalized.titleVi,
+      titleEn: normalized.titleEn,
+      footprint: normalized.footprint,
+      hasSnow: normalized.hasSnow,
+      hasCourtyard: normalized.hasCourtyard,
+      parts: normalized.parts,
+      ...(normalized.blendDriveId ? { blendDriveId: normalized.blendDriveId } : {}),
+      lods,
+    })
+  }
+  return result
+}
+
 export function normalizeCharacterManifest(raw: unknown): PublicGlbModelEntry[] {
   if (!Array.isArray(raw)) return []
   const result: PublicGlbModelEntry[] = []

@@ -25,9 +25,10 @@ import {
   getBuildingGlbCastShadow,
   getBuildingSeasonTint,
   normalizeBuildingManifest,
+  normalizeEnvironmentManifest,
   shouldShowBuildingPart,
 } from './buildingModels.ts'
-import type { NormalizedBuildingModelMeta } from './buildingModels.ts'
+import type { NormalizedBuildingModelMeta, NormalizedEnvironmentKitMeta } from './buildingModels.ts'
 import {
   classifyExclusiveLodNode,
   shouldCastShadowForGlbNode,
@@ -42,6 +43,7 @@ const gltfEvictTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const sharedLoader = new GLTFLoader()
 sharedLoader.setMeshoptDecoder(MeshoptDecoder)
 let buildingManifestPromise: Promise<NormalizedBuildingModelMeta[]> | null = null
+let environmentManifestPromise: Promise<NormalizedEnvironmentKitMeta[]> | null = null
 
 const ADDITIVE_VFX_MATERIAL_NAMES = new Set([
   'Mat_AuraRay',
@@ -542,6 +544,20 @@ export function loadBuildingManifest(): Promise<NormalizedBuildingModelMeta[]> {
 
 export function resetBuildingManifestCache(): void {
   buildingManifestPromise = null
+}
+
+export function loadEnvironmentManifest(): Promise<NormalizedEnvironmentKitMeta[]> {
+  if (environmentManifestPromise) return environmentManifestPromise
+  const manifestUrl = resolveGlbFetchUrl('/models/environment/manifest.json')
+  environmentManifestPromise = fetch(manifestUrl, { cache: 'no-store' })
+    .then((res) => (res.ok ? (res.json() as Promise<unknown>) : []))
+    .then((raw) => normalizeEnvironmentManifest(raw))
+    .catch(() => [])
+  return environmentManifestPromise
+}
+
+export function resetEnvironmentManifestCache(): void {
+  environmentManifestPromise = null
 }
 
 function disposeMaterialTextures(mat: Material, disposedTextures: Set<Texture>): void {
