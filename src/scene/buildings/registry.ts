@@ -1,11 +1,21 @@
-import type { BuildingRegistration } from './types.ts'
+import type { ComponentType } from 'react'
+import type { BuildingId } from '../../game/types.ts'
+import type { InteractiveBuildingProps } from '../CitadelBuildingParts.tsx'
 
-interface BuildingRegistrationModule {
-  buildingRegistration: BuildingRegistration
+export interface BuildingRegistration {
+  id: BuildingId
+  Component: ComponentType<InteractiveBuildingProps>
 }
 
-const modules = import.meta.glob<BuildingRegistrationModule>('./*.tsx', { eager: true })
+interface BuildingComponentModule {
+  default: ComponentType<InteractiveBuildingProps>
+}
 
-export const BUILDING_REGISTRATIONS: readonly BuildingRegistration[] = Object.values(modules)
-  .map((mod) => mod.buildingRegistration)
-  .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+const modules = import.meta.glob<BuildingComponentModule>('./*.tsx', { eager: true })
+
+export const BUILDING_REGISTRATIONS: readonly BuildingRegistration[] = Object.entries(modules)
+  .map(([filePath, mod]) => {
+    const id = filePath.replace(/^\.\//, '').replace(/\.tsx$/, '') as BuildingId
+    return { id, Component: mod.default }
+  })
+  .sort((a, b) => a.id.localeCompare(b.id))
