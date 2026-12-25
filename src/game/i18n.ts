@@ -552,7 +552,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
         recruitedBadge: '✓ Đã chiêu mộ',
         recruitCostBtn: (costFormatted) => `Chiêu Mộ (${costFormatted} Bạc)`,
         unlockStageBadge: (stageName) => `Thắng ải: ${stageName}`,
-        tavernSourceBadge: 'Quán Rượu (Hồn Tướng)',
+        tavernSourceBadge: 'Tửu Quán (Hồn Tướng)',
         matrixTitle: 'Bảng Khắc Chế Binh Chủng',
         matrixDesc:
           'Bộ Binh khắc Thương Binh (125%) · Thương Binh khắc Kỵ Binh (125%) & Cung Binh (150%) · Kỵ Binh khắc Bộ Binh (125%).',
@@ -607,11 +607,11 @@ export const UI_COPY: Record<Language, UiCopy> = {
       tavern: {
         parleyTitle: 'Hội Đàm Danh Tướng',
         parleyDesc: (silverFormatted, talkCount) =>
-          `Bạc hiện có: ${silverFormatted} — Đã hội đàm ${talkCount} lượt. Mỗi lượt gặp ngẫu nhiên 1 trong 4 danh tướng Quán Rượu để nhận 1–3 Hồn Tướng.`,
+          `Bạc hiện có: ${silverFormatted} — Đã hội đàm ${talkCount} lượt. Mỗi lượt gặp ngẫu nhiên 1 trong 4 danh tướng Tửu Quán để nhận 1–3 Hồn Tướng.`,
         parleyHint: (level) =>
-          `Quán Rượu Cấp ${level}: tăng tỷ lệ nhận 2–3 Hồn Tướng; tái ngộ tướng đã chiêu mộ sẽ hoàn Bạc và thưởng Chiến Công.`,
+          `Tửu Quán Cấp ${level}: tăng tỷ lệ nhận 2–3 Hồn Tướng; tái ngộ tướng đã chiêu mộ sẽ hoàn Bạc và thưởng Chiến Công.`,
         talkBtn: (costFormatted) => `Hội Đàm (-${costFormatted} Bạc)`,
-        rosterTitle: 'Danh Tướng Quán Rượu',
+        rosterTitle: 'Danh Tướng Tửu Quán',
         statsLine: (troopName, lead, might, intel) =>
           `${troopName} — Thống ${lead} / Võ ${might} / Trí ${intel}`,
         skillPrefix: 'Tuyệt kỹ:',
@@ -788,8 +788,8 @@ export const UI_COPY: Record<Language, UiCopy> = {
       enhanceSuccess: '⚒ Cường hóa trang bị thành công!',
       tradeSuccess: '🪙 Giao dịch hoàn tất!',
       militaryUpdated: '⚔ Quân vụ đã được điều chỉnh!',
-      tavernTalkSuccess: '🍶 Hội Đàm Quán Rượu thành công!',
-      tavernTalkNotEnoughSilver: 'Không đủ Bạc để Hội Đàm tại Quán Rượu!',
+      tavernTalkSuccess: '🍶 Hội Đàm Tửu Quán thành công!',
+      tavernTalkNotEnoughSilver: 'Không đủ Bạc để Hội Đàm tại Tửu Quán!',
       tavernRecruitSuccess: (heroName) => `★ Đã chiêu mộ danh tướng ${heroName}!`,
       languageSwitched: '🌐 Đã chuyển ngôn ngữ sang Tiếng Việt.',
       saveReset: '🔄 Đã đặt lại tiến trình thành trì!',

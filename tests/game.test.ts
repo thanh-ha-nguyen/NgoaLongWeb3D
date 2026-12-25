@@ -1044,7 +1044,7 @@ test('UI_COPY Tavern strings and citadel.dockLabel are strictly monolingual with
 
 test('BUILDINGS.tavern upgrades obey Main Keep cap, talk cost floors at 90, and migrateLoadedState preserves valid Tavern data', () => {
   const tavernDef = BUILDINGS.tavern
-  assert.equal(tavernDef.nameVi, 'Quán Rượu')
+  assert.equal(tavernDef.nameVi, 'Tửu Quán')
   assert.equal(tavernDef.nameEn, 'Tavern')
   assert.equal(tavernDef.maxLevel, 40)
   for (const text of [

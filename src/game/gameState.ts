@@ -824,8 +824,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         activityLog: pushLog(
           state.activityLog,
           isOwned
-            ? `Tái ngộ ${hero.nameVi} tại Quán Rượu: +${soulsAwarded} Hồn Tướng, hoàn ${silverRefund} Bạc & +${meritBonus} Chiến Công.`
-            : `Hội Đàm tại Quán Rượu gặp ${hero.nameVi}: +${soulsAwarded} Hồn Tướng (-${cost} Bạc).`,
+            ? `Tái ngộ ${hero.nameVi} tại Tửu Quán: +${soulsAwarded} Hồn Tướng, hoàn ${silverRefund} Bạc & +${meritBonus} Chiến Công.`
+            : `Hội Đàm tại Tửu Quán gặp ${hero.nameVi}: +${soulsAwarded} Hồn Tướng (-${cost} Bạc).`,
           isOwned
             ? `Reunited with ${hero.nameEn} at the Tavern: +${soulsAwarded} Hero Soul${soulsAwarded > 1 ? 's' : ''}, +${silverRefund} Silver refund & +${meritBonus} Merit.`
             : `Tavern Parley with ${hero.nameEn}: +${soulsAwarded} Hero Soul${soulsAwarded > 1 ? 's' : ''} (-${cost} Silver).`,
