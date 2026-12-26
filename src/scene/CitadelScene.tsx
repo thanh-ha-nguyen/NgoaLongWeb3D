@@ -11,6 +11,7 @@ import type { BuildingId, Season } from '../game/types.ts'
 import { CitadelAmbience } from './CitadelAmbience.tsx'
 import type { UpgradePulse } from './CitadelAmbience.tsx'
 import { BUILDING_REGISTRATIONS } from './buildings/registry.ts'
+import { EXPANSION_BUILDING_REGISTRATIONS } from './expansion-buildings/registry.ts'
 import { CentralOctagonalPavilion, CityGateWall } from './CitadelBuildings.tsx'
 import { CitadelEnvironmentGlb } from './CitadelEnvironmentGlb.tsx'
 import type { EnvironmentKitLoadReport } from './CitadelEnvironmentGlb.tsx'
@@ -1065,6 +1066,11 @@ export function CitadelScene({
           language={language}
           onSelect={onSelectBuilding}
         />
+      ))}
+
+      {/* Citadel Expansion Buildings (auto-discovered from src/scene/expansion-buildings/*.tsx) */}
+      {EXPANSION_BUILDING_REGISTRATIONS.map(({ slug, Component }) => (
+        <Component key={slug} slug={slug} season={season} graphics={graphics} language={language} />
       ))}
 
       <OrbitControls

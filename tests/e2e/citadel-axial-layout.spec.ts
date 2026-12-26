@@ -27,7 +27,7 @@ const CITADEL_BUILDINGS: readonly BuildingSpec[] = [
   },
   { id: 'armory', nameVi: 'Cửa Hiệu', nameEn: 'Armory & Shop', canvasPoint: [479, 356] },
   { id: 'tavern', nameVi: 'Tửu Quán', nameEn: 'Tavern', canvasPoint: [464, 411] },
-  { id: 'market', nameVi: 'Chợ & Kho Lương', nameEn: 'Market & Granary', canvasPoint: [816, 411] },
+  { id: 'market', nameVi: 'Chợ', nameEn: 'Market & Granary', canvasPoint: [816, 411] },
   { id: 'barracks', nameVi: 'Doanh Trại', nameEn: 'Barracks', canvasPoint: [765, 279] },
 ]
 
