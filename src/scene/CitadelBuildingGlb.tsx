@@ -347,6 +347,27 @@ export function ProgressiveBuildingGlb({
     }
   }, [manifestEntry, modelId, graphics])
 
+  // Re-apply visual state (season tint, snow, courtyard) when visual options change without re-fetching GLB
+  useEffect(() => {
+    const cur = activeTierRef.current
+    if (!cur) return
+    const stats = applyBuildingGlbState(cur.root, visualOptionsRef.current)
+    cur.stats = stats
+    recordBuildingTelemetry({
+      modelId,
+      status: 'ready',
+      activeTier: cur.tier,
+      loadedTiers: [...loadedTiersRef.current],
+      disposedCount: disposedCountRef.current,
+      ...stats,
+      season: visualOptionsRef.current.season,
+      graphics: visualOptionsRef.current.quality,
+      showSnow: visualOptionsRef.current.showSnow,
+      showCourtyard: visualOptionsRef.current.showCourtyard,
+      fallback: false,
+    })
+  }, [season, effectiveShowSnow, showCourtyard, highlighted, modelId])
+
   // Final cleanup on unmount (and safe under React 19 StrictMode via delayed ref eviction)
   useEffect(() => {
     return () => {

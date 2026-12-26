@@ -26,7 +26,7 @@ const CITADEL_BUILDINGS: readonly BuildingSpec[] = [
     canvasPoint: [845, 248],
   },
   { id: 'armory', nameVi: 'Cửa Hiệu', nameEn: 'Armory & Shop', canvasPoint: [479, 356] },
-  { id: 'tavern', nameVi: 'Quán Rượu', nameEn: 'Tavern', canvasPoint: [464, 411] },
+  { id: 'tavern', nameVi: 'Tửu Quán', nameEn: 'Tavern', canvasPoint: [464, 411] },
   { id: 'market', nameVi: 'Chợ', nameEn: 'Market & Granary', canvasPoint: [816, 411] },
   { id: 'barracks', nameVi: 'Doanh Trại', nameEn: 'Barracks', canvasPoint: [765, 279] },
 ]
@@ -142,7 +142,7 @@ async function clickBuildingOnCanvas(
   }).toPass({ intervals: [300], timeout: 20_000 })
 
   const otherLangMarker =
-    language === 'vi' ? /Lv\.|Main Keep|Tavern|·/ : /Cấp|Thành Chính|Quán Rượu|·/
+    language === 'vi' ? /Lv\.|Main Keep|Tavern|·/ : /Cấp|Thành Chính|Tửu Quán|·/
   await expect(title).not.toContainText(otherLangMarker)
 
   await dialog.locator('[data-dialog-close="true"]').click()

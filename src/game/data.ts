@@ -251,7 +251,7 @@ export const BUILDINGS: Record<BuildingId, BuildingDef> = {
   },
   tavern: {
     id: 'tavern',
-    nameVi: 'Quán Rượu',
+    nameVi: 'Tửu Quán',
     nameEn: 'Tavern',
     categoryVi: 'Hội Đàm & Hồn Tướng',
     categoryEn: 'Officer Parleys & Souls',
