@@ -37,13 +37,9 @@ function trackRuntimeErrors(page: Page) {
 
   return {
     assertZeroErrors() {
-      const filteredConsole = consoleErrors.filter(
-        (e) => !e.includes('.glb') && !e.includes('404') && !e.includes('Failed to load resource'),
-      )
-      const filteredFailed = failedRequests.filter((r) => !r.includes('.glb'))
-      expect(filteredConsole, `Console errors detected: ${consoleErrors.join('; ')}`).toEqual([])
+      expect(consoleErrors, `Console errors detected: ${consoleErrors.join('; ')}`).toEqual([])
       expect(pageErrors, `Uncaught page errors detected: ${pageErrors.join('; ')}`).toEqual([])
-      expect(filteredFailed, `Failed requests detected: ${failedRequests.join('; ')}`).toEqual([])
+      expect(failedRequests, `Failed requests detected: ${failedRequests.join('; ')}`).toEqual([])
     },
   }
 }
@@ -99,26 +95,34 @@ async function readSavedGameState(page: Page): Promise<SavedGameSnapshot | null>
 async function click3dTavern(page: Page) {
   const dialog = page.locator('dialog[open]')
   const title = dialog.locator('h2.dialog-title')
+  const expectedTitle = /^(Tửu Quán — Cấp \d+|Tavern — Lv\.\d+)$/
 
   await page.locator('#reset-camera-btn').waitFor({ state: 'visible' })
   await page.locator('#reset-camera-btn').click({ force: true })
 
   const coords = [
+    { x: 464, y: 411 },
+    { x: 440, y: 395 },
+    { x: 420, y: 380 },
     { x: 390, y: 360 },
-    { x: 370, y: 350 },
-    { x: 410, y: 370 },
-    { x: 430, y: 380 },
-    { x: 350, y: 340 },
+    { x: 464, y: 430 },
   ]
   let attempt = 0
 
   await expect(async () => {
+    if (await dialog.isVisible()) {
+      const currentTitle = (await title.textContent()) ?? ''
+      if (!expectedTitle.test(currentTitle.trim())) {
+        await dialog.locator('[data-dialog-close="true"]').click({ force: true })
+        await expect(dialog).toHaveCount(0, { timeout: 3000 })
+      }
+    }
     if (!(await dialog.isVisible())) {
       const pt = coords[attempt % coords.length]
       attempt++
       await page.mouse.click(pt.x, pt.y)
     }
-    await expect(title).toHaveText(/^(Tửu Quán — Cấp \d+|Tavern — Lv\.\d+)$/, { timeout: 1500 })
+    await expect(title).toHaveText(expectedTitle, { timeout: 1500 })
   }).toPass({ intervals: [500], timeout: 45_000 })
 }
 
