@@ -13,8 +13,14 @@ import type { BuildingLodTier, NormalizedBuildingModelMeta } from './buildingMod
 import { BuildingBounceGroup, BuildingTag, SelectionRing } from './CitadelBuildingParts.tsx'
 import { CITADEL_AXIS_ROTATION_Y } from './citadelLayout.ts'
 import {
+  computeGlbStreamPriority,
+  isGlbLoadCancelledError,
+  resolveGlbStreamPhase,
+} from './glbLoadQueue.ts'
+import {
   acquireBuildingGlbAsset,
   applyBuildingGlbState,
+  citadelGlbLoadQueue,
   cloneBuildingGlbScene,
   disposeClonedGlbScene,
   loadBuildingManifest,
@@ -239,6 +245,13 @@ export function ProgressiveBuildingGlb({
     if (plan.length === 0) return
 
     let cancelled = false
+    let cancelActiveTask: (() => void) | null = null
+    const streamPriority =
+      modelId === 'main-hall'
+        ? computeGlbStreamPriority('hero', 0)
+        : buildingId !== undefined
+          ? computeGlbStreamPriority('core-building', 0)
+          : computeGlbStreamPriority('expansion-building', 0)
 
     const swapInTier = async (tier: BuildingLodTier): Promise<boolean> => {
       const url = resolveBuildingTierUrl(manifestEntry, tier)
@@ -264,46 +277,62 @@ export function ProgressiveBuildingGlb({
         return true
       }
 
-      const gltf = await acquireBuildingGlbAsset(url)
-      if (cancelled) {
-        releaseBuildingGlbAsset(url, true)
-        return false
-      }
+      const handle = citadelGlbLoadQueue.schedule({
+        phase: resolveGlbStreamPhase(tier),
+        priority: streamPriority,
+        run: async () => {
+          if (cancelled) return false
+          const gltf = await acquireBuildingGlbAsset(url)
+          if (cancelled) {
+            releaseBuildingGlbAsset(url, true)
+            return false
+          }
 
-      const cloned = cloneBuildingGlbScene(gltf.scene)
-      const stats = applyBuildingGlbState(cloned, visualOptionsRef.current)
+          const cloned = cloneBuildingGlbScene(gltf.scene)
+          const stats = applyBuildingGlbState(cloned, visualOptionsRef.current)
 
-      // Dispose superseded tier instance materials & evict superseded tier GPU buffers
-      const prev = activeTierRef.current
-      if (prev) {
-        disposeClonedGlbScene(prev.root)
-        releaseBuildingGlbAsset(prev.url, prev.url !== url)
-        disposedCountRef.current += 1
-      }
+          // Dispose superseded tier instance materials & evict superseded tier GPU buffers
+          const prev = activeTierRef.current
+          if (prev) {
+            disposeClonedGlbScene(prev.root)
+            releaseBuildingGlbAsset(prev.url, prev.url !== url)
+            disposedCountRef.current += 1
+          }
 
-      if (!loadedTiersRef.current.includes(tier)) {
-        loadedTiersRef.current = [...loadedTiersRef.current, tier]
-      }
+          if (!loadedTiersRef.current.includes(tier)) {
+            loadedTiersRef.current = [...loadedTiersRef.current, tier]
+          }
 
-      const next: MountedBuildingTier = { modelId, url, tier, root: cloned, stats }
-      activeTierRef.current = next
-      setLoadFailed(false)
-      setMountedTier(next)
+          const next: MountedBuildingTier = { modelId, url, tier, root: cloned, stats }
+          activeTierRef.current = next
+          setLoadFailed(false)
+          setMountedTier(next)
 
-      recordBuildingTelemetry({
-        modelId,
-        status: 'ready',
-        activeTier: tier,
-        loadedTiers: [...loadedTiersRef.current],
-        disposedCount: disposedCountRef.current,
-        ...stats,
-        season: visualOptionsRef.current.season,
-        graphics: visualOptionsRef.current.quality,
-        showSnow: visualOptionsRef.current.showSnow,
-        showCourtyard: visualOptionsRef.current.showCourtyard,
-        fallback: false,
+          recordBuildingTelemetry({
+            modelId,
+            status: 'ready',
+            activeTier: tier,
+            loadedTiers: [...loadedTiersRef.current],
+            disposedCount: disposedCountRef.current,
+            ...stats,
+            season: visualOptionsRef.current.season,
+            graphics: visualOptionsRef.current.quality,
+            showSnow: visualOptionsRef.current.showSnow,
+            showCourtyard: visualOptionsRef.current.showCourtyard,
+            fallback: false,
+          })
+          return true
+        },
       })
-      return true
+
+      cancelActiveTask = handle.cancel
+      try {
+        return await handle.promise
+      } finally {
+        if (cancelActiveTask === handle.cancel) {
+          cancelActiveTask = null
+        }
+      }
     }
 
     const run = async () => {
@@ -318,7 +347,7 @@ export function ProgressiveBuildingGlb({
           await swapInTier(upgradeTier)
         }
       } catch (err) {
-        if (cancelled) return
+        if (cancelled || isGlbLoadCancelledError(err)) return
         console.error(`[ProgressiveBuildingGlb] Failed to load building GLB "${modelId}":`, err)
         setLoadFailed(true)
         recordBuildingTelemetry({
@@ -344,8 +373,10 @@ export function ProgressiveBuildingGlb({
 
     return () => {
       cancelled = true
+      cancelActiveTask?.()
+      cancelActiveTask = null
     }
-  }, [manifestEntry, modelId, graphics])
+  }, [manifestEntry, modelId, buildingId, graphics])
 
   // Re-apply visual state (season tint, snow, courtyard) when visual options change without re-fetching GLB
   useEffect(() => {

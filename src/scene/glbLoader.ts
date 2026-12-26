@@ -35,7 +35,19 @@ import {
   shouldShowExclusiveLodNode,
   shouldShowGlbNodeForLod,
 } from './characterModels.ts'
+import { citadelGlbLoadQueue } from './glbLoadQueue.ts'
 import { getLodProfile } from './lod.ts'
+
+export { citadelGlbLoadQueue }
+
+export function setShadowMapAutoUpdate(gl: WebGLRenderer, autoUpdate: boolean): void {
+  gl.shadowMap.autoUpdate = autoUpdate
+  gl.shadowMap.needsUpdate = true
+}
+
+export function requestShadowMapUpdate(gl: WebGLRenderer): void {
+  gl.shadowMap.needsUpdate = true
+}
 
 const gltfPromiseCache = new Map<string, Promise<GLTF>>()
 const gltfRefCounts = new Map<string, number>()

@@ -21,8 +21,14 @@ import type {
 } from './buildingModels.ts'
 import { CITADEL_AXIS_ROTATION_Y, TREE_PLACEMENTS } from './citadelLayout.ts'
 import {
+  computeGlbStreamPriority,
+  isGlbLoadCancelledError,
+  resolveGlbStreamPhase,
+} from './glbLoadQueue.ts'
+import {
   acquireBuildingGlbAsset,
   applyBuildingGlbState,
+  citadelGlbLoadQueue,
   cloneBuildingGlbScene,
   disposeClonedGlbScene,
   loadEnvironmentManifest,
@@ -364,14 +370,19 @@ export function CitadelEnvironmentGlb({
     }
   }, [manifestState.resolved, hasEnvManifest, useFallback, season, graphics])
 
-  // 2. Progressive two-phase streaming across all 6 kits:
+  // 2. Progressive two-phase streaming across all 6 kits via shared bounded queue:
   //    Phase A: paint ALL kit low.glb assets first for instant Citadel frame.
   //    Phase B: halt in low mode; otherwise stream medium.glb / high.glb in priority order.
   useEffect(() => {
     if (!manifestState.resolved || presentKitIds.length === 0) return
     let cancelled = false
+    const activeCancels = new Set<() => void>()
 
-    const swapKitTier = async (kitId: EnvironmentKitId, tier: BuildingLodTier): Promise<void> => {
+    const swapKitTier = async (
+      kitId: EnvironmentKitId,
+      tier: BuildingLodTier,
+      kitIndex: number,
+    ): Promise<void> => {
       const meta = manifestState.kits[kitId]
       if (!meta) return
       const url = resolveBuildingTierUrl(meta, tier)
@@ -410,124 +421,147 @@ export function CitadelEnvironmentGlb({
         return
       }
 
-      const gltf = await acquireBuildingGlbAsset(url)
-      if (cancelled) {
-        releaseBuildingGlbAsset(url, true)
-        return
-      }
-
-      const cloned = cloneBuildingGlbScene(gltf.scene)
-      const stats = applyBuildingGlbState(cloned, {
-        quality: stateRef.current.graphics,
-        season: stateRef.current.season,
-        showCourtyard: false,
-        highlighted: false,
-        selected: false,
-      })
-
-      let treeArchetypes: TreeArchetypeGroups | undefined
-      let orchardGroup: Group | undefined
-      if (kitId === 'seasonal-trees-kit') {
-        treeArchetypes = buildSeasonalTreeArchetypes(cloned)
-        orchardGroup = new Group()
-        populateOrchardGroup(
-          orchardGroup,
-          treeArchetypes.archetypes,
-          stateRef.current.season,
-          stateRef.current.graphics,
-        )
-      }
-
-      if (existing) {
-        if (existing.orchardGroup) disposeOwnedTreeMaterials(existing.orchardGroup)
-        existing.treeArchetypes?.disposeGeos()
-        disposeClonedGlbScene(existing.root)
-        releaseBuildingGlbAsset(existing.url, existing.url !== url)
-        disposedCountsRef.current[kitId] = (disposedCountsRef.current[kitId] ?? 0) + 1
-      }
-
-      const prevTiers = loadedTiersRef.current[kitId] ?? []
-      if (!prevTiers.includes(tier)) {
-        loadedTiersRef.current[kitId] = [...prevTiers, tier]
-      }
-
-      const next: MountedKitState = {
-        kitId,
-        url,
-        tier,
-        root: cloned,
-        stats,
-        treeArchetypes,
-        orchardGroup,
-      }
-      mountedRefs.current[kitId] = next
-      setMountedKits((prev) => ({ ...prev, [kitId]: next }))
-
-      recordEnvTelemetry({
-        kitId,
-        status: 'ready',
-        activeTier: tier,
-        loadedTiers: [...(loadedTiersRef.current[kitId] ?? [tier])],
-        disposedCount: disposedCountsRef.current[kitId] ?? 0,
-        ...stats,
-        season: stateRef.current.season,
-        graphics: stateRef.current.graphics,
-        showSnow: stateRef.current.season === 'winter',
-        fallback: false,
-      })
-    }
-
-    const run = async () => {
-      // Phase A: Instant first paint — load low.glb (plan[0]) for all kits first
-      for (const kitId of presentKitIds) {
-        if (cancelled) return
-        const meta = manifestState.kits[kitId]
-        if (!meta) continue
-        const plan = resolveAvailableLodPlan(meta, graphics)
-        if (!plan[0]) continue
-        try {
-          await swapKitTier(kitId, plan[0])
-        } catch (err) {
+      const handle = citadelGlbLoadQueue.schedule({
+        phase: resolveGlbStreamPhase(tier),
+        priority: computeGlbStreamPriority('env-kit', kitIndex),
+        run: async () => {
           if (cancelled) return
-          console.error(`[CitadelEnvironmentGlb] Failed loading ${kitId} (${plan[0]}):`, err)
+          const gltf = await acquireBuildingGlbAsset(url)
+          if (cancelled) {
+            releaseBuildingGlbAsset(url, true)
+            return
+          }
+
+          const cloned = cloneBuildingGlbScene(gltf.scene)
+          const stats = applyBuildingGlbState(cloned, {
+            quality: stateRef.current.graphics,
+            season: stateRef.current.season,
+            showCourtyard: false,
+            highlighted: false,
+            selected: false,
+          })
+
+          let treeArchetypes: TreeArchetypeGroups | undefined
+          let orchardGroup: Group | undefined
+          if (kitId === 'seasonal-trees-kit') {
+            treeArchetypes = buildSeasonalTreeArchetypes(cloned)
+            orchardGroup = new Group()
+            populateOrchardGroup(
+              orchardGroup,
+              treeArchetypes.archetypes,
+              stateRef.current.season,
+              stateRef.current.graphics,
+            )
+          }
+
+          const latestExisting = mountedRefs.current[kitId]
+          if (latestExisting) {
+            if (latestExisting.orchardGroup) disposeOwnedTreeMaterials(latestExisting.orchardGroup)
+            latestExisting.treeArchetypes?.disposeGeos()
+            disposeClonedGlbScene(latestExisting.root)
+            releaseBuildingGlbAsset(latestExisting.url, latestExisting.url !== url)
+            disposedCountsRef.current[kitId] = (disposedCountsRef.current[kitId] ?? 0) + 1
+          }
+
+          const prevTiers = loadedTiersRef.current[kitId] ?? []
+          if (!prevTiers.includes(tier)) {
+            loadedTiersRef.current[kitId] = [...prevTiers, tier]
+          }
+
+          const next: MountedKitState = {
+            kitId,
+            url,
+            tier,
+            root: cloned,
+            stats,
+            treeArchetypes,
+            orchardGroup,
+          }
+          mountedRefs.current[kitId] = next
+          setMountedKits((prev) => ({ ...prev, [kitId]: next }))
+
           recordEnvTelemetry({
             kitId,
-            status: 'error',
-            activeTier: mountedRefs.current[kitId]?.tier ?? null,
-            loadedTiers: [...(loadedTiersRef.current[kitId] ?? [])],
+            status: 'ready',
+            activeTier: tier,
+            loadedTiers: [...(loadedTiersRef.current[kitId] ?? [tier])],
             disposedCount: disposedCountsRef.current[kitId] ?? 0,
-            visibleMeshes: 0,
-            totalMeshes: 0,
-            visibleTriangles: 0,
-            totalTriangles: 0,
+            ...stats,
             season: stateRef.current.season,
             graphics: stateRef.current.graphics,
             showSnow: stateRef.current.season === 'winter',
             fallback: false,
           })
-        }
+        },
+      })
+
+      activeCancels.add(handle.cancel)
+      try {
+        await handle.promise
+      } finally {
+        activeCancels.delete(handle.cancel)
       }
+    }
+
+    const run = async () => {
+      // Phase A: Instant first paint — enqueue low.glb (plan[0]) for all kits
+      await Promise.all(
+        presentKitIds.map(async (kitId, idx) => {
+          if (cancelled) return
+          const meta = manifestState.kits[kitId]
+          if (!meta) return
+          const plan = resolveAvailableLodPlan(meta, graphics)
+          if (!plan[0]) return
+          try {
+            await swapKitTier(kitId, plan[0], idx)
+          } catch (err) {
+            if (cancelled || isGlbLoadCancelledError(err)) return
+            console.error(`[CitadelEnvironmentGlb] Failed loading ${kitId} (${plan[0]}):`, err)
+            recordEnvTelemetry({
+              kitId,
+              status: 'error',
+              activeTier: mountedRefs.current[kitId]?.tier ?? null,
+              loadedTiers: [...(loadedTiersRef.current[kitId] ?? [])],
+              disposedCount: disposedCountsRef.current[kitId] ?? 0,
+              visibleMeshes: 0,
+              totalMeshes: 0,
+              visibleTriangles: 0,
+              totalTriangles: 0,
+              season: stateRef.current.season,
+              graphics: stateRef.current.graphics,
+              showSnow: stateRef.current.season === 'winter',
+              fallback: false,
+            })
+          }
+        }),
+      )
 
       // Phase B: Halt in low mode; stream upgrades sequentially in priority order otherwise
-      if (graphics === 'low') return
-      for (const kitId of presentKitIds) {
-        if (cancelled) return
-        const meta = manifestState.kits[kitId]
-        if (!meta) continue
-        const plan = resolveAvailableLodPlan(meta, graphics)
-        if (!plan[1]) continue
-        try {
-          await swapKitTier(kitId, plan[1])
-        } catch (err) {
+      if (cancelled || graphics === 'low') return
+      await Promise.all(
+        presentKitIds.map(async (kitId, idx) => {
           if (cancelled) return
-          console.error(`[CitadelEnvironmentGlb] Failed upgrading ${kitId} (${plan[1]}):`, err)
-        }
-      }
+          const meta = manifestState.kits[kitId]
+          if (!meta) return
+          const plan = resolveAvailableLodPlan(meta, graphics)
+          if (!plan[1]) return
+          try {
+            await swapKitTier(kitId, plan[1], idx)
+          } catch (err) {
+            if (cancelled || isGlbLoadCancelledError(err)) return
+            console.error(`[CitadelEnvironmentGlb] Failed upgrading ${kitId} (${plan[1]}):`, err)
+          }
+        }),
+      )
     }
 
     void run()
     return () => {
       cancelled = true
+      for (const cancel of activeCancels) {
+        cancel()
+      }
+      activeCancels.clear()
     }
   }, [manifestState, presentKitIds, graphics])
 
