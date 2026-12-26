@@ -98,6 +98,14 @@ import {
   citadelLocalToWorld,
 } from '../src/scene/citadelLayout.ts'
 import { createFlailVerletState, stepFlailVerletChain } from '../src/scene/flailPhysics.ts'
+import {
+  computeAdaptiveRenderCooldownMs,
+  computeGlbStreamPriority,
+  createGlbLoadQueue,
+  isGlbLoadCancelledError,
+  isSoftwareWebGlRendererName,
+  resolveGlbStreamPhase,
+} from '../src/scene/glbLoadQueue.ts'
 import { LOD_PROFILES, computeLodFlankerCount, getLodProfile } from '../src/scene/lod.ts'
 import {
   FACTION_CUTSCENE_THEMES,
@@ -2020,4 +2028,202 @@ test('procedural building fallback is strictly gated to automated headless tests
     }),
     false,
   )
+})
+
+test('GLB load queue drains low-tier loads before medium/high upgrades in priority order', async () => {
+  assert.equal(resolveGlbStreamPhase('low'), 'low')
+  assert.equal(resolveGlbStreamPhase('medium'), 'upgrade')
+  assert.equal(resolveGlbStreamPhase('high'), 'upgrade')
+  assert.ok(computeGlbStreamPriority('hero', 0) < computeGlbStreamPriority('env-kit', 0))
+  assert.ok(computeGlbStreamPriority('env-kit', 5) < computeGlbStreamPriority('core-building', 0))
+  assert.ok(
+    computeGlbStreamPriority('core-building', 0) <
+      computeGlbStreamPriority('expansion-building', 0),
+  )
+
+  const started: string[] = []
+  const yields: number[] = []
+  const queue = createGlbLoadQueue({
+    maxLowConcurrency: 2,
+    maxUpgradeConcurrency: 1,
+    lowYieldMs: 0,
+    upgradeYieldMs: 32,
+    yieldFn: async (ms) => {
+      yields.push(ms)
+    },
+  })
+
+  const deferreds = new Map<string, () => void>()
+  const scheduleDeferred = (id: string, phase: 'low' | 'upgrade', priority: number) =>
+    queue.schedule({
+      phase,
+      priority,
+      run: () =>
+        new Promise<string>((resolve) => {
+          started.push(id)
+          deferreds.set(id, () => resolve(id))
+        }),
+    })
+
+  // Enqueue upgrades first, then low tasks — low tasks must still run before upgrades
+  const lowA = scheduleDeferred('low-hero', 'low', computeGlbStreamPriority('hero', 0))
+  const lowB = scheduleDeferred('low-env', 'low', computeGlbStreamPriority('env-kit', 0))
+  const lowC = scheduleDeferred('low-exp', 'low', computeGlbStreamPriority('expansion-building', 0))
+  const upExp = scheduleDeferred(
+    'up-exp',
+    'upgrade',
+    computeGlbStreamPriority('expansion-building', 0),
+  )
+  const upHero = scheduleDeferred('up-hero', 'upgrade', computeGlbStreamPriority('hero', 0))
+  const upCore = scheduleDeferred(
+    'up-core',
+    'upgrade',
+    computeGlbStreamPriority('core-building', 0),
+  )
+
+  // Only 2 low tasks may be active at once; 0 upgrades active while low queue is non-empty
+  assert.deepEqual(started, ['low-hero', 'low-env'])
+  assert.deepEqual(queue.getSnapshot(), {
+    activeLow: 2,
+    activeUpgrade: 0,
+    pendingLow: 1,
+    pendingUpgrade: 3,
+  })
+
+  deferreds.get('low-hero')?.()
+  await lowA.promise
+  assert.deepEqual(started, ['low-hero', 'low-env', 'low-exp'])
+
+  deferreds.get('low-env')?.()
+  await lowB.promise
+  // Still 1 low active, so upgrades must remain blocked
+  assert.equal(queue.getSnapshot().activeUpgrade, 0)
+
+  deferreds.get('low-exp')?.()
+  await lowC.promise
+
+  // All low tasks drained -> highest-priority upgrade ('up-hero') starts alone
+  assert.deepEqual(started, ['low-hero', 'low-env', 'low-exp', 'up-hero'])
+  assert.equal(queue.getSnapshot().activeUpgrade, 1)
+
+  deferreds.get('up-hero')?.()
+  await upHero.promise
+  // Wait microtasks for yieldFn + next pump
+  await Promise.resolve()
+  await Promise.resolve()
+
+  assert.deepEqual(started, ['low-hero', 'low-env', 'low-exp', 'up-hero', 'up-core'])
+  deferreds.get('up-core')?.()
+  await upCore.promise
+  await Promise.resolve()
+  await Promise.resolve()
+
+  assert.deepEqual(started, ['low-hero', 'low-env', 'low-exp', 'up-hero', 'up-core', 'up-exp'])
+  deferreds.get('up-exp')?.()
+  await upExp.promise
+
+  assert.deepEqual(yields, [32, 32])
+  assert.deepEqual(queue.getSnapshot(), {
+    activeLow: 0,
+    activeUpgrade: 0,
+    pendingLow: 0,
+    pendingUpgrade: 0,
+  })
+})
+
+test('GLB load queue cancels queued tasks without running them and unblocks upgrades cleanly', async () => {
+  const started: string[] = []
+  const queue = createGlbLoadQueue({
+    maxLowConcurrency: 1,
+    maxUpgradeConcurrency: 1,
+    upgradeYieldMs: 0,
+  })
+
+  let finishFirstLow!: () => void
+  const firstLow = queue.schedule({
+    phase: 'low',
+    priority: 0,
+    run: () =>
+      new Promise<string>((resolve) => {
+        started.push('low-1')
+        finishFirstLow = () => resolve('low-1')
+      }),
+  })
+  const cancelledLow = queue.schedule({
+    phase: 'low',
+    priority: 1,
+    run: async () => {
+      started.push('low-2-cancelled')
+      return 'low-2'
+    },
+  })
+  const cancelledUpgrade = queue.schedule({
+    phase: 'upgrade',
+    priority: 0,
+    run: async () => {
+      started.push('up-1-cancelled')
+      return 'up-1'
+    },
+  })
+  const keptUpgrade = queue.schedule({
+    phase: 'upgrade',
+    priority: 10,
+    run: async () => {
+      started.push('up-2-kept')
+      return 'up-2'
+    },
+  })
+
+  cancelledLow.cancel()
+  cancelledUpgrade.cancel()
+
+  await assert.rejects(cancelledLow.promise, (err) => isGlbLoadCancelledError(err))
+  await assert.rejects(cancelledUpgrade.promise, (err) => isGlbLoadCancelledError(err))
+
+  finishFirstLow()
+  assert.equal(await firstLow.promise, 'low-1')
+  assert.equal(await keptUpgrade.promise, 'up-2')
+  assert.deepEqual(started, ['low-1', 'up-2-kept'])
+})
+
+test('GLB load queue notifies subscribers on completed tasks and detects software WebGL renderers', async () => {
+  const queue = createGlbLoadQueue({ upgradeYieldMs: 0 })
+  let notifications = 0
+  const unsub = queue.subscribe(() => {
+    notifications += 1
+  })
+
+  const okTask = queue.schedule({
+    phase: 'low',
+    priority: 0,
+    run: async () => 'done',
+  })
+  assert.equal(await okTask.promise, 'done')
+  assert.equal(notifications, 1)
+
+  unsub()
+  const secondTask = queue.schedule({
+    phase: 'upgrade',
+    priority: 0,
+    run: async () => 'done-2',
+  })
+  assert.equal(await secondTask.promise, 'done-2')
+  assert.equal(notifications, 1)
+
+  assert.equal(
+    isSoftwareWebGlRendererName(
+      'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+    ),
+    true,
+  )
+  assert.equal(isSoftwareWebGlRendererName('llvmpipe (LLVM 15.0.7, 256 bits)'), true)
+  assert.equal(isSoftwareWebGlRendererName('ANGLE (NVIDIA, NVIDIA GeForce RTX 4080)'), false)
+  assert.equal(isSoftwareWebGlRendererName('Apple M3 Pro'), false)
+  assert.equal(isSoftwareWebGlRendererName(''), false)
+  assert.equal(isSoftwareWebGlRendererName(null), false)
+
+  assert.equal(computeAdaptiveRenderCooldownMs(16, 450, 2000), 450)
+  assert.equal(computeAdaptiveRenderCooldownMs(800, 450, 2000), 1200)
+  assert.equal(computeAdaptiveRenderCooldownMs(5000, 450, 2000), 2000)
+  assert.equal(computeAdaptiveRenderCooldownMs(Number.NaN, 450, 2000), 450)
 })

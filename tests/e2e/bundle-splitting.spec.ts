@@ -103,7 +103,10 @@ function trackPageHealth(page: Page, baseUrl: string) {
     pageErrors.push(err.message)
   })
   page.on('requestfailed', (req) => {
-    failedRequests.push(`${req.method()} ${req.url()} (${req.failure()?.errorText ?? 'unknown'})`)
+    const errorText = req.failure()?.errorText ?? 'unknown'
+    // Intentional page.reload() mid-stream aborts in-flight GLB/blob texture requests in Chromium
+    if (errorText === 'net::ERR_ABORTED') return
+    failedRequests.push(`${req.method()} ${req.url()} (${errorText})`)
   })
   page.on('response', (res) => {
     const status = res.status()

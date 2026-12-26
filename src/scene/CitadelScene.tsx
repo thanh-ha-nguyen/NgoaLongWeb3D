@@ -35,7 +35,12 @@ import {
   SEASON_PALETTES,
   TREE_PLACEMENTS,
 } from './citadelLayout.ts'
-import { installCitadelEnvironment } from './glbLoader.ts'
+import {
+  citadelGlbLoadQueue,
+  installCitadelEnvironment,
+  requestShadowMapUpdate,
+  setShadowMapAutoUpdate,
+} from './glbLoader.ts'
 import { getLodProfile } from './lod.ts'
 import {
   advanceWaterTextureOffset,
@@ -307,6 +312,31 @@ export function CitadelScene({
 
   const desiredTarget = useMemo(() => new Vector3(...DEFAULT_CITADEL_TARGET), [])
   const desiredCam = useMemo(() => new Vector3(...DEFAULT_CITADEL_CAMERA), [])
+
+  useEffect(() => {
+    setShadowMapAutoUpdate(gl, false)
+    let shadowTimer: ReturnType<typeof setTimeout> | null = null
+    const unsubscribe = citadelGlbLoadQueue.subscribe(() => {
+      if (shadowTimer !== null) {
+        clearTimeout(shadowTimer)
+      }
+      shadowTimer = setTimeout(() => {
+        shadowTimer = null
+        requestShadowMapUpdate(gl)
+      }, 350)
+    })
+    return () => {
+      if (shadowTimer !== null) {
+        clearTimeout(shadowTimer)
+      }
+      unsubscribe()
+      setShadowMapAutoUpdate(gl, true)
+    }
+  }, [gl])
+
+  useEffect(() => {
+    requestShadowMapUpdate(gl)
+  }, [gl, season, graphics, upgradePulse])
 
   useEffect(() => {
     return installCitadelEnvironment(gl, scene, {
