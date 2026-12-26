@@ -1,0 +1,66 @@
+[
+  {
+    "id": "01050003",
+    "glbPath": "/models/characters/01050003/01050003.glb",
+    "nameVi": "Diệm Thủ",
+    "nameEn": "Flame Guardian",
+    "titleVi": "Bộ Binh · Cấp 5",
+    "titleEn": "Infantry · Lv. 5"
+  },
+  {
+    "id": "01050008",
+    "glbPath": "/models/characters/01050008/01050008.glb",
+    "nameVi": "Lôi Binh",
+    "nameEn": "Thunder Trooper",
+    "titleVi": "Bộ Binh · Cấp 5",
+    "titleEn": "Infantry · Lv. 5"
+  },
+  {
+    "id": "01060004",
+    "glbPath": "/models/characters/01060004/01060004.glb",
+    "nameVi": "Trần Ngục Giáp",
+    "nameEn": "Nether Prison Guard",
+    "titleVi": "Bộ Binh · Cấp 6",
+    "titleEn": "Infantry · Lv. 6"
+  },
+  {
+    "id": "01060005",
+    "glbPath": "/models/characters/01060005/01060005.glb",
+    "nameVi": "Trảm Phong Vệ Sĩ",
+    "nameEn": "Gale-Cleaver Vanguard",
+    "titleVi": "Bộ Binh · Cấp 6",
+    "titleEn": "Infantry · Lv. 6"
+  },
+  {
+    "id": "01060006",
+    "glbPath": "/models/characters/01060006/01060006.glb",
+    "nameVi": "Băng Giáp",
+    "nameEn": "Frostplate Juggernaut",
+    "titleVi": "Bộ Binh · Cấp 6",
+    "titleEn": "Infantry · Lv. 6"
+  },
+  {
+    "id": "01060007",
+    "glbPath": "/models/characters/01060007/01060007.glb",
+    "nameVi": "Băng Chùy",
+    "nameEn": "Frosthammer Paladin",
+    "titleVi": "Bộ Binh · Cấp 6",
+    "titleEn": "Infantry · Lv. 6"
+  },
+  {
+    "id": "05060002",
+    "glbPath": "/models/characters/05060002/05060002.glb",
+    "nameVi": "Hắc Sơn Liệm",
+    "nameEn": "Blackpeak Shroud",
+    "titleVi": "Mưu Sĩ · Cấp 6",
+    "titleEn": "Strategist · Lv. 6"
+  },
+  {
+    "id": "05070001",
+    "glbPath": "/models/characters/05070001/05070001.glb",
+    "nameVi": "Cửu U Pháp Tôn",
+    "nameEn": "Nine-Nether Archmage",
+    "titleVi": "Mưu Sĩ · Cấp 7",
+    "titleEn": "Strategist · Lv. 7"
+  }
+]
