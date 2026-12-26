@@ -2,6 +2,63 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.5.0](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/compare/v0.4.0...v0.5.0) (2026-12-26)
+
+### Features
+
+* **ci:** add tag-based PR E2E gate and automated unblock-dependents ([6d32385](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/6d32385d1dff5e7e2dd5a491e453b39f67e6e4a824f7dd6a1716832c5555b41c))
+* **ci:** smoke-only PR gate, split /__dev__/ Pages, and balanced release E2E ([2b254b1](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/2b254b1ab2a34edc4d8e4c2367f0ad93f7666d079ef1b66e961736a83088e314))
+* **citadel:** integrate main-hall progressive Meshopt GLB and dual-manifest sync ([#79](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/79)) ([f688aea](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/f688aea19343469c6b51193c99d95c71e74283b4fc6e04be1efdddc63e3c2197))
+* **citadel:** wire arena expansion building and registry ([#111](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/111)) ([6e960ba](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/6e960ba5c417a090a7ef752579153403c0e09fb884d85e12255bc46b53252e81))
+* **citadel:** wire armory building with ProgressiveBuildingGlb ([#91](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/91)) ([439b0cb](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/439b0cbc3d85b145b74ec96467be6cdae8a178f1333721ffded675c8836a5434))
+* **citadel:** wire barracks building GLB ([#99](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/99)) ([91186be](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/91186bef2835acf48ee69b2647fba7a9a8945369ed483e5b6edbe2f71cb36492))
+* **citadel:** wire farmland expansion building ([#123](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/123)) ([e2d8160](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/e2d816080ddf2f2d6ae732b2f3c0f754067d093ff63ac1d3c8e1815f3cc1dc91))
+* **citadel:** wire finance-office expansion building and registry ([24012cf](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/24012cf4e4b5e1a1b1573eb77a969a12e3e838a83baec88af5e06c398de6b8c3))
+* **citadel:** wire general-statue expansion building and registry ([#109](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/109)) ([e6dded4](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/e6dded40c7a9f3297c7f6aa2a15992119812ec8e1f4244bde3b40128774305f9))
+* **citadel:** wire manor expansion building ([#127](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/127)) ([3917fb9](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/3917fb97ecc9067292992ad3b7604a4dbed693a5217fb69d5d65df49c9457d2b))
+* **citadel:** wire market GLB & update copy ([#95](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/95)) ([d83b8ba](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/d83b8bae9de8fb3b38fd26570e13eb0f9cb998cb230b34b42216e21d7444242d))
+* **citadel:** wire military-hall expansion building and registry ([#105](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/105)) ([5bda485](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/5bda48559182608917c2ad3bc935209866fd4197a7abd054181c3b605ce496d2))
+* **citadel:** wire residences expansion building ([#113](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/113)) ([f5804ea](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/f5804ea717180a685a40dab12f0492d75f554755346c66daa39e771a26970a72))
+* **citadel:** wire strategy-hall building GLB ([#97](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/97)) ([a069b84](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/a069b8496912af654013e8f889cbcb06fd28412eceb0b18adc6e1d97b089dbd4))
+* **citadel:** wire tavern GLB & update copy ([#93](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/93)) ([b53df2f](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/b53df2f3382e5e60d2d0d9c2745a445ecec0828b47424b27dcd5f0cc5faf4fa7))
+* **citadel:** wire trading-hall expansion building ([#119](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/119)) ([dcf8fca](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/dcf8fcaaf498c699b12fd215bcdf7fc7cba4ec09ad99d01a0004e34494bb6673))
+* **citadel:** wire training-ground building GLB ([#101](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/101)) ([200ea6d](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/200ea6dc6d735be7d6cad1c4c852f7847739954ba9fc45827c0c752703a4bca2))
+* **citadel:** wire trial-tower expansion building and registry ([#107](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/107)) ([6059b19](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/6059b192cb502ef2d91a4b53120b4216c2571f2e3350f82ca90fe5e1fced031e))
+* **expansion:** add harbor expansion building ([#121](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/121)) ([301c536](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/301c536a72f5fcd7aa3726c5ebf43172238c2a0c39ea8161f4cfc9164d282eef))
+* **expansion:** add hunting-forest expansion building ([#125](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/125)) ([1221172](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/1221172a1d277a69259ccae289d30b9ccbd024a777e5a6df12c794772be6e764))
+* **expansion:** add treasury expansion building ([#115](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/115)) ([8e3579f](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/8e3579f5cb7858c8b513b947d18658048b96cdbb12f35ac45eb823ca6dd16448))
+* **expansion:** add workshop expansion building ([#117](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/117)) ([689fe92](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/689fe92d89b61dec50a7804ee1b1f5e7d437ebcd72d4e6ec64d5679f0d8ae80d))
+* **scene:** integrate 6 environment kits and 20-building pad registry ([#89](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/89)) ([92ddbb2](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/92ddbb274ba5ec471055b6fccb89174ef7ceca19d3c2a90ea53fc210e5282e85))
+
+### Bug Fixes
+
+* **assets:** add pooled downloads, retry/backoff, API fallback, and incremental cache ([4028063](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/40280634470734ba8ae02fcd96d5fb8530cf5c5028295e090d836aa95af8c811))
+* **citadel:** use worldPos and disable courtyard in finance-office expansion building ([b8f3095](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/b8f3095f4368d32da673ecd2ba4b80f3f7e07fe23fbd370266c080c8e371b63b))
+* **scene:** throttle progressive Citadel GLB streaming and bake static shadows ([133d7b5](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/133d7b56d5955d56d7ef278218f336b594a5795ede7f077655658425153a085d))
+* **team:** read native status.name object in unblock-dependents.sh ([0514448](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/0514448f8f34a7b6e8cacc0532050eca447b7282e80f4100708bcfa697904df8))
+* **team:** set native Task issue type on milestone sub-issues ([a4a01c0](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/a4a01c06fc25252ccd864f76b2f41877b03c75693f1b5add3c2aff5ff8ce9e22))
+
+### Performance Improvements
+
+* **ci:** cache GameAssets GLBs by HEAD SHA and squash gh-pages snapshot ([97e30ae](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/97e30ae1117665be93c2da36715a25119b5c91cbd4abba0948ef963170cf904d))
+* **ci:** shard PR gate E2E across 4 runners and deduplicate modified specs ([367434f](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/367434f6a0c6abd34573d007c3ce6caff9c372c17d6369fe8a365de06a2f8718))
+
+### Documentation
+
+* **release:** add v0.5.0 milestone plan ([df2d54d](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/df2d54dc494ae459e79cb3dee10684bfd79ad66d8b888fbdee5a0230d3fae1ba))
+* **release:** update roadmap and v0.5.0 plan for release ([bf41e35](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/bf41e35f8bb4dafa45a6453a40a2352f7a1fca56e667cb7a18528674adccdd81))
+* **roadmap:** add v0.5.0 Citadel building and background GLB issues ([7c75493](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/7c754931718fdaf74f1ac426ea16aa8b700adb3e8f2d540fb6af3e15f7d45607))
+* **team:** add sub-issue DAG, autonomous artist flow, and cross-repo merges ([77dc9b6](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/77dc9b66226ce3ca4c2f2c23a039af8d51e8dc1af520e990d00c88a5e2a76472))
+* **test:** add v0.5.0 environment kits and 20-pad test plan ([#89](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/89)) ([72458a9](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/72458a90179e7d0e94db94c779edb8a157bf24ed9bdfac0abb636719b17ffbbe))
+* **test:** add v0.5.0 main-hall progressive GLB test plan ([#79](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/issues/79)) ([1996c1e](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/1996c1ef97f7348e4f1a248391f8da67f6b7765b4524810550753df975fa2045))
+* **testing:** document label-to-tag Playwright E2E strategy ([1c725ee](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/1c725ee22dd8531e35ce3016d8cc79afc200694e48de173f5daeacb6c85354ce))
+
+### Code Refactoring
+
+* **ci:** remove unused hardcoded SPEC_TAG_MAP from select-e2e.mjs ([5912180](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/5912180650c07ff5ea4629b02c193cceddd6826073435a5398ca38605769b6f4))
+* **scene:** auto-discover Citadel buildings from per-building modules ([e741ed5](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/e741ed5d542fa5b1b86ea1350725c1d343ab936fa8b613e2a1a24a91202dc930))
+* **scene:** move building component implementations into per-building modules ([51086b3](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/commit/51086b3e7400e9080d67dde4cce714d07c00abf4efabd2af2a4139b1e8649f59))
+
 ## [0.4.0](https://github.com/thanh-ha-nguyen/NgoaLongWeb3D/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 ### Features
